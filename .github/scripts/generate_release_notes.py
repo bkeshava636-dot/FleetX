@@ -1,7 +1,39 @@
 import os
+import re
 import sys
 import json
 import datetime
+import subprocess
+
+
+def get_git_commit_notes(tag_name: str) -> str:
+    try:
+        tags_raw = subprocess.check_output(
+            ["git", "tag", "--list", "v*", "--sort=-v:refname"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).splitlines()
+        prev_tag = next((t.strip() for t in tags_raw if t.strip() and t.strip() != tag_name), "")
+        rev_range = f"{prev_tag}..HEAD" if prev_tag else "HEAD~10..HEAD"
+        subjects = subprocess.check_output(
+            ["git", "log", rev_range, "--no-merges", "--pretty=format:%s"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).splitlines()
+        bullets = []
+        for s in subjects:
+            s = s.strip()
+            if not s or "[skip ci]" in s or s.startswith("chore(release):"):
+                continue
+            s = re.sub(r"^[a-z]+(\([^)]+\))?:\s*", "", s, flags=re.IGNORECASE)
+            if s:
+                s = s[0].upper() + s[1:]
+                bullets.append(f"• {s}")
+        return "\n".join(bullets[:10])
+    except Exception as e:
+        print(f"Warning: Could not generate git release notes: {e}", file=sys.stderr)
+        return ""
+
 
 def main():
     tag_name = os.environ.get("TAG_NAME", "v1.0.45")
@@ -14,17 +46,20 @@ def main():
     except ValueError:
         file_size = 0
 
-    # 1. Extract clean user-facing release notes from version.json
+    # 1. Use version.json releaseNotes only if it specifically matches this versionName
     release_notes = ""
     if os.path.exists("version.json"):
         try:
             with open("version.json", "r", encoding="utf-8") as f:
                 data = json.load(f)
                 file_version = data.get("versionName", "")
-                if file_version == version_name or not release_notes:
+                if file_version == version_name:
                     release_notes = data.get("releaseNotes", "")
         except Exception as e:
             print(f"Warning: Could not read version.json: {e}", file=sys.stderr)
+
+    if not release_notes or not release_notes.strip():
+        release_notes = get_git_commit_notes(tag_name)
 
     if not release_notes or not release_notes.strip():
         release_notes = (
