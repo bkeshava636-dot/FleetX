@@ -90,6 +90,10 @@
           }
         }
       }
+    },
+    "operational_state": {
+      ".read": true,
+      ".write": false
     }
   }
 }

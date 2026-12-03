@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.animation.animateContentSize
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -167,6 +168,35 @@ fun StudentHomeScreen(
     var selectedAnnouncementForDetail by remember { mutableStateOf<com.college.bustracker.data.model.Announcement?>(null) }
     var busDropdownOpen by remember { mutableStateOf(false) }
     var stopDropdownOpen by remember { mutableStateOf(false) }
+
+    val capturedStopLocation by viewModel.capturedStopLocation.collectAsState()
+    val isSubmittingStop by viewModel.isSubmittingStop.collectAsState()
+    val stopSubmissionMessage by viewModel.stopSubmissionMessage.collectAsState()
+    val stopSubmissionError by viewModel.stopSubmissionError.collectAsState()
+    val stabilizationDaysLeft by viewModel.stabilizationDaysLeft.collectAsState()
+    var isCapturingStopLocation by remember { mutableStateOf(false) }
+    var stopLocationCaptureError by remember { mutableStateOf<String?>(null) }
+    var proposedStopName by remember { mutableStateOf("") }
+    var proposedStopNameError by remember { mutableStateOf<String?>(null) }
+
+    val stopLocationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            isCapturingStopLocation = true
+            stopLocationCaptureError = null
+            proposedStopName = ""
+            proposedStopNameError = null
+            viewModel.captureCurrentStopLocation { success, errorMsg ->
+                isCapturingStopLocation = false
+                if (!success) {
+                    stopLocationCaptureError = errorMsg ?: "Failed to capture GPS location"
+                }
+            }
+        } else {
+            stopLocationCaptureError = "Location permission is required to capture stop coordinates."
+        }
+    }
 
     val openAnnouncementId by viewModel.openAnnouncementEvent.collectAsState()
     LaunchedEffect(openAnnouncementId, announcements) {
@@ -431,6 +461,38 @@ fun StudentHomeScreen(
 
                         Spacer(modifier = Modifier.height(14.dp))
 
+                        // Student Propose New Stop Card
+                        StudentProposeStopCard(
+                            isCapturing = isCapturingStopLocation,
+                            captureError = stopLocationCaptureError,
+                            submissionMessage = stopSubmissionMessage,
+                            submissionError = stopSubmissionError,
+                            stabilizationDaysLeft = stabilizationDaysLeft,
+                            onProposeClick = {
+                                viewModel.clearStopSubmissionStatus()
+                                stopLocationCaptureError = null
+                                proposedStopName = ""
+                                proposedStopNameError = null
+                                val hasPerm = androidx.core.content.ContextCompat.checkSelfPermission(
+                                    context,
+                                    android.Manifest.permission.ACCESS_FINE_LOCATION
+                                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                if (hasPerm) {
+                                    isCapturingStopLocation = true
+                                    viewModel.captureCurrentStopLocation { success, errorMsg ->
+                                        isCapturingStopLocation = false
+                                        if (!success) {
+                                            stopLocationCaptureError = errorMsg ?: "Failed to capture GPS location"
+                                        }
+                                    }
+                                } else {
+                                    stopLocationPermissionLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                                }
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
                         // Student Feedback & Transit Reports Card
                         StudentFeedbackCard(
                             onOpenFeedback = { isApp ->
@@ -559,6 +621,38 @@ fun StudentHomeScreen(
 
                         Spacer(modifier = Modifier.height(14.dp))
 
+                        // Student Propose New Stop Card
+                        StudentProposeStopCard(
+                            isCapturing = isCapturingStopLocation,
+                            captureError = stopLocationCaptureError,
+                            submissionMessage = stopSubmissionMessage,
+                            submissionError = stopSubmissionError,
+                            stabilizationDaysLeft = stabilizationDaysLeft,
+                            onProposeClick = {
+                                viewModel.clearStopSubmissionStatus()
+                                stopLocationCaptureError = null
+                                proposedStopName = ""
+                                proposedStopNameError = null
+                                val hasPerm = androidx.core.content.ContextCompat.checkSelfPermission(
+                                    context,
+                                    android.Manifest.permission.ACCESS_FINE_LOCATION
+                                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                if (hasPerm) {
+                                    isCapturingStopLocation = true
+                                    viewModel.captureCurrentStopLocation { success, errorMsg ->
+                                        isCapturingStopLocation = false
+                                        if (!success) {
+                                            stopLocationCaptureError = errorMsg ?: "Failed to capture GPS location"
+                                        }
+                                    }
+                                } else {
+                                    stopLocationPermissionLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                                }
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
                         // Student Feedback & Transit Reports Card
                         StudentFeedbackCard(
                             onOpenFeedback = { isApp ->
@@ -599,6 +693,218 @@ fun StudentHomeScreen(
                 viewModel.submitFeedback(report, onResult)
             }
         )
+    }
+
+    val capturedLoc = capturedStopLocation
+    if (capturedLoc != null) {
+        val stopRequiredMsg = stringResource(R.string.stop_name_required)
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {
+                if (!isSubmittingStop) {
+                    viewModel.clearCapturedStopLocation()
+                }
+            },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.AddLocationAlt,
+                        contentDescription = null,
+                        tint = Color(0xFF0D9488),
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.propose_bus_stop_title), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                }
+            },
+            text = {
+                Column {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F5F9))
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = stringResource(
+                                    R.string.assigned_bus_route_label,
+                                    selectedBus?.busNumber ?: "Bus",
+                                    route?.name ?: "Route"
+                                ),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF334155)
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(
+                                    R.string.gps_coords_format,
+                                    "%.5f".format(capturedLoc.latitude),
+                                    "%.5f".format(capturedLoc.longitude)
+                                ),
+                                fontSize = 12.sp,
+                                color = Color(0xFF64748B)
+                            )
+                            if (capturedLoc.hasAccuracy()) {
+                                Text(
+                                    text = stringResource(R.string.gps_accuracy_format, capturedLoc.accuracy.toInt()),
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF0D9488)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    androidx.compose.material3.OutlinedTextField(
+                        value = proposedStopName,
+                        onValueChange = {
+                            proposedStopName = it
+                            proposedStopNameError = null
+                        },
+                        label = { Text(stringResource(R.string.stop_name_label)) },
+                        placeholder = { Text(stringResource(R.string.stop_name_placeholder)) },
+                        isError = proposedStopNameError != null,
+                        supportingText = proposedStopNameError?.let { { Text(it, color = Color(0xFFDC2626)) } },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.Button(
+                    onClick = {
+                        if (proposedStopName.trim().isBlank()) {
+                            proposedStopNameError = stopRequiredMsg
+                            return@Button
+                        }
+                        viewModel.submitStopRequest(proposedStopName)
+                    },
+                    enabled = !isSubmittingStop,
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488))
+                ) {
+                    if (isSubmittingStop) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.submitting_ellipsis))
+                    } else {
+                        Text(stringResource(R.string.submit_to_admin_action))
+                    }
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = { viewModel.clearCapturedStopLocation() },
+                    enabled = !isSubmittingStop
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun StudentProposeStopCard(
+    isCapturing: Boolean,
+    captureError: String?,
+    submissionMessage: String?,
+    submissionError: String?,
+    stabilizationDaysLeft: Int?,
+    onProposeClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.AddLocationAlt,
+                        contentDescription = null,
+                        tint = Color(0xFF0D9488),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.propose_route_stop),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = Color(0xFF0F172A)
+                    )
+                }
+                if (stabilizationDaysLeft != null) {
+                    Box(
+                        modifier = Modifier
+                            .background(Color(0xFFCCFBF1), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = "Open · ${stabilizationDaysLeft}d left",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF0F766E)
+                        )
+                    }
+                }
+            }
+            Text(
+                text = "Notice a new boarding stop? Stand at the stop, capture GPS coordinates, and send it to Admin for review.",
+                fontSize = 12.sp,
+                color = Color(0xFF64748B),
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+            if (!captureError.isNullOrBlank()) {
+                Text(
+                    text = captureError,
+                    fontSize = 12.sp,
+                    color = Color(0xFFDC2626),
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
+            if (!submissionError.isNullOrBlank()) {
+                Text(
+                    text = submissionError,
+                    fontSize = 12.sp,
+                    color = Color(0xFFDC2626),
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
+            if (!submissionMessage.isNullOrBlank()) {
+                Text(
+                    text = submissionMessage,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF0D9488),
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
+            androidx.compose.material3.Button(
+                onClick = onProposeClick,
+                enabled = !isCapturing,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488))
+            ) {
+                if (isCapturing) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Capturing GPS...")
+                } else {
+                    Icon(Icons.Default.AddLocationAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.propose_route_stop))
+                }
+            }
+        }
     }
 }
 

@@ -10,6 +10,7 @@ const AdminRoot = lazy(() => import('./layouts/AdminRoot'));
 const AdminLogin = lazy(() => import('./pages/admin/AdminLogin'));
 const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const AnnualAllocations = lazy(() => import('./pages/admin/AnnualAllocations'));
 const StopCoordinateSubmissions = lazy(() => import('./pages/admin/StopCoordinateSubmissions'));
 const RoutesAndStops = lazy(() => import('./pages/admin/RoutesAndStops'));
 const FleetManagement = lazy(() => import('./pages/admin/FleetManagement'));
@@ -64,6 +65,7 @@ export const App: React.FC = () => {
             }
           >
             <Route index element={<AdminDashboard />} />
+            <Route path="allocations" element={<AnnualAllocations />} />
             <Route path="submissions" element={<StopCoordinateSubmissions />} />
             <Route path="stop-requests" element={<StopRequests />} />
             <Route path="routes" element={<RoutesAndStops />} />

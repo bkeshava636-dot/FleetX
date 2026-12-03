@@ -112,6 +112,8 @@ fun DriverHomeScreen(
 ) {
     val bus by viewModel.assignedBus.collectAsState()
     val route by viewModel.assignedRoute.collectAsState()
+    val assignmentStatus by viewModel.assignmentStatus.collectAsState()
+    val publicationMarker by viewModel.currentPublicationMarker.collectAsState()
     val isAutoTracking by viewModel.isAutoTrackingEnabled.collectAsState()
     val isTrackingLive by viewModel.isTrackingLive.collectAsState()
     val isWindowOverriddenOff by viewModel.isWindowOverriddenOff.collectAsState()
@@ -361,7 +363,8 @@ fun DriverHomeScreen(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = stringResource(R.string.driver_console_subtitle),
+                    text = stringResource(R.string.driver_console_subtitle) +
+                        (publicationMarker?.academicYear?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
                     fontSize = 12.sp,
                     color = Color(0xFF64748B),
                     maxLines = 1,
@@ -411,6 +414,42 @@ fun DriverHomeScreen(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
+
+        if (assignmentStatus != com.college.bustracker.data.model.DriverAssignmentStatus.ACTIVE) {
+            val statusMessage = when (assignmentStatus) {
+                com.college.bustracker.data.model.DriverAssignmentStatus.REVOKED ->
+                    "Account or assignment revoked. Tracking is disabled."
+                com.college.bustracker.data.model.DriverAssignmentStatus.NO_ASSIGNMENT ->
+                    "No bus assigned for the current annual allocation."
+                com.college.bustracker.data.model.DriverAssignmentStatus.STALE_ASSIGNMENT ->
+                    "Assignment update detected. Synchronizing latest bus & route..."
+                com.college.bustracker.data.model.DriverAssignmentStatus.SYNC_PENDING ->
+                    "Synchronizing driver assignment..."
+                com.college.bustracker.data.model.DriverAssignmentStatus.TEMPORARY_ASSIGNMENT ->
+                    "Operating under an active temporary bus assignment."
+                com.college.bustracker.data.model.DriverAssignmentStatus.PAUSED ->
+                    "Driver assignment is currently paused."
+                else -> ""
+            }
+            if (statusMessage.isNotBlank()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (assignmentStatus == com.college.bustracker.data.model.DriverAssignmentStatus.REVOKED ||
+                        assignmentStatus == com.college.bustracker.data.model.DriverAssignmentStatus.NO_ASSIGNMENT
+                    ) Color(0xFFFEE2E2) else Color(0xFFFEF3C7),
+                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                ) {
+                    Text(
+                        text = statusMessage,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF0F172A),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
+            }
+        }
 
         // 1. Announcements Banner (Prominently displayed at top of driver dashboard)
         if (driverAnnouncements.isNotEmpty()) {

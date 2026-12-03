@@ -26,9 +26,14 @@ import {
   deleteRoute,
   checkStopReferences,
   reindexStops,
+  generateNextStopId,
 } from '../../services/routesService';
+import {
+  subscribeToMasterStops,
+  saveMasterStop,
+} from '../../services/stopsService';
 import { subscribeToBuses } from '../../services/fleetService';
-import { BusStop, Route } from '../../types/admin';
+import { BusStop, MasterStop, Route } from '../../types/admin';
 import { BusRecord } from '../../types/fleet';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -38,6 +43,8 @@ import { StopFormModal } from '../../components/admin/routes/StopFormModal';
 import { DeleteConfirmModal } from '../../components/admin/routes/DeleteConfirmModal';
 import { RouteTimetablePdfCard } from '../../components/admin/routes/RouteTimetablePdfCard';
 import { RouteStopsMapEditor } from '../../components/maps/RouteStopsMapEditor';
+import { StopMasterMigrationPanel } from '../../components/admin/StopMasterMigrationPanel';
+import { GoogleMapPicker } from '../../components/maps/GoogleMapPicker';
 
 interface ToastState {
   type: 'success' | 'error';
@@ -46,6 +53,33 @@ interface ToastState {
 
 export const RoutesAndStops: React.FC = () => {
   const [routes, setRoutes] = useState<Route[]>([]);
+  const [masterStops, setMasterStops] = useState<MasterStop[]>([]);
+  const [viewMode, setViewMode] = useState<'ROUTES' | 'STOP_MASTER'>('ROUTES');
+  const [masterSearch, setMasterSearch] = useState<string>('');
+  const [masterFilter, setMasterFilter] = useState<'ALL' | 'MAPPED' | 'MISSING' | 'NEEDS_REVIEW'>('ALL');
+  const [masterModal, setMasterModal] = useState<{
+    isOpen: boolean;
+    stop: MasterStop | null;
+    name: string;
+    aliases: string;
+    latitude: number;
+    longitude: number;
+    address: string;
+    active: boolean;
+    saving: boolean;
+  }>({
+    isOpen: false,
+    stop: null,
+    name: '',
+    aliases: '',
+    latitude: 0,
+    longitude: 0,
+    address: '',
+    active: true,
+    saving: false,
+  });
+  const [reusePickerOpen, setReusePickerOpen] = useState<boolean>(false);
+  const [reuseSearch, setReuseSearch] = useState<string>('');
   const [buses, setBuses] = useState<BusRecord[]>([]);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -113,6 +147,11 @@ export const RoutesAndStops: React.FC = () => {
       }
     );
 
+    const unsubscribeMasterStops = subscribeToMasterStops(
+      (data) => setMasterStops(data),
+      (err) => console.error('[RoutesAndStops] Master stops listener error:', err)
+    );
+
     const unsubscribeBuses = subscribeToBuses(
       (busData) => {
         setBuses(busData);
@@ -124,6 +163,7 @@ export const RoutesAndStops: React.FC = () => {
 
     return () => {
       unsubscribeRoutes();
+      unsubscribeMasterStops();
       unsubscribeBuses();
     };
   }, []);
@@ -366,16 +406,60 @@ export const RoutesAndStops: React.FC = () => {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              setRouteModal({ isOpen: true, mode: 'create', route: null })
-            }
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-sm transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Create Route</span>
-          </button>
+          <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+            <button
+              type="button"
+              onClick={() => setViewMode('ROUTES')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                viewMode === 'ROUTES' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Routes ({routes.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('STOP_MASTER')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                viewMode === 'STOP_MASTER' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Stop Master ({masterStops.length})
+            </button>
+          </div>
+
+          {viewMode === 'ROUTES' ? (
+            <button
+              type="button"
+              onClick={() =>
+                setRouteModal({ isOpen: true, mode: 'create', route: null })
+              }
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-sm transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Create Route</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                setMasterModal({
+                  isOpen: true,
+                  stop: null,
+                  name: '',
+                  aliases: '',
+                  latitude: 0,
+                  longitude: 0,
+                  address: '',
+                  active: true,
+                  saving: false,
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-sm transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              <span>New Master Stop</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -387,6 +471,125 @@ export const RoutesAndStops: React.FC = () => {
         />
       )}
 
+      {viewMode === 'STOP_MASTER' ? (
+        <div className="space-y-4">
+          <StopMasterMigrationPanel
+            routes={routes}
+            masterStops={masterStops}
+            onNotify={showToast}
+          />
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="relative w-full sm:w-80">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={masterSearch}
+                onChange={(e) => setMasterSearch(e.target.value)}
+                placeholder="Search master stops by name, ID, or alias..."
+                className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div className="flex items-center gap-1.5 overflow-x-auto">
+              {(['ALL', 'MAPPED', 'MISSING', 'NEEDS_REVIEW'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setMasterFilter(f)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${
+                    masterFilter === f
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {f === 'ALL' ? `All (${masterStops.length})` : f === 'MAPPED' ? 'Mapped' : f === 'MISSING' ? 'Missing Coords' : 'Needs Review'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-slate-600 uppercase text-[10px]">
+                <tr>
+                  <th className="px-4 py-2.5">Master Stop</th>
+                  <th className="px-4 py-2.5">Coordinates</th>
+                  <th className="px-4 py-2.5">Routes</th>
+                  <th className="px-4 py-2.5">Status</th>
+                  <th className="px-4 py-2.5 text-right">Edit</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {masterStops
+                  .filter((ms) => {
+                    const q = masterSearch.trim().toLowerCase();
+                    if (
+                      q &&
+                      !ms.name.toLowerCase().includes(q) &&
+                      !ms.stopId.toLowerCase().includes(q) &&
+                      !ms.aliases.some((a) => a.toLowerCase().includes(q))
+                    ) {
+                      return false;
+                    }
+                    const hasCoords = checkStopHasCoordinates(ms);
+                    if (masterFilter === 'MAPPED') return hasCoords;
+                    if (masterFilter === 'MISSING') return !hasCoords;
+                    if (masterFilter === 'NEEDS_REVIEW') return Boolean(ms.needsReview);
+                    return true;
+                  })
+                  .map((ms) => {
+                    const hasCoords = checkStopHasCoordinates(ms);
+                    const refCount = routes.filter((r) =>
+                      r.stops.some((s) => s.masterStopId === ms.stopId)
+                    ).length;
+                    return (
+                      <tr key={ms.stopId} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-2.5">
+                          <div className="font-semibold text-slate-900">{ms.name}</div>
+                          <div className="font-mono text-[10px] text-slate-500">{ms.stopId}</div>
+                        </td>
+                        <td className="px-4 py-2.5 font-mono text-[11px] text-slate-700">
+                          {hasCoords ? `${ms.latitude.toFixed(6)}, ${ms.longitude.toFixed(6)}` : 'Missing'}
+                        </td>
+                        <td className="px-4 py-2.5 text-slate-600">{refCount} route(s)</td>
+                        <td className="px-4 py-2.5">
+                          {ms.active ? (
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-semibold">Active</span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 text-[10px] font-semibold">Inactive</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setMasterModal({
+                                isOpen: true,
+                                stop: ms,
+                                name: ms.name,
+                                aliases: ms.aliases.join(', '),
+                                latitude: ms.latitude,
+                                longitude: ms.longitude,
+                                address: ms.address || '',
+                                active: ms.active,
+                                saving: false,
+                              })
+                            }
+                            className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold text-[11px]"
+                          >
+                            Edit
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
+          </div>
+        </div>
+      ) : (
+      <>
       {/* Search and Filters Bar */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
@@ -638,6 +841,17 @@ export const RoutesAndStops: React.FC = () => {
                       >
                         <MapIcon className="w-3.5 h-3.5" />
                         <span>Open Map Editor</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReuseSearch('');
+                          setReusePickerOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-colors"
+                      >
+                        <Layers className="w-3.5 h-3.5" />
+                        <span>Reuse Master</span>
                       </button>
                       <button
                         type="button"
@@ -911,6 +1125,180 @@ export const RoutesAndStops: React.FC = () => {
           onClose={() => setIsMapEditorOpen(false)}
           onSuccess={(msg) => showToast('success', msg)}
         />
+      )}
+      </>
+      )}
+
+      {/* Master Stop Create/Edit Modal */}
+      {masterModal.isOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">
+                {masterModal.stop ? `Edit Master Stop (${masterModal.stop.stopId})` : 'Create Master Stop'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setMasterModal((m) => ({ ...m, isOpen: false }))}
+                className="text-xs text-slate-500 hover:text-slate-800 font-semibold"
+              >
+                Close
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Stop Name</label>
+                <input
+                  type="text"
+                  value={masterModal.name}
+                  onChange={(e) => setMasterModal((m) => ({ ...m, name: e.target.value }))}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Aliases (comma-separated)</label>
+                <input
+                  type="text"
+                  value={masterModal.aliases}
+                  onChange={(e) => setMasterModal((m) => ({ ...m, aliases: e.target.value }))}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Latitude</label>
+                <input
+                  type="number"
+                  step="0.000001"
+                  value={masterModal.latitude}
+                  onChange={(e) => setMasterModal((m) => ({ ...m, latitude: parseFloat(e.target.value) || 0 }))}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono"
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Longitude</label>
+                <input
+                  type="number"
+                  step="0.000001"
+                  value={masterModal.longitude}
+                  onChange={(e) => setMasterModal((m) => ({ ...m, longitude: parseFloat(e.target.value) || 0 }))}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono"
+                />
+              </div>
+            </div>
+            <GoogleMapPicker
+              proposedPosition={
+                masterModal.latitude || masterModal.longitude
+                  ? { lat: masterModal.latitude, lng: masterModal.longitude }
+                  : null
+              }
+              onPositionChange={(pos) =>
+                setMasterModal((m) => ({ ...m, latitude: pos.lat, longitude: pos.lng }))
+              }
+              height="240px"
+            />
+            <div className="flex items-center justify-between pt-2">
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={masterModal.active}
+                  onChange={(e) => setMasterModal((m) => ({ ...m, active: e.target.checked }))}
+                />
+                <span>Active Master Stop</span>
+              </label>
+              <button
+                type="button"
+                disabled={masterModal.saving}
+                onClick={async () => {
+                  setMasterModal((m) => ({ ...m, saving: true }));
+                  try {
+                    const saved = await saveMasterStop(
+                      {
+                        stopId: masterModal.stop?.stopId,
+                        name: masterModal.name,
+                        aliases: masterModal.aliases.split(',').map((a) => a.trim()).filter(Boolean),
+                        latitude: masterModal.latitude,
+                        longitude: masterModal.longitude,
+                        address: masterModal.address,
+                        active: masterModal.active,
+                      },
+                      masterStops
+                    );
+                    showToast('success', `Master stop "${saved.name}" (${saved.stopId}) saved.`);
+                    setMasterModal((m) => ({ ...m, isOpen: false, saving: false }));
+                  } catch (err) {
+                    showToast('error', err instanceof Error ? err.message : 'Failed to save master stop.');
+                    setMasterModal((m) => ({ ...m, saving: false }));
+                  }
+                }}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold rounded-xl"
+              >
+                {masterModal.saving ? 'Saving...' : 'Save Master Stop'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reuse Master Stop Picker Modal */}
+      {reusePickerOpen && activeRoute && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900">
+                Reuse Master Stop in {activeRoute.routeId}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setReusePickerOpen(false)}
+                className="text-xs text-slate-500 hover:text-slate-800 font-semibold"
+              >
+                Close
+              </button>
+            </div>
+            <input
+              type="text"
+              value={reuseSearch}
+              onChange={(e) => setReuseSearch(e.target.value)}
+              placeholder="Search permanent stops..."
+              className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs"
+            />
+            <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
+              {masterStops
+                .filter((ms) => ms.active && ms.name.toLowerCase().includes(reuseSearch.trim().toLowerCase()))
+                .slice(0, 30)
+                .map((ms) => (
+                  <button
+                    key={ms.stopId}
+                    type="button"
+                    onClick={async () => {
+                      const nextStop: BusStop = {
+                        stopId: generateNextStopId(activeRoute.routeId, displayedStops),
+                        masterStopId: ms.stopId,
+                        name: ms.name,
+                        latitude: ms.latitude,
+                        longitude: ms.longitude,
+                        order: displayedStops.length + 1,
+                        active: true,
+                        visibleOnMap: checkStopHasCoordinates(ms),
+                      };
+                      await saveRouteStops(activeRoute.routeId, [...displayedStops, nextStop]);
+                      setReusePickerOpen(false);
+                      showToast('success', `Reused "${ms.name}" (${ms.stopId}) in ${activeRoute.routeId}.`);
+                    }}
+                    className="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center justify-between text-xs"
+                  >
+                    <div>
+                      <div className="font-semibold text-slate-900">{ms.name}</div>
+                      <div className="font-mono text-[10px] text-slate-500">{ms.stopId}</div>
+                    </div>
+                    <span className="font-mono text-[10px] text-emerald-700">
+                      {checkStopHasCoordinates(ms) ? `${ms.latitude.toFixed(4)}, ${ms.longitude.toFixed(4)}` : 'No coords'}
+                    </span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

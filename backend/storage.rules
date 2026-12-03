@@ -20,5 +20,16 @@ service firebase.storage {
       // Only active Admins can delete timetable PDFs
       allow delete: if isActiveAdmin();
     }
+
+    // M4 Annual Allocation Source Documents (PDF/Excel/CSV): Admin-only read & write
+    match /annual_allocations/{allocationId}/{fileName} {
+      allow read: if isActiveAdmin();
+      allow create, update: if isActiveAdmin() &&
+        fileName.matches('^.+\\.(pdf|xlsx|xls|csv)$') &&
+        request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 15 * 1024 * 1024;
+      allow delete: if isActiveAdmin();
+    }
   }
 }

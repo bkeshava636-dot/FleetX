@@ -26,15 +26,21 @@ class StopRequestRepository(
     suspend fun submitStopRequest(request: StopRequest): Result<Unit> = runCatching {
         require(request.requestId.isNotBlank()) { "Request ID must not be blank" }
         require(request.proposedStopName.isNotBlank()) { "Proposed stop name must not be blank" }
-        require(request.driverUid.isNotBlank()) { "Driver UID must not be blank" }
-        require(request.busId.isNotBlank()) { "Bus ID must not be blank" }
+        val isStudent = request.submittedByRole == StopRequest.ROLE_STUDENT
+        if (isStudent) {
+            require(request.submittedByUid.isNotBlank()) { "Student UID must not be blank" }
+            require(request.routeId.isNotBlank()) { "Route ID must not be blank" }
+        } else {
+            require(request.driverUid.isNotBlank()) { "Driver UID must not be blank" }
+            require(request.busId.isNotBlank()) { "Bus ID must not be blank" }
+        }
         require(request.latitude != 0.0 && request.longitude != 0.0) { "Valid GPS coordinates required" }
 
         firestore.collection(COLLECTION_STOP_REQUESTS)
             .document(request.requestId)
             .set(request.toMap())
             .await()
-        Log.i(TAG, "Stop request submitted: ${request.requestId} for bus ${request.busId}")
+        Log.i(TAG, "Stop request submitted: ${request.requestId} (role=${request.submittedByRole}) for route ${request.routeId}")
     }
 
     /**

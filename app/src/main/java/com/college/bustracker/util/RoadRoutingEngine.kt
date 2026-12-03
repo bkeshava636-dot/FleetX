@@ -83,8 +83,8 @@ object RoadRoutingEngine {
             } catch (ignored: Exception) {}
         }
 
-        // Cache key based on stops IDs and coordinates
-        val cacheKey = physicalStops.joinToString(";") { "${it.stopId}_${"%.4f".format(it.latitude)}_${"%.4f".format(it.longitude)}" }
+        // Cache key based on stops IDs and coordinates (v2: continue_straight=true)
+        val cacheKey = "v2_" + physicalStops.joinToString(";") { "${it.stopId}_${"%.4f".format(it.latitude)}_${"%.4f".format(it.longitude)}" }
         routePathCache[cacheKey]?.let {
             return@withContext it
         }
@@ -100,8 +100,9 @@ object RoadRoutingEngine {
 
         try {
             // OSRM format: lon1,lat1;lon2,lat2;...;lonN,latN
+            // continue_straight=true prevents U-turn / side-street block loops at intermediate stops
             val coordString = physicalStops.joinToString(";") { "${it.longitude},${it.latitude}" }
-            val requestUrl = "$OSRM_BASE_URL$coordString?overview=full&geometries=geojson"
+            val requestUrl = "$OSRM_BASE_URL$coordString?overview=full&geometries=geojson&continue_straight=true"
 
             val url = URL(requestUrl)
             val conn = (url.openConnection() as HttpURLConnection).apply {

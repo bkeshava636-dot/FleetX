@@ -458,13 +458,13 @@
     <string name="staff_auth_title">Staff Authentication</string>
     <string name="driver_access_console">Driver Access Console</string>
     <string name="transit_administrator">Transit Administrator</string>
-    <string name="driver_login_desc">Sign in with your assigned staff ID to begin route tracking</string>
+    <string name="driver_login_desc">Sign in with your Driver ID or registered mobile number</string>
     <string name="admin_login_desc">Sign in with administrator credentials to manage transit fleet</string>
     <string name="role_bus_driver">Bus Driver</string>
     <string name="role_administrator">Administrator</string>
-    <string name="driver_staff_id">Driver Staff ID</string>
+    <string name="driver_staff_id">Driver ID or Mobile Number</string>
     <string name="admin_id">Administrator ID</string>
-    <string name="enter_driver_id">Enter driver ID</string>
+    <string name="enter_driver_id">Enter Driver ID or 10-digit mobile</string>
     <string name="enter_admin_username">Enter admin username</string>
     <string name="password_label">Password</string>
     <string name="enter_password">Enter password</string>

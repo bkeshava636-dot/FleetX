@@ -17,6 +17,11 @@ import {
   calculateDistanceMeters,
 } from '../../services/submissionService';
 import {
+  checkStopHasCoordinates,
+  subscribeToRoutes,
+} from '../../services/routesService';
+import { Route } from '../../types/admin';
+import {
   StopCoordinateSubmission,
   SubmissionStatus,
 } from '../../types/submissions';
@@ -27,8 +32,9 @@ import { EmptyState } from '../../components/common/EmptyState';
 export const StopCoordinateSubmissions: React.FC = () => {
   const { currentUser } = useAdminAuth();
 
-  // Submissions State
-  const [submissions, setSubmissions] = useState<StopCoordinateSubmission[]>([]);
+  // Submissions & Live Routes State
+  const [allSubmissions, setAllSubmissions] = useState<StopCoordinateSubmission[]>([]);
+  const [liveRoutes, setLiveRoutes] = useState<Route[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,13 +51,13 @@ export const StopCoordinateSubmissions: React.FC = () => {
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
-  // 1. Subscribe to Submissions
+  // 1. Subscribe to ALL Submissions (for accurate cross-status & accepted-stop lookup) + Live Routes
   useEffect(() => {
     setLoading(true);
-    const unsubscribe = listenToSubmissions(
-      { status: statusFilter },
+    const unsubSubs = listenToSubmissions(
+      { status: 'ALL' },
       (data) => {
-        setSubmissions(data);
+        setAllSubmissions(data);
         setLoading(false);
       },
       (err) => {
@@ -59,27 +65,87 @@ export const StopCoordinateSubmissions: React.FC = () => {
         setLoading(false);
       }
     );
-    return () => unsubscribe();
-  }, [statusFilter]);
+    const unsubRoutes = subscribeToRoutes(
+      (data) => setLiveRoutes(data),
+      () => {}
+    );
+    return () => {
+      unsubSubs();
+      unsubRoutes();
+    };
+  }, []);
+
+  // Lookup live stop coordinates by routeId:stopId
+  const liveStopCoordsMap = useMemo(() => {
+    const map = new Map<string, LatLng>();
+    for (const r of liveRoutes) {
+      for (const st of r.stops || []) {
+        if (checkStopHasCoordinates(st)) {
+          map.set(`${r.routeId}:${st.stopId}`, { lat: st.latitude, lng: st.longitude });
+        }
+      }
+    }
+    return map;
+  }, [liveRoutes]);
+
+  // Lookup latest APPROVED submission by routeId:stopId
+  const approvedByStopMap = useMemo(() => {
+    const map = new Map<string, StopCoordinateSubmission>();
+    for (const sub of allSubmissions) {
+      if (sub.status !== 'APPROVED') continue;
+      const key = `${sub.routeId}:${sub.stopId}`;
+      const prev = map.get(key);
+      if (!prev || (sub.reviewedAt || sub.submittedAt) > (prev.reviewedAt || prev.submittedAt)) {
+        map.set(key, sub);
+      }
+    }
+    return map;
+  }, [allSubmissions]);
+
+  const getEffectiveExistingPosition = (sub: StopCoordinateSubmission): LatLng | null => {
+    const key = `${sub.routeId}:${sub.stopId}`;
+    const livePos = liveStopCoordsMap.get(key);
+    if (livePos) return livePos;
+
+    const approvedSub = approvedByStopMap.get(key);
+    if (approvedSub) {
+      const lat = approvedSub.finalLatitude ?? approvedSub.proposedLatitude;
+      const lng = approvedSub.finalLongitude ?? approvedSub.proposedLongitude;
+      if (lat && lng) return { lat, lng };
+    }
+
+    if (
+      typeof sub.existingLatitude === 'number' &&
+      typeof sub.existingLongitude === 'number' &&
+      !(sub.existingLatitude === 0 && sub.existingLongitude === 0)
+    ) {
+      return { lat: sub.existingLatitude, lng: sub.existingLongitude };
+    }
+    return null;
+  };
 
   // Status Metrics
   const metrics = useMemo(() => {
     let pending = 0;
     let approved = 0;
     let rejected = 0;
-    for (const sub of submissions) {
+    for (const sub of allSubmissions) {
       if (sub.status === 'PENDING') pending++;
       else if (sub.status === 'APPROVED') approved++;
       else if (sub.status === 'REJECTED') rejected++;
     }
-    return { pending, approved, rejected, total: submissions.length };
-  }, [submissions]);
+    return { pending, approved, rejected, total: allSubmissions.length };
+  }, [allSubmissions]);
 
   // Filtered List
   const filteredSubmissions = useMemo(() => {
-    if (!searchQuery.trim()) return submissions;
+    const byStatus =
+      statusFilter === 'ALL'
+        ? allSubmissions
+        : allSubmissions.filter((s) => s.status === statusFilter);
+    if (!searchQuery.trim()) return byStatus;
     const q = searchQuery.toLowerCase();
-    return submissions.filter(
+    return byStatus.filter(
       (s) =>
         s.routeId.toLowerCase().includes(q) ||
         s.routeName.toLowerCase().includes(q) ||
@@ -87,24 +153,37 @@ export const StopCoordinateSubmissions: React.FC = () => {
         s.stopId.toLowerCase().includes(q) ||
         (s.studentNotes && s.studentNotes.toLowerCase().includes(q))
     );
-  }, [submissions, searchQuery]);
+  }, [allSubmissions, statusFilter, searchQuery]);
 
   // Selected Submission Detail
   const selectedSubmission = useMemo(() => {
     if (!selectedSubmissionId) return null;
-    return submissions.find((s) => s.id === selectedSubmissionId) || null;
-  }, [submissions, selectedSubmissionId]);
+    return allSubmissions.find((s) => s.id === selectedSubmissionId) || null;
+  }, [allSubmissions, selectedSubmissionId]);
 
-  // Multi-submission group: other submissions for the exact same stop
+  // Multi-submission group: other submissions (across all statuses, APPROVED first) for the exact same stop
   const relatedSubmissionsForStop = useMemo(() => {
     if (!selectedSubmission) return [];
-    return submissions.filter(
-      (s) =>
-        s.routeId === selectedSubmission.routeId &&
-        s.stopId === selectedSubmission.stopId &&
-        s.id !== selectedSubmission.id
-    );
-  }, [submissions, selectedSubmission]);
+    const rank = (st: SubmissionStatus) => (st === 'APPROVED' ? 0 : st === 'PENDING' ? 1 : 2);
+    return allSubmissions
+      .filter(
+        (s) =>
+          s.routeId === selectedSubmission.routeId &&
+          s.stopId === selectedSubmission.stopId &&
+          s.id !== selectedSubmission.id
+      )
+      .sort((a, b) => rank(a.status) - rank(b.status) || b.submittedAt - a.submittedAt);
+  }, [allSubmissions, selectedSubmission]);
+
+  const selectedApprovedForStop = useMemo(() => {
+    if (!selectedSubmission) return null;
+    return approvedByStopMap.get(`${selectedSubmission.routeId}:${selectedSubmission.stopId}`) || null;
+  }, [approvedByStopMap, selectedSubmission]);
+
+  const selectedExistingPosition = useMemo(() => {
+    if (!selectedSubmission) return null;
+    return getEffectiveExistingPosition(selectedSubmission);
+  }, [selectedSubmission, liveStopCoordsMap, approvedByStopMap]);
 
   // Synchronize adjusted coordinates when selected submission changes
   useEffect(() => {
@@ -252,16 +331,16 @@ export const StopCoordinateSubmissions: React.FC = () => {
           ) : (
             filteredSubmissions.map((sub) => {
               const isSelected = sub.id === selectedSubmissionId;
-              const hasExisting = sub.existingLatitude !== null && sub.existingLongitude !== null;
-              const dist =
-                hasExisting && sub.existingLatitude && sub.existingLongitude
-                  ? calculateDistanceMeters(
-                      sub.existingLatitude,
-                      sub.existingLongitude,
-                      sub.proposedLatitude,
-                      sub.proposedLongitude
-                    )
-                  : null;
+              const existingPos = getEffectiveExistingPosition(sub);
+              const approvedMatch = approvedByStopMap.get(`${sub.routeId}:${sub.stopId}`);
+              const dist = existingPos
+                ? calculateDistanceMeters(
+                    existingPos.lat,
+                    existingPos.lng,
+                    sub.proposedLatitude,
+                    sub.proposedLongitude
+                  )
+                : null;
 
               return (
                 <div
@@ -327,6 +406,13 @@ export const StopCoordinateSubmissions: React.FC = () => {
                     </div>
                   )}
 
+                  {sub.status === 'PENDING' && approvedMatch && (
+                    <div className="mt-1.5 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-2 py-0.5 inline-flex items-center gap-1">
+                      <CheckCircle2 className="w-3 h-3" />
+                      <span>Accepted stop coordinates exist</span>
+                    </div>
+                  )}
+
                   {sub.studentNotes && (
                     <div className="mt-2 p-2 bg-slate-50 rounded-lg text-[11px] text-slate-600 italic">
                       "{sub.studentNotes}"
@@ -383,24 +469,70 @@ export const StopCoordinateSubmissions: React.FC = () => {
                 </div>
               )}
 
+              {/* Accepted Stop Banner (when another submission for this stop was already approved) */}
+              {selectedSubmission.status === 'PENDING' && selectedApprovedForStop && (
+                <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                    <span>
+                      <strong>Accepted stop already set:</strong>{' '}
+                      <span className="font-mono">
+                        {(selectedApprovedForStop.finalLatitude ?? selectedApprovedForStop.proposedLatitude).toFixed(5)},{' '}
+                        {(selectedApprovedForStop.finalLongitude ?? selectedApprovedForStop.proposedLongitude).toFixed(5)}
+                      </span>{' '}
+                      (shown as green pin on map)
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter('APPROVED');
+                      setSelectedSubmissionId(selectedApprovedForStop.id);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold shrink-0"
+                  >
+                    View Accepted
+                  </button>
+                </div>
+              )}
+
               {/* Multiple Submissions for Same Stop Alert */}
               {relatedSubmissionsForStop.length > 0 && (
                 <div className="p-3 bg-blue-50/80 border border-blue-200/80 rounded-xl text-xs text-blue-900 space-y-2">
                   <div className="flex items-center gap-2 font-semibold">
                     <Layers className="w-4 h-4 text-blue-600 flex-shrink-0" />
                     <span>
-                      {relatedSubmissionsForStop.length} alternative submission(s) exist for this stop
+                      {relatedSubmissionsForStop.length} other submission(s) exist for this stop
                     </span>
                   </div>
                   <div className="space-y-1 pl-6">
                     {relatedSubmissionsForStop.map((rel) => (
                       <div
                         key={rel.id}
-                        onClick={() => setSelectedSubmissionId(rel.id)}
-                        className="text-[11px] text-blue-700 hover:text-blue-900 hover:underline cursor-pointer flex items-center justify-between"
+                        onClick={() => {
+                          if (statusFilter !== 'ALL' && rel.status !== statusFilter) {
+                            setStatusFilter(rel.status);
+                          }
+                          setSelectedSubmissionId(rel.id);
+                        }}
+                        className="text-[11px] text-blue-700 hover:text-blue-900 hover:underline cursor-pointer flex items-center justify-between gap-2"
                       >
-                        <span>
-                          {rel.source} proposal ({rel.proposedLatitude.toFixed(5)}, {rel.proposedLongitude.toFixed(5)})
+                        <span className="flex items-center gap-1.5">
+                          <span
+                            className={`px-1.5 py-0.2 rounded text-[9px] font-bold uppercase ${
+                              rel.status === 'APPROVED'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : rel.status === 'PENDING'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-rose-100 text-rose-800'
+                            }`}
+                          >
+                            {rel.status}
+                          </span>
+                          <span>
+                            {rel.source} ({(rel.finalLatitude ?? rel.proposedLatitude).toFixed(5)},{' '}
+                            {(rel.finalLongitude ?? rel.proposedLongitude).toFixed(5)})
+                          </span>
                         </span>
                         <span className="font-mono text-[10px] text-blue-500">
                           {new Date(rel.submittedAt).toLocaleDateString()}
@@ -427,14 +559,7 @@ export const StopCoordinateSubmissions: React.FC = () => {
 
                 <GoogleMapPicker
                   proposedPosition={{ lat: adjustedLat, lng: adjustedLng }}
-                  existingPosition={
-                    selectedSubmission.existingLatitude && selectedSubmission.existingLongitude
-                      ? {
-                          lat: selectedSubmission.existingLatitude,
-                          lng: selectedSubmission.existingLongitude,
-                        }
-                      : null
-                  }
+                  existingPosition={selectedExistingPosition}
                   existingStopName={selectedSubmission.stopName}
                   accuracyMeters={selectedSubmission.accuracyMeters}
                   onPositionChange={(pos: LatLng) => {

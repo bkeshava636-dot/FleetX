@@ -12,7 +12,8 @@ data class Bus(
     val driverId: String? = null,
     val driverName: String? = null,
     val capacity: Int = 50,
-    val active: Boolean = true
+    val active: Boolean = true,
+    val assignmentEpoch: Long = 0L
 ) {
     @get:Exclude
     val isActive: Boolean

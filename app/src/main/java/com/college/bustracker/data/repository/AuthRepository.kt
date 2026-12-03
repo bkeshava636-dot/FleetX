@@ -9,6 +9,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.functions.FirebaseFunctionsException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,6 +30,55 @@ import kotlinx.coroutines.withTimeoutOrNull
 interface ServerAdminAuthResolver {
     suspend fun resolveAdminEmail(adminId: String): Result<String>
     suspend fun requestAdminPasswordReset(adminId: String): Result<Unit>
+}
+
+/**
+ * Interface for server-side Driver authentication using mobile number, permanent Driver ID, or customId.
+ * Allows unit testing without contacting live Cloud Functions.
+ */
+interface ServerDriverAuthResolver {
+    suspend fun loginWithIdentifier(identifier: String, password: String): Result<String>
+}
+
+/**
+ * Production implementation calling 'loginDriverWithIdentifier' HTTPS Callable Cloud Function.
+ * Returns a Firebase custom token without exposing internal emails or storing passwords locally.
+ */
+class FirebaseFunctionsDriverAuthResolver(
+    private val functionsProvider: () -> FirebaseFunctions = { FirebaseFunctions.getInstance("asia-south1") }
+) : ServerDriverAuthResolver {
+    override suspend fun loginWithIdentifier(identifier: String, password: String): Result<String> {
+        return try {
+            val data = hashMapOf(
+                "identifier" to identifier,
+                "password" to password
+            )
+            val result = functionsProvider().getHttpsCallable("loginDriverWithIdentifier")
+                .call(data)
+                .await()
+            val resMap = result.data as? Map<*, *>
+            val customToken = resMap?.get("customToken") as? String
+            if (!customToken.isNullOrBlank()) {
+                Result.success(customToken)
+            } else {
+                Result.failure(SecurityException("Invalid Driver ID / mobile number or password."))
+            }
+        } catch (e: FirebaseFunctionsException) {
+            val mapped: Exception = when (e.code) {
+                FirebaseFunctionsException.Code.UNAUTHENTICATED ->
+                    SecurityException("Invalid Driver ID / mobile number or password.")
+                FirebaseFunctionsException.Code.INVALID_ARGUMENT ->
+                    IllegalArgumentException(e.message ?: "Valid Driver ID or mobile number and password are required.")
+                FirebaseFunctionsException.Code.RESOURCE_EXHAUSTED ->
+                    IllegalStateException("Too many login attempts. Please try again later.")
+                else ->
+                    SecurityException("Authentication failed: ${e.message ?: "Network error"}")
+            }
+            Result.failure(mapped)
+        } catch (e: Exception) {
+            Result.failure(SecurityException("Authentication failed: ${e.message ?: "Network error"}"))
+        }
+    }
 }
 
 /**
@@ -76,29 +126,39 @@ class AuthRepository(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
     private val database: FirebaseDatabase = FirebaseDatabase.getInstance(),
-    private val serverAdminAuthResolver: ServerAdminAuthResolver = FirebaseFunctionsAdminAuthResolver()
+    private val serverAdminAuthResolver: ServerAdminAuthResolver = FirebaseFunctionsAdminAuthResolver(),
+    private val serverDriverAuthResolver: ServerDriverAuthResolver = FirebaseFunctionsDriverAuthResolver()
 ) {
 
     constructor(
         auth: FirebaseAuth,
         firestore: FirebaseFirestore,
         database: FirebaseDatabase
-    ) : this(null, auth, firestore, database, FirebaseFunctionsAdminAuthResolver())
+    ) : this(null, auth, firestore, database, FirebaseFunctionsAdminAuthResolver(), FirebaseFunctionsDriverAuthResolver())
 
     constructor(
         auth: FirebaseAuth,
         firestore: FirebaseFirestore,
         database: FirebaseDatabase,
         serverAdminAuthResolver: ServerAdminAuthResolver
-    ) : this(null, auth, firestore, database, serverAdminAuthResolver)
+    ) : this(null, auth, firestore, database, serverAdminAuthResolver, FirebaseFunctionsDriverAuthResolver())
 
-    constructor() : this(null, FirebaseAuth.getInstance(), FirebaseFirestore.getInstance(), FirebaseDatabase.getInstance(), FirebaseFunctionsAdminAuthResolver())
+    constructor(
+        auth: FirebaseAuth,
+        firestore: FirebaseFirestore,
+        database: FirebaseDatabase,
+        serverAdminAuthResolver: ServerAdminAuthResolver,
+        serverDriverAuthResolver: ServerDriverAuthResolver
+    ) : this(null, auth, firestore, database, serverAdminAuthResolver, serverDriverAuthResolver)
+
+    constructor() : this(null, FirebaseAuth.getInstance(), FirebaseFirestore.getInstance(), FirebaseDatabase.getInstance(), FirebaseFunctionsAdminAuthResolver(), FirebaseFunctionsDriverAuthResolver())
 
     companion object {
         private const val TAG = "AuthRepository"
         private const val PREFS_NAME = "staff_session_prefs"
         private const val KEY_UID = "session_uid"
         private const val KEY_CUSTOM_ID = "session_custom_id"
+        private const val KEY_PERMANENT_DRIVER_ID = "session_permanent_driver_id"
         private const val KEY_NAME = "session_name"
         private const val KEY_EMAIL = "session_email"
         private const val KEY_ROLE = "session_role"
@@ -139,6 +199,7 @@ class AuthRepository(
             val savedUid = sp.getString(KEY_UID, null)
             if (savedUid != null && (currentFirebaseUser == null || currentFirebaseUser.uid == savedUid)) {
                 val customId = sp.getString(KEY_CUSTOM_ID, "") ?: ""
+                val permanentDriverId = sp.getString(KEY_PERMANENT_DRIVER_ID, null)
                 val name = sp.getString(KEY_NAME, "") ?: ""
                 val email = sp.getString(KEY_EMAIL, currentFirebaseUser?.email ?: "") ?: ""
                 val roleStr = sp.getString(KEY_ROLE, null)
@@ -149,6 +210,7 @@ class AuthRepository(
                     val restoredProfile = UserProfile(
                         uid = savedUid,
                         customId = customId,
+                        permanentDriverId = permanentDriverId,
                         name = name.ifBlank { savedUid },
                         email = email,
                         role = UserRole.fromString(roleStr),
@@ -244,6 +306,7 @@ class AuthRepository(
         getPrefs()?.edit()?.apply {
             putString(KEY_UID, profile.uid)
             putString(KEY_CUSTOM_ID, profile.customId)
+            putString(KEY_PERMANENT_DRIVER_ID, profile.permanentDriverId)
             putString(KEY_NAME, profile.name)
             putString(KEY_EMAIL, profile.email)
             putString(KEY_ROLE, profile.role.name)
@@ -315,41 +378,55 @@ class AuthRepository(
             return Result.failure(IllegalArgumentException("ID and Password cannot be blank"))
         }
 
-        // Resolve auth email
-        val authEmail: String
-        if (expectedRole == UserRole.ADMIN) {
-            if (cleanId.contains("@")) {
-                authEmail = cleanId
-            } else {
-                val serverResult = serverAdminAuthResolver.resolveAdminEmail(cleanId)
-                if (serverResult.isSuccess) {
-                    authEmail = serverResult.getOrThrow()
-                } else {
-                    val ex = serverResult.exceptionOrNull()
-                    val msg = ex?.message ?: ""
-                    if (msg.contains("deactivated", ignoreCase = true)) {
-                        return Result.failure(IllegalStateException("Account is deactivated. Contact Administrator."))
-                    }
-                    if (msg.contains("ADMIN privileges", ignoreCase = true)) {
-                        return Result.failure(SecurityException("Unauthorized: Account does not have ADMIN privileges."))
-                    }
-                    // Generic fallback ensures Firebase Auth produces "Invalid Staff ID or Password."
-                    authEmail = "$cleanId@collegebus.internal"
-                }
+        // 1. Authenticate with Firebase Authentication
+        val authResult = if (expectedRole == UserRole.DRIVER && !cleanId.contains("@")) {
+            // New M1 Driver Auth: Mobile number, Permanent Driver ID, or customId via backend custom token
+            val tokenResult = serverDriverAuthResolver.loginWithIdentifier(userIdInput.trim(), cleanPassword)
+            if (tokenResult.isFailure) {
+                return Result.failure(
+                    tokenResult.exceptionOrNull()
+                        ?: SecurityException("Invalid Driver ID / mobile number or password.")
+                )
+            }
+            val customToken = tokenResult.getOrThrow()
+            try {
+                auth.signInWithCustomToken(customToken).await()
+            } catch (e: Exception) {
+                return Result.failure(SecurityException("Authentication failed: ${e.message ?: "Network error"}"))
             }
         } else {
-            authEmail = AdminAuthResolver.resolveDriverEmail(cleanId)
-        }
-
-        // 1. Authenticate with Firebase Authentication
-        val authResult = try {
-            auth.signInWithEmailAndPassword(authEmail, cleanPassword).await()
-        } catch (e: Exception) {
-            val msg = e.localizedMessage ?: ""
-            return if (msg.contains("password", ignoreCase = true) || msg.contains("credential", ignoreCase = true) || msg.contains("user", ignoreCase = true)) {
-                Result.failure(SecurityException("Invalid Staff ID or Password."))
+            val authEmail: String = if (expectedRole == UserRole.ADMIN) {
+                if (cleanId.contains("@")) {
+                    cleanId
+                } else {
+                    val serverResult = serverAdminAuthResolver.resolveAdminEmail(cleanId)
+                    if (serverResult.isSuccess) {
+                        serverResult.getOrThrow()
+                    } else {
+                        val ex = serverResult.exceptionOrNull()
+                        val msg = ex?.message ?: ""
+                        if (msg.contains("deactivated", ignoreCase = true)) {
+                            return Result.failure(IllegalStateException("Account is deactivated. Contact Administrator."))
+                        }
+                        if (msg.contains("ADMIN privileges", ignoreCase = true)) {
+                            return Result.failure(SecurityException("Unauthorized: Account does not have ADMIN privileges."))
+                        }
+                        "$cleanId@collegebus.internal"
+                    }
+                }
             } else {
-                Result.failure(SecurityException("Authentication failed: ${e.message ?: "Network error"}"))
+                AdminAuthResolver.resolveDriverEmail(cleanId)
+            }
+
+            try {
+                auth.signInWithEmailAndPassword(authEmail, cleanPassword).await()
+            } catch (e: Exception) {
+                val msg = e.localizedMessage ?: ""
+                return if (msg.contains("password", ignoreCase = true) || msg.contains("credential", ignoreCase = true) || msg.contains("user", ignoreCase = true)) {
+                    Result.failure(SecurityException("Invalid Staff ID or Password."))
+                } else {
+                    Result.failure(SecurityException("Authentication failed: ${e.message ?: "Network error"}"))
+                }
             }
         }
 
@@ -362,6 +439,8 @@ class AuthRepository(
             var isActive: Boolean? = null
             var assignedBusId: String? = null
             var customId: String? = null
+            var permanentDriverId: String? = null
+            var phoneNumber: String? = null
             var name: String? = null
             var docEmail: String? = null
 
@@ -375,6 +454,8 @@ class AuthRepository(
                     isActive = doc.getBoolean("active")
                     assignedBusId = doc.getString("assignedBusId")
                     customId = doc.getString("customId")
+                    permanentDriverId = doc.getString("permanentDriverId")
+                    phoneNumber = doc.getString("phoneNumber")
                     name = doc.getString("name")
                     docEmail = doc.getString("email")
                 }
@@ -391,6 +472,7 @@ class AuthRepository(
                         isActive = rtdbSnap.child("active").getValue(Boolean::class.java)
                         assignedBusId = rtdbSnap.child("assignedBusId").getValue(String::class.java)
                         customId = rtdbSnap.child("customId").getValue(String::class.java)
+                        permanentDriverId = rtdbSnap.child("permanentDriverId").getValue(String::class.java)
                         name = rtdbSnap.child("name").getValue(String::class.java)
                         docEmail = rtdbSnap.child("email").getValue(String::class.java)
                     }
@@ -414,14 +496,16 @@ class AuthRepository(
                 return Result.failure(SecurityException("Unauthorized: Account does not have $expectedRole privileges."))
             }
 
-            val finalEmail = docEmail ?: authResult.user?.email ?: authEmail
+            val finalEmail = docEmail ?: authResult.user?.email ?: ""
             val profile = UserProfile(
                 uid = authUid,
                 customId = customId ?: cleanId,
+                permanentDriverId = permanentDriverId,
                 name = name ?: cleanId.replaceFirstChar { it.uppercase() },
                 email = finalEmail,
                 role = actualRole,
                 assignedBusId = assignedBusId,
+                phoneNumber = phoneNumber,
                 active = true
             )
             _currentProfile.value = profile

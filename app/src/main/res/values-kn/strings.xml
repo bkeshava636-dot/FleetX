@@ -462,9 +462,9 @@
     <string name="admin_login_desc">ಫ್ಲೀಟ್ ನಿರ್ವಹಿಸಲು ನಿರ್ವಾಹಕರ ರುಜುವಾತುಗಳೊಂದಿಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ</string>
     <string name="role_bus_driver">ಬಸ್ ಚಾಲಕರು</string>
     <string name="role_administrator">ನಿರ್ವಾಹಕರು</string>
-    <string name="driver_staff_id">ಚಾಲಕರ ಸಿಬ್ಬಂದಿ ಐಡಿ</string>
+    <string name="driver_staff_id">ಚಾಲಕರ ಐಡಿ ಅಥವಾ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ</string>
     <string name="admin_id">ನಿರ್ವಾಹಕರ ಐಡಿ</string>
-    <string name="enter_driver_id">ಚಾಲಕರ ಐಡಿ ನಮೂದಿಸಿ</string>
+    <string name="enter_driver_id">ಚಾಲಕರ ಐಡಿ ಅಥವಾ ಮೊಬೈಲ್ ನಮೂದಿಸಿ</string>
     <string name="enter_admin_username">ನಿರ್ವಾಹಕರ ಬಳಕೆದಾರ ಹೆಸರು ನಮೂದಿಸಿ</string>
     <string name="password_label">ಪಾಸ್‌ವರ್ಡ್</string>
     <string name="enter_password">ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ</string>

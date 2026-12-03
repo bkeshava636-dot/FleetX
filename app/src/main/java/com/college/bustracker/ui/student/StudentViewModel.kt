@@ -54,6 +54,7 @@ class StudentViewModel : ViewModel() {
     private val trackingRepo = app.trackingRepository
     private val tempAssignRepo = app.temporaryAssignmentRepository
     private val announcementRepo = app.announcementRepository
+    private val stopRequestRepo = app.stopRequestRepository
 
     private val allFleetBuses = MutableStateFlow<List<Bus>>(emptyList())
     private var currentListeningBusId: String? = null
@@ -73,6 +74,23 @@ class StudentViewModel : ViewModel() {
 
     private val _selectedStop = MutableStateFlow<BusStop?>(null)
     val selectedStop: StateFlow<BusStop?> = _selectedStop.asStateFlow()
+
+    private val _capturedStopLocation = MutableStateFlow<android.location.Location?>(null)
+    val capturedStopLocation: StateFlow<android.location.Location?> = _capturedStopLocation.asStateFlow()
+
+    private val _isSubmittingStop = MutableStateFlow(false)
+    val isSubmittingStop: StateFlow<Boolean> = _isSubmittingStop.asStateFlow()
+
+    private val _stopSubmissionMessage = MutableStateFlow<String?>(null)
+    val stopSubmissionMessage: StateFlow<String?> = _stopSubmissionMessage.asStateFlow()
+
+    private val _stopSubmissionError = MutableStateFlow<String?>(null)
+    val stopSubmissionError: StateFlow<String?> = _stopSubmissionError.asStateFlow()
+
+    private val _stabilizationDaysLeft = MutableStateFlow<Int?>(null)
+    val stabilizationDaysLeft: StateFlow<Int?> = _stabilizationDaysLeft.asStateFlow()
+
+    private var stabilizationListener: com.google.firebase.firestore.ListenerRegistration? = null
 
     val announcements: StateFlow<List<com.college.bustracker.data.model.Announcement>> = combine(
         announcementRepo.getAnnouncementsFlow(),
@@ -174,6 +192,25 @@ class StudentViewModel : ViewModel() {
     init {
         AutomaticRideManager.init(app.applicationContext)
 
+        stabilizationListener = com.google.firebase.firestore.FirebaseFirestore.getInstance()
+            .collection("operating_schedule")
+            .document("stabilization_window")
+            .addSnapshotListener { snap, _ ->
+                if (snap != null && snap.exists()) {
+                    val enabled = snap.getBoolean("enabled") ?: false
+                    val endsAt = snap.getLong("endsAt") ?: 0L
+                    val now = System.currentTimeMillis()
+                    if (enabled && endsAt > now) {
+                        val days = kotlin.math.max(1L, ((endsAt - now) + 86_399_999L) / 86_400_000L).toInt()
+                        _stabilizationDaysLeft.value = days
+                    } else {
+                        _stabilizationDaysLeft.value = null
+                    }
+                } else {
+                    _stabilizationDaysLeft.value = null
+                }
+            }
+
         // Collect calendar exceptions to keep holiday evaluation reactive
         viewModelScope.launch {
             app.calendarRepository.getCalendarExceptionsFlow().collect {
@@ -190,13 +227,18 @@ class StudentViewModel : ViewModel() {
             }
         }
 
-        // Single shared cache of active fleet routes from Firestore
+        // Single shared cache of active fleet routes from Firestore (auto-refreshes on new annual publication)
         viewModelScope.launch {
-            routeRepo.getRoutesFlow().collect { routes ->
-                allRoutes.value = routes
-                val savedStopId = StudentPreferences.getSavedStopId(app.applicationContext)
-                updateCurrentRouteForSelectedBus(preferredStopId = savedStopId)
-            }
+            app.annualPublicationRepository.currentMarker
+                .flatMapLatest { marker ->
+                    routeRepo.getRoutesFlow(forceRefresh = marker != null)
+                }
+                .collect { routes ->
+                    allRoutes.value = routes
+                    val savedStopId = StudentPreferences.getSavedStopId(app.applicationContext)
+                    updateCurrentRouteForSelectedBus(preferredStopId = savedStopId)
+                    app.annualPublicationRepository.markRefreshConsumed()
+                }
         }
 
         // Collect active fleet buses only (excluding non-student test buses unless selected)
@@ -873,12 +915,118 @@ class StudentViewModel : ViewModel() {
         }
     }
 
+    fun captureCurrentStopLocation(onResult: (Boolean, String?) -> Unit) {
+        val fusedClient = com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(app)
+        try {
+            fusedClient.getCurrentLocation(
+                com.google.android.gms.location.Priority.PRIORITY_HIGH_ACCURACY,
+                null
+            ).addOnSuccessListener { loc ->
+                if (loc != null && loc.latitude != 0.0 && loc.longitude != 0.0) {
+                    _capturedStopLocation.value = loc
+                    onResult(true, null)
+                } else {
+                    fusedClient.lastLocation.addOnSuccessListener { lastLoc ->
+                        if (lastLoc != null && lastLoc.latitude != 0.0 && lastLoc.longitude != 0.0) {
+                            _capturedStopLocation.value = lastLoc
+                            onResult(true, null)
+                        } else {
+                            onResult(false, "Could not acquire GPS fix. Please ensure Location is ON.")
+                        }
+                    }.addOnFailureListener {
+                        onResult(false, "Failed to get location: ${it.message}")
+                    }
+                }
+            }.addOnFailureListener { e ->
+                onResult(false, "GPS capture failed: ${e.message}")
+            }
+        } catch (e: SecurityException) {
+            onResult(false, "Location permission not granted")
+        } catch (e: Exception) {
+            onResult(false, "Location error: ${e.message}")
+        }
+    }
+
+    fun clearCapturedStopLocation() {
+        _capturedStopLocation.value = null
+    }
+
+    fun clearStopSubmissionStatus() {
+        _stopSubmissionMessage.value = null
+        _stopSubmissionError.value = null
+    }
+
+    fun submitStopRequest(stopName: String) {
+        val loc = _capturedStopLocation.value
+        if (loc == null) {
+            _stopSubmissionError.value = "No GPS fix captured"
+            return
+        }
+        val trimmedName = stopName.trim()
+        if (trimmedName.isBlank()) {
+            _stopSubmissionError.value = "Please enter a stop name"
+            return
+        }
+        val authProfile = app.authRepository.currentProfile.value
+        val uid = authProfile?.uid?.takeIf { it.isNotBlank() }
+            ?: com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+            ?: ""
+        if (uid.isBlank()) {
+            _stopSubmissionError.value = "Please sign in as a student to propose a stop"
+            return
+        }
+
+        val bus = _selectedBus.value
+        val route = _currentRoute.value
+        val busId = bus?.busId ?: ""
+        val routeId = route?.routeId ?: bus?.routeId ?: ""
+        if (routeId.isBlank()) {
+            _stopSubmissionError.value = "Please select a bus/route first before proposing a stop"
+            return
+        }
+
+        val studentName = authProfile?.name?.takeIf { it.isNotBlank() } ?: "Student"
+        val studentId = authProfile?.customId ?: ""
+        val requestId = "req_${System.currentTimeMillis()}_stu_${uid.take(6)}"
+        val request = com.college.bustracker.data.model.StopRequest(
+            requestId = requestId,
+            driverUid = uid,
+            driverId = studentId,
+            driverName = "Student ($studentName)",
+            busId = busId,
+            routeId = routeId,
+            proposedStopName = trimmedName,
+            latitude = loc.latitude,
+            longitude = loc.longitude,
+            status = com.college.bustracker.data.model.StopRequest.STATUS_PENDING,
+            createdAt = System.currentTimeMillis(),
+            submittedByRole = com.college.bustracker.data.model.StopRequest.ROLE_STUDENT,
+            submittedByUid = uid,
+            submittedByName = studentName
+        )
+
+        viewModelScope.launch {
+            _isSubmittingStop.value = true
+            _stopSubmissionError.value = null
+            val result = stopRequestRepo.submitStopRequest(request)
+            _isSubmittingStop.value = false
+            if (result.isSuccess) {
+                _stopSubmissionMessage.value = "Stop proposal submitted for Admin review!"
+                _capturedStopLocation.value = null
+            } else {
+                _stopSubmissionError.value = result.exceptionOrNull()?.message ?: "Failed to submit request"
+            }
+        }
+    }
+
     override fun onCleared() {
         // If automatic sharing is enabled, keep background contributor alive during confirmed rides
         if (!AutomaticRideManager.isAutoSharingEnabled.value) {
             StudentLocationAssistant.stopSharing()
         }
         stopListeningToLiveBus()
+        stabilizationListener?.remove()
+        stabilizationListener = null
         routeRoadJob?.cancel()
         routeRoadJob = null
         super.onCleared()

@@ -6,6 +6,7 @@ import com.google.firebase.firestore.IgnoreExtraProperties
 data class UserProfile(
     val uid: String = "",
     val customId: String = "",            // Unique staff ID code (e.g. staff badge / employee code)
+    val permanentDriverId: String? = null,// Permanent driver identifier across academic years
     val name: String = "",
     val email: String = "",
     val role: UserRole = UserRole.STUDENT,

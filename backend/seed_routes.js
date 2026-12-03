@@ -715,14 +715,13 @@ async function main() {
     }
 
     // 2. Update Bus Document in buses/ collection
-    const busUrl = `${baseUrl}/buses/${r.busId}?updateMask.fieldPaths=routeId&updateMask.fieldPaths=driverName&updateMask.fieldPaths=driverPhone&updateMask.fieldPaths=busNumber&updateMask.fieldPaths=active`;
+    const busUrl = `${baseUrl}/buses/${r.busId}?updateMask.fieldPaths=routeId&updateMask.fieldPaths=driverName&updateMask.fieldPaths=busNumber&updateMask.fieldPaths=active`;
     const busDoc = {
       fields: {
         busId: { stringValue: r.busId },
         busNumber: { stringValue: r.busNumber },
         routeId: { stringValue: r.routeId },
         driverName: { stringValue: r.driverName },
-        driverPhone: { stringValue: r.driverPhone },
         active: { booleanValue: true }
       }
     };

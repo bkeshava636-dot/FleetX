@@ -29,6 +29,7 @@ export const AdminLayout: React.FC = () => {
 
   // Determine header title based on active path
   const getPageTitle = (pathname: string): string => {
+    if (pathname.includes('/admin/allocations')) return 'Annual Bus Allocations';
     if (pathname.includes('/admin/submissions')) return 'Stop Coordinate Submissions';
     if (pathname.includes('/admin/stop-requests')) return 'Driver Stop Requests';
     if (pathname.includes('/admin/routes')) return 'Routes & Bus Stops';

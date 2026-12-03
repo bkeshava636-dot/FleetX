@@ -56,6 +56,7 @@ export function parseRouteDocument(docId: string, data: DocumentData): Route {
 
     return {
       stopId: String(s.stopId || `STOP-${index + 1}`),
+      ...(s.masterStopId ? { masterStopId: String(s.masterStopId) } : {}),
       name: String(s.name || s.stopName || `Stop #${index + 1}`),
       latitude: lat,
       longitude: lng,
@@ -437,6 +438,7 @@ export async function saveRouteStops(routeId: string, stops: BusStop[]): Promise
 
   const normalizedStops: BusStop[] = reindexStops(stops).map((stop) => ({
     stopId: String(stop.stopId).trim(),
+    ...(stop.masterStopId ? { masterStopId: String(stop.masterStopId).trim() } : {}),
     name: String(stop.name).trim(),
     latitude: Number(stop.latitude),
     longitude: Number(stop.longitude),

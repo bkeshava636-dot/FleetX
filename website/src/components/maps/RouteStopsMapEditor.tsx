@@ -32,7 +32,7 @@ interface RouteStopsMapEditorProps {
   onSuccess: (message: string) => void;
 }
 
-const DEFAULT_CENTER = { lat: 12.9716, lng: 77.5946 };
+const DEFAULT_CENTER = { lat: 15.168648, lng: 76.850504 };
 const LIBRARIES: ('places' | 'geometry')[] = ['geometry'];
 
 const mapContainerStyle: React.CSSProperties = {
@@ -76,6 +76,7 @@ export const RouteStopsMapEditor: React.FC<RouteStopsMapEditorProps> = ({
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const [draftStops, setDraftStops] = useState<BusStop[]>([]);
   const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
+  const [mapClickMode, setMapClickMode] = useState<'PIN_SELECTED' | 'ADD_NEW'>('ADD_NEW');
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -84,8 +85,11 @@ export const RouteStopsMapEditor: React.FC<RouteStopsMapEditorProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const cloned = route.stops.map((s) => ({ ...s }));
+    const firstUnmapped = cloned.find((s) => !checkStopHasCoordinates(s));
+    const initialStop = firstUnmapped || cloned[0] || null;
     setDraftStops(cloned);
-    setSelectedStopId(cloned[0]?.stopId ?? null);
+    setSelectedStopId(initialStop?.stopId ?? null);
+    setMapClickMode(firstUnmapped ? 'PIN_SELECTED' : 'ADD_NEW');
     setHasUnsavedChanges(false);
     setSaveError(null);
   }, [isOpen, route]);
@@ -137,6 +141,20 @@ export const RouteStopsMapEditor: React.FC<RouteStopsMapEditorProps> = ({
     if (!e.latLng) return;
     const lat = Number(e.latLng.lat().toFixed(6));
     const lng = Number(e.latLng.lng().toFixed(6));
+
+    if (mapClickMode === 'PIN_SELECTED' && selectedStopId) {
+      setDraftStops((prev) =>
+        prev.map((s) =>
+          s.stopId === selectedStopId
+            ? { ...s, latitude: lat, longitude: lng, visibleOnMap: true }
+            : s
+        )
+      );
+      setHasUnsavedChanges(true);
+      setSaveError(null);
+      return;
+    }
+
     const newStopId = generateNextStopId(route.routeId, draftStops);
     const nextOrder = draftStops.length + 1;
 
@@ -197,6 +215,9 @@ export const RouteStopsMapEditor: React.FC<RouteStopsMapEditorProps> = ({
 
   const handleSelectStopFromList = (stop: BusStop) => {
     setSelectedStopId(stop.stopId);
+    if (!checkStopHasCoordinates(stop)) {
+      setMapClickMode('PIN_SELECTED');
+    }
     if (map && checkStopHasCoordinates(stop)) {
       map.panTo({ lat: stop.latitude, lng: stop.longitude });
     }
@@ -266,13 +287,40 @@ export const RouteStopsMapEditor: React.FC<RouteStopsMapEditorProps> = ({
               <p className="text-xs text-slate-500 flex items-center gap-1.5 truncate">
                 <MousePointerClick className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 <span>
-                  Click map to add stop • Drag markers to reposition • Edit details in side panel
+                  {mapClickMode === 'PIN_SELECTED' && selectedStop
+                    ? `Click map to pin #${selectedStop.order} (${selectedStop.name}) • Drag markers to adjust`
+                    : 'Click map to add new stop • Drag markers to reposition • Edit details in side panel'}
                 </span>
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl bg-slate-200/70 p-0.5 border border-slate-300/80">
+              <button
+                type="button"
+                disabled={!selectedStop}
+                onClick={() => setMapClickMode('PIN_SELECTED')}
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors disabled:opacity-40 ${
+                  mapClickMode === 'PIN_SELECTED'
+                    ? 'bg-white text-blue-700 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Pin Selected Stop
+              </button>
+              <button
+                type="button"
+                onClick={() => setMapClickMode('ADD_NEW')}
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
+                  mapClickMode === 'ADD_NEW'
+                    ? 'bg-white text-blue-700 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Add New Stop
+              </button>
+            </div>
             <button
               type="button"
               onClick={onClose}
@@ -318,6 +366,14 @@ export const RouteStopsMapEditor: React.FC<RouteStopsMapEditorProps> = ({
         <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12">
           {/* Map Area */}
           <div className="lg:col-span-8 h-72 lg:h-full bg-slate-100 relative">
+            {mapClickMode === 'PIN_SELECTED' && selectedStop && isLoaded && !loadError && apiKey && (
+              <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-10 px-3.5 py-1.5 rounded-full bg-blue-600/95 text-white text-xs font-semibold shadow-lg flex items-center gap-2 max-w-[90%]">
+                <MapPin className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">
+                  Click map to set pin for #{selectedStop.order} {selectedStop.name}
+                </span>
+              </div>
+            )}
             {!apiKey ? (
               <div className="w-full h-full bg-slate-900 p-6 flex flex-col items-center justify-center text-center">
                 <div className="p-3 bg-amber-500/10 text-amber-400 rounded-2xl mb-3 border border-amber-500/20">
@@ -415,14 +471,28 @@ export const RouteStopsMapEditor: React.FC<RouteStopsMapEditorProps> = ({
                       {selectedStop.stopId}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveStop(selectedStop.stopId)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                    <span>Remove</span>
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setMapClickMode('PIN_SELECTED')}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition-colors ${
+                        mapClickMode === 'PIN_SELECTED'
+                          ? 'text-white bg-blue-600 border-blue-600'
+                          : 'text-blue-700 bg-blue-50 hover:bg-blue-100 border-blue-200'
+                      }`}
+                    >
+                      <MapPin className="w-3 h-3" />
+                      <span>Pin on Map</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveStop(selectedStop.stopId)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Remove</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div>

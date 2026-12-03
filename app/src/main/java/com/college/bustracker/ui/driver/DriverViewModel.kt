@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.college.bustracker.CollegeBusApp
 import com.college.bustracker.data.model.Bus
 import com.college.bustracker.data.model.BusSwap
+import com.college.bustracker.data.model.DriverAssignmentResolver
+import com.college.bustracker.data.model.DriverAssignmentStatus
 import com.college.bustracker.data.model.Route
 import com.college.bustracker.data.model.RouteSchedule
 import com.college.bustracker.service.AutoTrackingScheduler
@@ -42,6 +44,11 @@ class DriverViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _assignedRoute = MutableStateFlow<Route?>(null)
     val assignedRoute: StateFlow<Route?> = _assignedRoute.asStateFlow()
+
+    private val _assignmentStatus = MutableStateFlow(DriverAssignmentStatus.SYNC_PENDING)
+    val assignmentStatus: StateFlow<DriverAssignmentStatus> = _assignmentStatus.asStateFlow()
+
+    val currentPublicationMarker = app.annualPublicationRepository.currentMarker
 
     val driverAnnouncements: StateFlow<List<com.college.bustracker.data.model.Announcement>> = combine(
         announcementRepo.getAnnouncementsFlow(),
@@ -163,13 +170,17 @@ class DriverViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
         }
-        // Collect assigned bus strictly based on the logged-in driver's profile
+        // Collect assigned bus & reactive routes (auto-refreshing on new annual publication)
         viewModelScope.launch {
+            val reactiveRoutesFlow = app.annualPublicationRepository.currentMarker.flatMapLatest { marker ->
+                routeRepo.getRoutesFlow(forceRefresh = marker != null)
+            }
             combine(
                 busRepo.getBusesFlow(),
-                routeRepo.getRoutesFlow(),
-                app.authRepository.currentProfile
-            ) { buses, routes, authProfile ->
+                reactiveRoutesFlow,
+                app.authRepository.currentProfile,
+                _operatingAsTemporaryBus
+            ) { buses, routes, authProfile, tempOp ->
                 _allBuses.value = buses
                 val targetBusId = authProfile?.assignedBusId?.trim()
                 val bus = if (!targetBusId.isNullOrBlank()) {
@@ -188,12 +199,27 @@ class DriverViewModel(application: Application) : AndroidViewModel(application) 
                     routes.find { it.routeId.equals(bus.routeId, ignoreCase = true) }
                 } else null
 
-                Pair(bus, route)
-            }.collect { (bus, route) ->
+                val status = DriverAssignmentResolver.resolveStatus(
+                    profile = authProfile,
+                    hasActiveTemporaryAssignment = tempOp != null,
+                    assignedBusId = bus?.busId,
+                    localEpoch = app.annualPublicationRepository.currentMarker.value?.publishedAt ?: 0L,
+                    remoteEpoch = bus?.assignmentEpoch ?: 0L,
+                    isSyncPending = false
+                )
+
+                Triple(bus, route, status)
+            }.collect { (bus, route, status) ->
                 _assignedBus.value = bus
                 _assignedRoute.value = route
+                _assignmentStatus.value = status
+                app.annualPublicationRepository.markRefreshConsumed()
 
-                if (_isAutoTrackingEnabled.value && bus != null) {
+                if ((status == DriverAssignmentStatus.REVOKED || status == DriverAssignmentStatus.NO_ASSIGNMENT) && isTrackingLive.value) {
+                    stopTracking("ASSIGNMENT_REVOKED_OR_UNASSIGNED")
+                }
+
+                if (_isAutoTrackingEnabled.value && bus != null && (status == DriverAssignmentStatus.ACTIVE || status == DriverAssignmentStatus.TEMPORARY_ASSIGNMENT)) {
                     val activeUid = app.authRepository.getActiveProfile()?.uid
                         ?: com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
                         ?: bus.driverId

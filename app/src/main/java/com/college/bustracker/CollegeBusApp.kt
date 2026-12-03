@@ -47,6 +47,7 @@ class CollegeBusApp : Application() {
     lateinit var announcementRepository: com.college.bustracker.data.repository.AnnouncementRepository
     lateinit var feedbackRepository: com.college.bustracker.data.repository.FeedbackRepository
     lateinit var historyRepository: com.college.bustracker.data.repository.HistoryRepository
+    lateinit var annualPublicationRepository: com.college.bustracker.data.repository.AnnualPublicationRepository
     lateinit var networkMonitor: NetworkMonitor
 
     override fun onCreate() {
@@ -100,6 +101,11 @@ class CollegeBusApp : Application() {
         announcementRepository = com.college.bustracker.data.repository.AnnouncementRepository()
         feedbackRepository = com.college.bustracker.data.repository.FeedbackRepository()
         historyRepository = com.college.bustracker.data.repository.HistoryRepository()
+        annualPublicationRepository = com.college.bustracker.data.repository.AnnualPublicationRepository(
+            context = this,
+            database = com.google.firebase.database.FirebaseDatabase.getInstance()
+        )
+        annualPublicationRepository.startListening()
         networkMonitor = NetworkMonitor(this)
 
         // Subscribe to general announcement topics

@@ -2,6 +2,46 @@ const functions = require("firebase-functions");
 const admin = require("firebase-admin");
 const { FieldValue } = require("firebase-admin/firestore");
 const crypto = require("crypto");
+const {
+  normalizeStopName,
+  makeMasterStopSlug,
+  hasValidCoordinates,
+  matchStopCandidate,
+  buildStopMigrationPlan,
+  executeStopMigration,
+} = require("./stopMaster");
+const {
+  processCreateAnnualAllocationDraft,
+  processUpdateAnnualAllocationDraft,
+  processDuplicateAnnualAllocationVersion,
+  processArchiveAnnualAllocation,
+  processDeleteAnnualAllocation,
+} = require("./annualAllocation");
+const {
+  processParseAllocationDocument,
+} = require("./documentParser");
+const {
+  processRunAllocationMatching,
+  processConfirmAllocationMatch,
+} = require("./matchingEngine");
+const {
+  processRunAllocationValidation,
+  processResolveValidationIssue,
+} = require("./validationEngine");
+const {
+  processSaveAnnualRouteDraftReview,
+} = require("./mapReview");
+const {
+  evaluatePublicationReadiness,
+  processApproveAnnualAllocation,
+  processPublishAnnualAllocation,
+} = require("./publicationEngine");
+const {
+  compareAllocationSnapshots,
+  processCreateRollbackDraft,
+  processRunOperationalReconciliation,
+  processRepairOperationalMismatch,
+} = require("./historyRollbackReconcile");
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -748,6 +788,193 @@ exports.resolveAdminLogin = regionalFunctions.https.onCall(async (data, context)
   // If the admin account uses an external personal email, return the uniform fallback internal email
   // to prevent personal email extraction while maintaining anti-enumeration.
   return { email: uniformFallbackEmail };
+});
+
+/**
+ * Normalizes an Indian 10-digit mobile number (stripping leading 91 or 0).
+ * Returns null if input is empty, or throws HttpsError if strict=true and invalid.
+ */
+function normalizeDriverPhone(phoneNumber, strict = true) {
+  if (phoneNumber == null || String(phoneNumber).trim().length === 0) {
+    return null;
+  }
+  const raw = String(phoneNumber).trim();
+  if (/[a-zA-Z]/.test(raw)) {
+    if (!strict) return null;
+    throw new functions.https.HttpsError(
+      "invalid-argument",
+      "Phone number must not contain letters."
+    );
+  }
+  const digitsOnly = raw.replace(/\D/g, "");
+  let normalized = digitsOnly;
+  if (digitsOnly.length === 12 && digitsOnly.startsWith("91")) {
+    normalized = digitsOnly.substring(2);
+  } else if (digitsOnly.length === 11 && digitsOnly.startsWith("0")) {
+    normalized = digitsOnly.substring(1);
+  }
+  if (normalized.length !== 10) {
+    if (!strict) return null;
+    throw new functions.https.HttpsError(
+      "invalid-argument",
+      "Phone number must be a valid 10-digit mobile number."
+    );
+  }
+  if (!/^[6-9]/.test(normalized)) {
+    if (!strict) return null;
+    throw new functions.https.HttpsError(
+      "invalid-argument",
+      "Indian mobile numbers must begin with 6, 7, 8, or 9."
+    );
+  }
+  return normalized;
+}
+
+/**
+ * Verifies a Firebase Auth email + password via Identity Toolkit accounts:signInWithPassword.
+ */
+async function verifyPasswordWithIdentityToolkit(email, password) {
+  const emulatorHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  const apiKey = process.env.FIREBASE_WEB_API_KEY || process.env.WEB_API_KEY || "";
+  if (!emulatorHost && !apiKey) {
+    throw new functions.https.HttpsError(
+      "failed-precondition",
+      "Authentication verification service is not configured."
+    );
+  }
+  const endpoint = emulatorHost
+    ? `http://${emulatorHost}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key`
+    : `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`;
+
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password, returnSecureToken: false })
+  });
+  return res.ok;
+}
+
+/**
+ * processLoginDriverWithIdentifier
+ * M1 Secure Driver Authentication (Option B):
+ * Accepts registered mobile number OR permanentDriverId / customId + password,
+ * verifies password server-side via Identity Toolkit, and returns a Firebase custom token.
+ * Never exposes internal @collegebus.internal emails, UIDs, or passwords.
+ */
+async function processLoginDriverWithIdentifier(data, context, dependencies = {}) {
+  const db = dependencies.db || admin.firestore();
+  const auth = dependencies.auth || admin.auth();
+  const verifyPassword = dependencies.verifyPassword || verifyPasswordWithIdentityToolkit;
+  const rateLimiter = dependencies.checkRateLimit || checkRateLimit;
+
+  const rawIdentifier = data && data.identifier ? String(data.identifier).trim() : "";
+  const rawPassword = data && typeof data.password === "string" ? data.password : "";
+  if (!rawIdentifier || rawIdentifier.length > 100 || !rawPassword || rawPassword.length > 128) {
+    throw new functions.https.HttpsError(
+      "invalid-argument",
+      "Valid Driver ID or mobile number and password are required."
+    );
+  }
+
+  const clientIp = getClientIp(context);
+  const idHash = crypto.createHash("sha256").update(rawIdentifier.toLowerCase()).digest("hex").substring(0, 16);
+  const rateLimitKey = clientIp
+    ? `drv_login_ip_${crypto.createHash("sha256").update(clientIp).digest("hex").substring(0, 16)}`
+    : `drv_login_id_${idHash}`;
+
+  try {
+    const rateCheck = await rateLimiter(rateLimitKey, 10, 5 * 60 * 1000);
+    if (!rateCheck.allowed) {
+      throw new functions.https.HttpsError(
+        "resource-exhausted",
+        "Too many login attempts. Please try again later."
+      );
+    }
+  } catch (err) {
+    if (err instanceof functions.https.HttpsError) throw err;
+    console.error("[loginDriverWithIdentifier] Rate limit check error:", err);
+  }
+
+  const uniformAuthError = () =>
+    new functions.https.HttpsError(
+      "unauthenticated",
+      "Invalid Driver ID / mobile number or password."
+    );
+
+  const normalizedPhone = normalizeDriverPhone(rawIdentifier, false);
+  let matchedDoc = null;
+
+  if (normalizedPhone) {
+    const phoneSnap = await db.collection("users")
+      .where("role", "==", "DRIVER")
+      .where("phoneNumber", "==", normalizedPhone)
+      .limit(2)
+      .get();
+    if (phoneSnap.size === 1) {
+      matchedDoc = phoneSnap.docs[0];
+    } else {
+      if (phoneSnap.size > 1) {
+        console.warn("[loginDriverWithIdentifier] Ambiguous phone number match rejected.");
+      }
+      throw uniformAuthError();
+    }
+  } else {
+    const cleanId = rawIdentifier.toLowerCase();
+    let idSnap = await db.collection("users")
+      .where("role", "==", "DRIVER")
+      .where("customId", "==", cleanId)
+      .limit(1)
+      .get();
+
+    if (idSnap.empty) {
+      idSnap = await db.collection("users")
+        .where("role", "==", "DRIVER")
+        .where("permanentDriverId", "==", rawIdentifier.toUpperCase())
+        .limit(1)
+        .get();
+    }
+
+    if (idSnap.empty) {
+      throw uniformAuthError();
+    }
+    matchedDoc = idSnap.docs[0];
+  }
+
+  const userData = matchedDoc.data() || {};
+  if (userData.role !== "DRIVER" || userData.active !== true) {
+    throw uniformAuthError();
+  }
+
+  const uid = matchedDoc.id;
+  let authEmail = userData.email ? String(userData.email).trim() : "";
+  try {
+    const authRecord = await auth.getUser(uid);
+    if (authRecord.disabled) {
+      throw uniformAuthError();
+    }
+    if (authRecord.email) {
+      authEmail = authRecord.email;
+    }
+  } catch (err) {
+    if (err instanceof functions.https.HttpsError) throw err;
+    throw uniformAuthError();
+  }
+
+  if (!authEmail) {
+    throw uniformAuthError();
+  }
+
+  const passwordOk = await verifyPassword(authEmail, rawPassword);
+  if (!passwordOk) {
+    throw uniformAuthError();
+  }
+
+  const customToken = await auth.createCustomToken(uid, { role: "DRIVER" });
+  return { customToken };
+}
+
+exports.loginDriverWithIdentifier = regionalFunctions.https.onCall(async (data, context) => {
+  return processLoginDriverWithIdentifier(data, context);
 });
 
 /**
@@ -2327,30 +2554,7 @@ function validateDriverProfileInputs({ name, customId, phoneNumber, password }, 
     );
   }
 
-  let cleanPhone = null;
-  if (phoneNumber != null && String(phoneNumber).trim().length > 0) {
-    const raw = String(phoneNumber).trim();
-    const digitsOnly = raw.replace(/\D/g, "");
-    let normalized = digitsOnly;
-    if (digitsOnly.length === 12 && digitsOnly.startsWith("91")) {
-      normalized = digitsOnly.substring(2);
-    } else if (digitsOnly.length === 11 && digitsOnly.startsWith("0")) {
-      normalized = digitsOnly.substring(1);
-    }
-    if (normalized.length !== 10) {
-      throw new functions.https.HttpsError(
-        "invalid-argument",
-        "Phone number must be a valid 10-digit mobile number."
-      );
-    }
-    if (!/^[6-9]/.test(normalized)) {
-      throw new functions.https.HttpsError(
-        "invalid-argument",
-        "Indian mobile numbers must begin with 6, 7, 8, or 9."
-      );
-    }
-    cleanPhone = normalized;
-  }
+  const cleanPhone = normalizeDriverPhone(phoneNumber, true);
 
   let cleanPassword = null;
   if (isCreate) {
@@ -2679,6 +2883,21 @@ async function processCreateDriverAccount(data, context, dependencies = {}) {
     );
   }
 
+  // Verify phoneNumber uniqueness among drivers when provided (required for unambiguous mobile login)
+  if (cleanPhone) {
+    const existingPhone = await db.collection("users")
+      .where("role", "==", "DRIVER")
+      .where("phoneNumber", "==", cleanPhone)
+      .limit(1)
+      .get();
+    if (!existingPhone.empty) {
+      throw new functions.https.HttpsError(
+        "already-exists",
+        `Mobile number '${cleanPhone}' is already registered to another driver.`
+      );
+    }
+  }
+
   const internalEmail = mapStaffEmail(cleanId);
   let newUid = null;
 
@@ -2697,6 +2916,7 @@ async function processCreateDriverAccount(data, context, dependencies = {}) {
     const profilePayload = {
       uid: newUid,
       customId: cleanId,
+      permanentDriverId: cleanId.toUpperCase(),
       name: cleanName,
       email: internalEmail,
       role: "DRIVER",
@@ -3211,6 +3431,21 @@ async function processUpdateDriverStaffProfile(data, context, dependencies = {})
   const originalEmail = driverData.email || mapStaffEmail(originalCustomId);
   const customIdChanged = cleanId !== originalCustomId.toLowerCase();
   const newEmail = mapStaffEmail(cleanId);
+
+  // Verify phoneNumber uniqueness among other drivers when provided
+  if (cleanPhone) {
+    const existingPhone = await db.collection("users")
+      .where("role", "==", "DRIVER")
+      .where("phoneNumber", "==", cleanPhone)
+      .limit(2)
+      .get();
+    if (!existingPhone.empty && existingPhone.docs.some(d => d.id !== driverUid)) {
+      throw new functions.https.HttpsError(
+        "already-exists",
+        `Mobile number '${cleanPhone}' is already registered to another driver.`
+      );
+    }
+  }
 
   // If Staff ID changed, verify uniqueness across other users
   if (customIdChanged) {
@@ -4480,8 +4715,391 @@ exports.onUserWritten = regionalFunctions.firestore
     return null;
   });
 
+// M2 Permanent Stop Master Callables (Admin-only)
+exports.createMasterStop = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  await verifyActiveAdmin(context, db);
+  const name = data && data.name ? String(data.name).trim() : "";
+  if (name.length < 2) {
+    throw new functions.https.HttpsError("invalid-argument", "Stop name must be at least 2 characters.");
+  }
+  const norm = normalizeStopName(name);
+  const existingSnap = await db.collection("stops").where("normalizedName", "==", norm).limit(5).get();
+  const lat = Number(data.latitude) || 0;
+  const lng = Number(data.longitude) || 0;
+  const forceCreate = Boolean(data && data.forceCreate);
+
+  if (!existingSnap.empty && !forceCreate) {
+    throw new functions.https.HttpsError(
+      "already-exists",
+      `A master stop with normalized name '${norm}' already exists.`
+    );
+  }
+
+  let stopId = data && data.stopId ? String(data.stopId).trim() : makeMasterStopSlug(norm);
+  let suffix = 2;
+  while ((await db.collection("stops").doc(stopId).get()).exists) {
+    stopId = `${makeMasterStopSlug(norm)}-${suffix++}`;
+  }
+
+  const now = Date.now();
+  const hasCoords = hasValidCoordinates({ latitude: lat, longitude: lng, visibleOnMap: true });
+  const payload = {
+    stopId,
+    name,
+    normalizedName: norm,
+    aliases: Array.isArray(data.aliases) ? data.aliases.map((a) => String(a).trim()).filter(Boolean) : [],
+    legacyStopIds: [],
+    latitude: hasCoords ? lat : 0,
+    longitude: hasCoords ? lng : 0,
+    address: data.address ? String(data.address).trim() : "",
+    active: data.active !== false,
+    needsReview: !hasCoords,
+    reviewReason: hasCoords ? null : "MISSING_COORDINATES",
+    createdAt: now,
+    updatedAt: now,
+  };
+  await db.collection("stops").doc(stopId).set(payload);
+  return { success: true, stop: payload };
+});
+
+exports.updateMasterStop = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  await verifyActiveAdmin(context, db);
+  const stopId = data && data.stopId ? String(data.stopId).trim() : "";
+  if (!stopId) {
+    throw new functions.https.HttpsError("invalid-argument", "stopId is required.");
+  }
+  const ref = db.collection("stops").doc(stopId);
+  const snap = await ref.get();
+  if (!snap.exists) {
+    throw new functions.https.HttpsError("not-found", `Master stop '${stopId}' not found.`);
+  }
+  const cur = snap.data() || {};
+  const nextName = data.name != null ? String(data.name).trim() : cur.name;
+  const nextLat = data.latitude != null ? Number(data.latitude) : cur.latitude;
+  const nextLng = data.longitude != null ? Number(data.longitude) : cur.longitude;
+  const hasCoords = hasValidCoordinates({ latitude: nextLat, longitude: nextLng, visibleOnMap: true });
+  const patch = {
+    name: nextName,
+    normalizedName: normalizeStopName(nextName),
+    aliases: Array.isArray(data.aliases) ? data.aliases.map((a) => String(a).trim()).filter(Boolean) : (cur.aliases || []),
+    latitude: hasCoords ? nextLat : 0,
+    longitude: hasCoords ? nextLng : 0,
+    address: data.address != null ? String(data.address).trim() : (cur.address || ""),
+    active: data.active != null ? Boolean(data.active) : cur.active !== false,
+    needsReview: !hasCoords,
+    reviewReason: hasCoords ? null : "MISSING_COORDINATES",
+    updatedAt: Date.now(),
+  };
+  await ref.update(patch);
+  return { success: true, stopId, ...patch };
+});
+
+exports.matchStopCandidate = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  await verifyActiveAdmin(context, db);
+  const stopsSnap = await db.collection("stops").get();
+  const masterStops = stopsSnap.docs.map((d) => ({ stopId: d.id, ...(d.data() || {}) }));
+  return matchStopCandidate(data || {}, masterStops);
+});
+
+exports.migrateStopsToMaster = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  await verifyActiveAdmin(context, db);
+  const dryRun = data && data.dryRun === false ? false : true;
+  return executeStopMigration(db, { dryRun });
+});
+
+function mapAllocationError(err) {
+  if (err && err.code === "already-exists") {
+    return new functions.https.HttpsError("already-exists", err.message);
+  }
+  if (err && err.code === "not-found") {
+    return new functions.https.HttpsError("not-found", err.message);
+  }
+  if (err && err.code === "failed-precondition") {
+    return new functions.https.HttpsError("failed-precondition", err.message);
+  }
+  return new functions.https.HttpsError("invalid-argument", (err && err.message) || "Invalid request.");
+}
+
+// M3 Annual Allocation Callables (Admin-only)
+exports.createAnnualAllocationDraft = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  const adminProfile = await verifyActiveAdmin(context, db);
+  try {
+    return await processCreateAnnualAllocationDraft(db, data || {}, {
+      uid: context.auth.uid,
+      name: (adminProfile && adminProfile.name) || "Administrator",
+    });
+  } catch (err) {
+    throw mapAllocationError(err);
+  }
+});
+
+exports.updateAnnualAllocationDraft = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  const adminProfile = await verifyActiveAdmin(context, db);
+  try {
+    return await processUpdateAnnualAllocationDraft(db, data || {}, {
+      uid: context.auth.uid,
+      name: (adminProfile && adminProfile.name) || "Administrator",
+    });
+  } catch (err) {
+    throw mapAllocationError(err);
+  }
+});
+
+exports.duplicateAnnualAllocationVersion = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  const adminProfile = await verifyActiveAdmin(context, db);
+  try {
+    return await processDuplicateAnnualAllocationVersion(db, data || {}, {
+      uid: context.auth.uid,
+      name: (adminProfile && adminProfile.name) || "Administrator",
+    });
+  } catch (err) {
+    throw mapAllocationError(err);
+  }
+});
+
+exports.archiveAnnualAllocation = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  const adminProfile = await verifyActiveAdmin(context, db);
+  try {
+    return await processArchiveAnnualAllocation(db, data || {}, {
+      uid: context.auth.uid,
+      name: (adminProfile && adminProfile.name) || "Administrator",
+    });
+  } catch (err) {
+    throw mapAllocationError(err);
+  }
+});
+
+exports.deleteAnnualAllocation = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  const adminProfile = await verifyActiveAdmin(context, db);
+  try {
+    return await processDeleteAnnualAllocation(db, data || {}, {
+      uid: context.auth.uid,
+      name: (adminProfile && adminProfile.name) || "Administrator",
+    });
+  } catch (err) {
+    throw mapAllocationError(err);
+  }
+});
+
+// M4 Document Extraction, OCR & AI Parsing Callable (Admin-only)
+exports.parseAllocationDocument = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  const adminProfile = await verifyActiveAdmin(context, db);
+  try {
+    return await processParseAllocationDocument(
+      db,
+      data || {},
+      {
+        uid: context.auth.uid,
+        name: (adminProfile && adminProfile.name) || "Administrator",
+      },
+      {
+        downloadFromStorage: async (storagePath) => {
+          const [buf] = await admin.storage().bucket().file(storagePath).download();
+          return buf;
+        },
+      }
+    );
+  } catch (err) {
+    throw mapAllocationError(err);
+  }
+});
+
+// M5 Driver, Bus & Stop Matching Callables (Admin-only)
+exports.runAllocationMatching = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  const adminProfile = await verifyActiveAdmin(context, db);
+  try {
+    return await processRunAllocationMatching(db, data || {}, {
+      uid: context.auth.uid,
+      name: (adminProfile && adminProfile.name) || "Administrator",
+    });
+  } catch (err) {
+    throw mapAllocationError(err);
+  }
+});
+
+exports.confirmAllocationMatch = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  const adminProfile = await verifyActiveAdmin(context, db);
+  try {
+    return await processConfirmAllocationMatch(db, data || {}, {
+      uid: context.auth.uid,
+      name: (adminProfile && adminProfile.name) || "Administrator",
+    });
+  } catch (err) {
+    throw mapAllocationError(err);
+  }
+});
+
+// M6 Validation & Document-to-Configuration Comparison Callables (Admin-only)
+exports.runAllocationValidation = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  const adminProfile = await verifyActiveAdmin(context, db);
+  try {
+    return await processRunAllocationValidation(db, data || {}, {
+      uid: context.auth.uid,
+      name: (adminProfile && adminProfile.name) || "Administrator",
+    });
+  } catch (err) {
+    throw mapAllocationError(err);
+  }
+});
+
+exports.resolveValidationIssue = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  const adminProfile = await verifyActiveAdmin(context, db);
+  try {
+    return await processResolveValidationIssue(db, data || {}, {
+      uid: context.auth.uid,
+      name: (adminProfile && adminProfile.name) || "Administrator",
+    });
+  } catch (err) {
+    throw mapAllocationError(err);
+  }
+});
+
+// M7 Map-Based Annual Route Review Callable (Admin-only)
+exports.saveAnnualRouteDraftReview = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  const adminProfile = await verifyActiveAdmin(context, db);
+  try {
+    return await processSaveAnnualRouteDraftReview(db, data || {}, {
+      uid: context.auth.uid,
+      name: (adminProfile && adminProfile.name) || "Administrator",
+    });
+  } catch (err) {
+    throw mapAllocationError(err);
+  }
+});
+
+// M8 Approval & Publication Workflow Callables (Admin-only)
+exports.checkAllocationReadiness = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  await verifyActiveAdmin(context, db);
+  try {
+    return await evaluatePublicationReadiness(db, (data && data.allocationId) || "");
+  } catch (err) {
+    throw mapAllocationError(err);
+  }
+});
+
+exports.approveAnnualAllocation = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  const adminProfile = await verifyActiveAdmin(context, db);
+  try {
+    return await processApproveAnnualAllocation(db, data || {}, {
+      uid: context.auth.uid,
+      name: (adminProfile && adminProfile.name) || "Administrator",
+    });
+  } catch (err) {
+    throw mapAllocationError(err);
+  }
+});
+
+exports.publishAnnualAllocation = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  const adminProfile = await verifyActiveAdmin(context, db);
+  try {
+    return await processPublishAnnualAllocation(
+      db,
+      data || {},
+      {
+        uid: context.auth.uid,
+        name: (adminProfile && adminProfile.name) || "Administrator",
+      },
+      { rtdb: admin.database() }
+    );
+  } catch (err) {
+    throw mapAllocationError(err);
+  }
+});
+
+// M10 History, Version Comparison, Forward Rollback & Reconciliation Callables (Admin-only)
+exports.comparePublicationSnapshots = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  await verifyActiveAdmin(context, db);
+  try {
+    const idA = data && data.snapshotIdA ? String(data.snapshotIdA).trim() : "";
+    const idB = data && data.snapshotIdB ? String(data.snapshotIdB).trim() : "";
+    if (!idA || !idB) throw new Error("snapshotIdA and snapshotIdB are required.");
+    const [docA, docB] = await Promise.all([
+      db.collection("allocation_snapshots").doc(idA).get(),
+      db.collection("allocation_snapshots").doc(idB).get(),
+    ]);
+    if (!docA.exists || !docB.exists) {
+      const err = new Error("One or both requested snapshots do not exist.");
+      err.code = "not-found";
+      throw err;
+    }
+    return { success: true, comparison: compareAllocationSnapshots(docA.data(), docB.data()) };
+  } catch (err) {
+    throw mapAllocationError(err);
+  }
+});
+
+exports.createRollbackDraft = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  const adminProfile = await verifyActiveAdmin(context, db);
+  try {
+    return await processCreateRollbackDraft(db, data || {}, {
+      uid: context.auth.uid,
+      name: (adminProfile && adminProfile.name) || "Administrator",
+    });
+  } catch (err) {
+    throw mapAllocationError(err);
+  }
+});
+
+exports.runOperationalReconciliation = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  const adminProfile = await verifyActiveAdmin(context, db);
+  try {
+    return await processRunOperationalReconciliation(
+      db,
+      data || {},
+      {
+        uid: context.auth.uid,
+        name: (adminProfile && adminProfile.name) || "Administrator",
+      },
+      { rtdb: admin.database() }
+    );
+  } catch (err) {
+    throw mapAllocationError(err);
+  }
+});
+
+exports.repairOperationalMismatch = regionalFunctions.https.onCall(async (data, context) => {
+  const db = admin.firestore();
+  const adminProfile = await verifyActiveAdmin(context, db);
+  try {
+    return await processRepairOperationalMismatch(
+      db,
+      data || {},
+      {
+        uid: context.auth.uid,
+        name: (adminProfile && adminProfile.name) || "Administrator",
+      },
+      { rtdb: admin.database() }
+    );
+  } catch (err) {
+    throw mapAllocationError(err);
+  }
+});
+
 // Export business logic handlers and helpers for automated test harness
 exports.processCreateDriverAccount = processCreateDriverAccount;
+exports.processLoginDriverWithIdentifier = processLoginDriverWithIdentifier;
+exports.normalizeDriverPhone = normalizeDriverPhone;
 exports.processSetBusDriverAssignment = processSetBusDriverAssignment;
 exports.processToggleDriverActiveStatus = processToggleDriverActiveStatus;
 exports.processToggleBusActiveStatus = processToggleBusActiveStatus;

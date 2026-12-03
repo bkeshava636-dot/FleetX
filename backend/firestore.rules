@@ -23,6 +23,36 @@ service cloud.firestore {
       return isUserActive() && (getUserData().role == 'DRIVER' || getUserData().role == 'ADMIN');
     }
 
+    function isStudent() {
+      return isAuthenticated() && (
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+        (getUserData().active == true && getUserData().role == 'STUDENT')
+      );
+    }
+
+    function isValidStudentStopRequest(data) {
+      return data.keys().hasOnly([
+          'requestId', 'driverUid', 'driverId', 'driverName', 'busId', 'routeId',
+          'proposedStopName', 'latitude', 'longitude', 'status', 'createdAt',
+          'submittedByRole', 'submittedByUid', 'submittedByName'
+        ]) &&
+        data.submittedByRole == 'STUDENT' &&
+        data.submittedByUid == request.auth.uid &&
+        data.status == 'PENDING' &&
+        data.proposedStopName is string && data.proposedStopName.size() > 0 && data.proposedStopName.size() <= 120 &&
+        data.routeId is string && data.routeId.size() > 0 && data.routeId.size() <= 120 &&
+        data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+        data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+        (data.latitude != 0 || data.longitude != 0) &&
+        (!('requestId' in data) || (data.requestId is string && data.requestId.size() <= 120)) &&
+        (!('driverUid' in data) || (data.driverUid is string && data.driverUid.size() <= 128)) &&
+        (!('driverId' in data) || (data.driverId is string && data.driverId.size() <= 64)) &&
+        (!('driverName' in data) || (data.driverName is string && data.driverName.size() <= 120)) &&
+        (!('busId' in data) || (data.busId is string && data.busId.size() <= 64)) &&
+        (!('submittedByName' in data) || (data.submittedByName is string && data.submittedByName.size() <= 120)) &&
+        (!('createdAt' in data) || data.createdAt is int);
+    }
+
     function getDriverAssignedBusId() {
       return getUserData().assignedBusId;
     }
@@ -78,6 +108,12 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Permanent Stop Master (M2): Public read for transit maps; only active Admins can create/edit
+    match /stops/{masterStopId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // Bus Swaps: Public read (Students see swap notices without login);
     // Authenticated active drivers can ONLY report swaps for their assigned bus; admins manage all
     match /bus_swaps/{swapId} {
@@ -108,13 +144,19 @@ service cloud.firestore {
     }
 
     // Stop Requests: Drivers submit stops for their assigned bus, and read their own requests;
+    // Students can propose stops with GPS coordinates (PENDING only) and read their own requests;
     // Admins have full access to read, approve, reject, edit, or delete all requests.
     match /stop_requests/{requestId} {
-      allow read: if isAdmin() || (isDriver() && resource.data.driverUid == request.auth.uid);
+      allow read: if isAdmin() ||
+        (isDriver() && resource.data.driverUid == request.auth.uid) ||
+        (isStudent() && resource.data.submittedByUid == request.auth.uid);
       allow create: if isAdmin() || (
         isDriver() && 
         request.resource.data.driverUid == request.auth.uid &&
         request.resource.data.busId == getDriverAssignedBusId()
+      ) || (
+        isStudent() &&
+        isValidStudentStopRequest(request.resource.data)
       );
       allow update: if isAdmin() || (
         isDriver() &&
@@ -263,6 +305,41 @@ service cloud.firestore {
     // Direct client read and write access is completely denied.
     match /security_rate_limits/{docId} {
       allow read, write: if false;
+    }
+
+    // M3 Annual Allocations: Admin-only read; all writes MUST go through validated Cloud Functions.
+    // Drafts and historical versions are never publicly readable and cannot be modified by students/drivers.
+    match /annual_allocations/{allocationId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // M3 Allocation Publications: Admin-only read; writes reserved for trusted M8 backend publication engine.
+    match /allocation_publications/{publicationId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // M8 Publication Locks & Immutable Snapshots: Admin-only read; backend-only write.
+    match /publication_locks/{lockId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /allocation_snapshots/{snapshotId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // M10 Reconciliation Reports & Repairs: Admin-only read; backend-only write.
+    match /reconciliation_reports/{reportId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /reconciliation_repairs/{repairId} {
+      allow read: if isAdmin();
+      allow write: if false;
     }
   }
 }

@@ -25,12 +25,17 @@ data class StopRequest(
     val rejectionReason: String? = null,
     val finalStopName: String? = null,
     val finalLatitude: Double? = null,
-    val finalLongitude: Double? = null
+    val finalLongitude: Double? = null,
+    val submittedByRole: String = ROLE_DRIVER,
+    val submittedByUid: String = "",
+    val submittedByName: String = ""
 ) {
     companion object {
         const val STATUS_PENDING = "PENDING"
         const val STATUS_APPROVED = "APPROVED"
         const val STATUS_REJECTED = "REJECTED"
+        const val ROLE_DRIVER = "DRIVER"
+        const val ROLE_STUDENT = "STUDENT"
     }
 
     fun toMap(): Map<String, Any?> {
@@ -45,8 +50,11 @@ data class StopRequest(
             "latitude" to latitude,
             "longitude" to longitude,
             "status" to status,
-            "createdAt" to createdAt
+            "createdAt" to createdAt,
+            "submittedByRole" to submittedByRole
         )
+        if (submittedByUid.isNotBlank()) map["submittedByUid"] = submittedByUid
+        if (submittedByName.isNotBlank()) map["submittedByName"] = submittedByName
         if (reviewedAt != null) map["reviewedAt"] = reviewedAt
         if (reviewedBy != null) map["reviewedBy"] = reviewedBy
         if (adminNote != null) map["adminNote"] = adminNote
