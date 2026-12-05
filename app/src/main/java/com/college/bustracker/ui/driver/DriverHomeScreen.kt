@@ -179,6 +179,7 @@ fun DriverHomeScreen(
     var locationCaptureError by remember { mutableStateOf<String?>(null) }
     var proposedStopName by remember { mutableStateOf("") }
     var stopNameError by remember { mutableStateOf<String?>(null) }
+    var showVerifyStopDialog by remember { mutableStateOf(false) }
 
 
     if (promptSwapFromYesterday != null) {
@@ -1336,6 +1337,32 @@ fun DriverHomeScreen(
                         )
                     }
                 }
+
+                if ((route?.stops?.isNotEmpty() == true)) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { showVerifyStopDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Color(0xFF0D9488))
+                    ) {
+                        Icon(
+                            Icons.Default.LocationOn,
+                            contentDescription = null,
+                            tint = Color(0xFF0D9488),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Verify Existing Stop on Map",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF0D9488)
+                        )
+                    }
+                }
             }
         }
 
@@ -1546,6 +1573,14 @@ fun DriverHomeScreen(
         )
     }
 
+    if (showVerifyStopDialog && route != null && route!!.stops.isNotEmpty()) {
+        DriverVerifyStopMapDialog(
+            route = route!!,
+            viewModel = viewModel,
+            onDismiss = { showVerifyStopDialog = false }
+        )
+    }
+
     // Location Capture Error Dialog
     if (locationCaptureError != null) {
         AlertDialog(
@@ -1678,5 +1713,221 @@ private fun MasterSchedulePdfDriverCard(
             }
         }
     }
+}
+
+@Composable
+private fun DriverVerifyStopMapDialog(
+    route: com.college.bustracker.data.model.Route,
+    viewModel: DriverViewModel,
+    onDismiss: () -> Unit
+) {
+    val stops = route.stops
+    var selectedStopId by remember(route.routeId) { mutableStateOf(stops.first().stopId) }
+    val selectedStop = stops.find { it.stopId == selectedStopId } ?: stops.first()
+    var stopMenuExpanded by remember { mutableStateOf(false) }
+    val initialLatLng = remember(selectedStop.stopId, selectedStop.latitude, selectedStop.longitude) {
+        if (selectedStop.hasCoordinates) {
+            com.google.android.gms.maps.model.LatLng(selectedStop.latitude, selectedStop.longitude)
+        } else {
+            com.google.android.gms.maps.model.LatLng(15.1394, 76.9214)
+        }
+    }
+    var pinPosition by remember(selectedStop.stopId) { mutableStateOf(initialLatLng) }
+    var hasUserSelectedPin by remember(selectedStop.stopId) { mutableStateOf(selectedStop.hasCoordinates) }
+    var isCapturingGps by remember { mutableStateOf(false) }
+    var isSubmitting by remember { mutableStateOf(false) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+    var isError by remember { mutableStateOf(false) }
+    val cameraPositionState = com.google.maps.android.compose.rememberCameraPositionState {
+        position = com.google.android.gms.maps.model.CameraPosition.fromLatLngZoom(initialLatLng, 16f)
+    }
+
+    LaunchedEffect(selectedStop.stopId, selectedStop.latitude, selectedStop.longitude) {
+        val target = if (selectedStop.hasCoordinates) {
+            com.google.android.gms.maps.model.LatLng(selectedStop.latitude, selectedStop.longitude)
+        } else {
+            com.google.android.gms.maps.model.LatLng(15.1394, 76.9214)
+        }
+        pinPosition = target
+        hasUserSelectedPin = selectedStop.hasCoordinates
+        cameraPositionState.position = com.google.android.gms.maps.model.CameraPosition.fromLatLngZoom(target, 16f)
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!isSubmitting) onDismiss() },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.LocationOn, contentDescription = null, tint = Color(0xFF0D9488), modifier = Modifier.size(22.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Verify Stop on Map", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            }
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { stopMenuExpanded = true },
+                        enabled = !isSubmitting,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(
+                            text = "${selectedStop.order}. ${selectedStop.name}",
+                            maxLines = 1,
+                            color = Color(0xFF0F172A)
+                        )
+                    }
+                    androidx.compose.material3.DropdownMenu(
+                        expanded = stopMenuExpanded,
+                        onDismissRequest = { stopMenuExpanded = false }
+                    ) {
+                        stops.forEach { stop ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "${stop.order}. ${stop.name}" +
+                                            if (stop.hasCoordinates) "" else " (Missing Coords)"
+                                    )
+                                },
+                                onClick = {
+                                    selectedStopId = stop.stopId
+                                    stopMenuExpanded = false
+                                    statusMessage = null
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = if (selectedStop.hasCoordinates) {
+                        "Saved: %.5f, %.5f — Tap map to adjust if needed.".format(selectedStop.latitude, selectedStop.longitude)
+                    } else {
+                        "No coordinates saved yet — tap map or use GPS to set."
+                    },
+                    fontSize = 11.sp,
+                    color = Color(0xFF64748B)
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(240.dp)
+                ) {
+                    com.google.maps.android.compose.GoogleMap(
+                        modifier = Modifier.fillMaxSize(),
+                        cameraPositionState = cameraPositionState,
+                        onMapClick = { latLng ->
+                            pinPosition = latLng
+                            hasUserSelectedPin = true
+                            statusMessage = null
+                        }
+                    ) {
+                        if (selectedStop.hasCoordinates) {
+                            com.google.maps.android.compose.Marker(
+                                state = com.google.maps.android.compose.rememberMarkerState(
+                                    key = "saved_${selectedStop.stopId}",
+                                    position = com.google.android.gms.maps.model.LatLng(selectedStop.latitude, selectedStop.longitude)
+                                ),
+                                title = "Saved: ${selectedStop.name}",
+                                icon = com.google.android.gms.maps.model.BitmapDescriptorFactory.defaultMarker(
+                                    com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_GREEN
+                                )
+                            )
+                        }
+                        com.google.maps.android.compose.Marker(
+                            state = com.google.maps.android.compose.rememberMarkerState(
+                                key = "pin_${pinPosition.latitude}_${pinPosition.longitude}",
+                                position = pinPosition
+                            ),
+                            title = "Verified Position",
+                            icon = com.google.android.gms.maps.model.BitmapDescriptorFactory.defaultMarker(
+                                com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_AZURE
+                            )
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Pin: %.5f, %.5f".format(pinPosition.latitude, pinPosition.longitude),
+                        fontSize = 11.sp,
+                        color = Color(0xFF0F172A),
+                        fontWeight = FontWeight.Medium
+                    )
+                    TextButton(
+                        onClick = {
+                            isCapturingGps = true
+                            viewModel.captureCurrentStopLocation { ok, err ->
+                                isCapturingGps = false
+                                val loc = viewModel.capturedStopLocation.value
+                                if (ok && loc != null) {
+                                    val gpsLatLng = com.google.android.gms.maps.model.LatLng(loc.latitude, loc.longitude)
+                                    pinPosition = gpsLatLng
+                                    hasUserSelectedPin = true
+                                    cameraPositionState.position = com.google.android.gms.maps.model.CameraPosition.fromLatLngZoom(gpsLatLng, 17f)
+                                    viewModel.clearCapturedStopLocation()
+                                } else {
+                                    isError = true
+                                    statusMessage = err ?: "Could not capture GPS"
+                                }
+                            }
+                        },
+                        enabled = !isCapturingGps
+                    ) {
+                        Text(if (isCapturingGps) "Getting GPS..." else "Use Current GPS", fontSize = 11.sp)
+                    }
+                }
+
+                if (!statusMessage.isNullOrBlank()) {
+                    Text(
+                        text = statusMessage!!,
+                        fontSize = 12.sp,
+                        color = if (isError) Color(0xFFDC2626) else Color(0xFF0D9488),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    isSubmitting = true
+                    statusMessage = null
+                    viewModel.submitStopCoordinateVerification(
+                        routeId = route.routeId,
+                        stopId = selectedStop.stopId,
+                        latitude = pinPosition.latitude,
+                        longitude = pinPosition.longitude,
+                        source = "MAP_PICKER",
+                        notes = "Driver map verification for ${selectedStop.name}"
+                    ) { ok, msg ->
+                        isSubmitting = false
+                        isError = !ok
+                        statusMessage = msg
+                    }
+                },
+                enabled = !isSubmitting && hasUserSelectedPin,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488))
+            ) {
+                Text(if (isSubmitting) "Submitting..." else "Submit Verified Pin")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isSubmitting) {
+                Text(stringResource(R.string.cancel_action))
+            }
+        }
+    )
 }
 

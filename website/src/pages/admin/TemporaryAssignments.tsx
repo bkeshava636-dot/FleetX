@@ -360,7 +360,12 @@ export const TemporaryAssignments: React.FC = () => {
                     required
                     value={startAtStr}
                     onChange={(e) => setStartAtStr(e.target.value)}
-                    className="w-full border border-slate-200 rounded-xl px-3 py-2"
+                    onClick={(e) => {
+                      try {
+                        (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+                      } catch {}
+                    }}
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2 cursor-pointer"
                   />
                 </div>
                 <div>
@@ -370,7 +375,12 @@ export const TemporaryAssignments: React.FC = () => {
                     required
                     value={endAtStr}
                     onChange={(e) => setEndAtStr(e.target.value)}
-                    className="w-full border border-slate-200 rounded-xl px-3 py-2"
+                    onClick={(e) => {
+                      try {
+                        (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+                      } catch {}
+                    }}
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2 cursor-pointer"
                   />
                 </div>
               </div>

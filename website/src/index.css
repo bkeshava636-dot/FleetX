@@ -590,6 +590,18 @@
   border-color: #d4d4d4 !important;
 }
 
+.admin-theme-fleetx main input[type="date"],
+.admin-theme-fleetx main input[type="datetime-local"],
+.admin-theme-fleetx main input[type="time"] {
+  color-scheme: dark;
+}
+
+.admin-theme-fleetx.landing-theme-bw main input[type="date"],
+.admin-theme-fleetx.landing-theme-bw main input[type="datetime-local"],
+.admin-theme-fleetx.landing-theme-bw main input[type="time"] {
+  color-scheme: light;
+}
+
 .admin-theme-fleetx.landing-theme-bw main table thead {
   background-color: #f5f5f5 !important;
 }

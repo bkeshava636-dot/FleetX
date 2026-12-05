@@ -160,6 +160,8 @@ fun StudentHomeScreen(
     val driverInfo by viewModel.driverDisplayInfo.collectAsState()
     val operatingSchedule by viewModel.operatingSchedule.collectAsState()
     val announcements by viewModel.announcements.collectAsState()
+    val notices by viewModel.notices.collectAsState()
+    val noticesIncludeDrivers by viewModel.noticesIncludeDrivers.collectAsState()
 
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showFeedbackDialog by remember { mutableStateOf(false) }
@@ -461,6 +463,15 @@ fun StudentHomeScreen(
 
                         Spacer(modifier = Modifier.height(14.dp))
 
+                        // Notices Section (All Admin / Optional Driver Notifications)
+                        StudentNoticesCard(
+                            notices = notices,
+                            includeDrivers = noticesIncludeDrivers,
+                            onSelectNotice = { selectedAnnouncementForDetail = it }
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
                         // Student Propose New Stop Card
                         StudentProposeStopCard(
                             isCapturing = isCapturingStopLocation,
@@ -618,6 +629,15 @@ fun StudentHomeScreen(
 
                         // FleetX Updates & About Section
                         com.college.bustracker.update.ui.UpdateCard()
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Notices Section (All Admin / Optional Driver Notifications)
+                        StudentNoticesCard(
+                            notices = notices,
+                            includeDrivers = noticesIncludeDrivers,
+                            onSelectNotice = { selectedAnnouncementForDetail = it }
+                        )
 
                         Spacer(modifier = Modifier.height(14.dp))
 
@@ -802,6 +822,124 @@ fun StudentHomeScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun StudentNoticesCard(
+    notices: List<com.college.bustracker.data.model.Announcement>,
+    includeDrivers: Boolean,
+    onSelectNotice: (com.college.bustracker.data.model.Announcement) -> Unit
+) {
+    val dateFmt = remember { java.text.SimpleDateFormat("dd MMM, hh:mm a", java.util.Locale.getDefault()) }
+    val isKannada = LocalContext.current.resources.configuration.locales[0].language == "kn"
+    var showAllNotices by remember { mutableStateOf(false) }
+    val visibleNotices = if (showAllNotices) notices else notices.take(8)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Description,
+                        contentDescription = null,
+                        tint = Color(0xFF2563EB),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Notices (${notices.size})",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = Color(0xFF0F172A)
+                    )
+                }
+                Text(
+                    text = if (includeDrivers) "Admin + Driver" else "Admin Only",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF64748B)
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            if (notices.isEmpty()) {
+                Text(
+                    text = "No active notices at this time.",
+                    fontSize = 12.sp,
+                    color = Color(0xFF64748B)
+                )
+            } else {
+                visibleNotices.forEach { notice ->
+                    val title = notice.getDisplayTitle(isKannada)
+                    val msg = notice.getDisplayMessage(isKannada)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .background(Color(0xFFF8FAFC), RoundedCornerShape(12.dp))
+                            .clickable { onSelectNotice(notice) }
+                            .padding(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = title,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = Color(0xFF0F172A),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (notice.targetAudience == com.college.bustracker.data.model.Announcement.AUDIENCE_DRIVERS_ONLY) "DRIVER" else notice.category.replace("_", " "),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF2563EB)
+                            )
+                        }
+                        if (msg.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = msg,
+                                fontSize = 12.sp,
+                                color = Color(0xFF475569),
+                                maxLines = 2
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = dateFmt.format(java.util.Date(notice.createdAt)),
+                            fontSize = 10.sp,
+                            color = Color(0xFF94A3B8)
+                        )
+                    }
+                }
+                if (notices.size > 8) {
+                    androidx.compose.material3.TextButton(
+                        onClick = { showAllNotices = !showAllNotices },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = if (showAllNotices) "Show less" else "Show all (${notices.size})",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF2563EB)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -448,16 +448,85 @@ export async function saveRouteStops(routeId: string, stops: BusStop[]): Promise
   }));
 
   const routeRef = doc(db, 'routes', cleanRouteId);
+  let previousStops: BusStop[] = [];
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(routeRef);
     if (!snap.exists()) {
       throw new Error(`Route "${cleanRouteId}" not found.`);
     }
+    const prevData = snap.data() as { stops?: BusStop[] } | undefined;
+    previousStops = Array.isArray(prevData?.stops) ? prevData!.stops : [];
     tx.update(routeRef, {
       routeId: cleanRouteId,
       stops: normalizedStops,
     });
   });
+
+  // Only sync Stop Master coordinates for stops whose coordinates actually changed
+  const prevByStopId = new Map<string, { lat: number; lng: number; hadCoords: boolean }>();
+  for (const ps of previousStops) {
+    prevByStopId.set(String(ps.stopId), {
+      lat: Number(ps.latitude),
+      lng: Number(ps.longitude),
+      hadCoords: checkStopHasCoordinates(ps),
+    });
+  }
+  const changedMasterStops = normalizedStops.filter((stop) => {
+    if (!stop.masterStopId || !checkStopHasCoordinates(stop)) return false;
+    const prev = prevByStopId.get(stop.stopId);
+    if (!prev || !prev.hadCoords) return true;
+    return Math.abs(prev.lat - stop.latitude) > 1e-6 || Math.abs(prev.lng - stop.longitude) > 1e-6;
+  });
+
+  if (changedMasterStops.length > 0) {
+    const now = Date.now();
+    await Promise.all(
+      changedMasterStops.map((stop) =>
+        setDoc(
+          doc(db, 'stops', String(stop.masterStopId)),
+          {
+            latitude: stop.latitude,
+            longitude: stop.longitude,
+            needsCoordinateReview: false,
+            updatedAt: now,
+          },
+          { merge: true }
+        ).catch((err) => {
+          console.warn(`[routesService] Failed to sync master stop ${stop.masterStopId}:`, err);
+        })
+      )
+    );
+  }
+}
+
+/**
+ * Backfills Stop Master coordinates from all currently mapped route stops.
+ */
+export async function syncMasterStopsFromRoutes(routes: Route[]): Promise<number> {
+  const byMasterId = new Map<string, { lat: number; lng: number }>();
+  for (const r of routes) {
+    for (const s of r.stops || []) {
+      if (s.masterStopId && checkStopHasCoordinates(s) && !byMasterId.has(s.masterStopId)) {
+        byMasterId.set(s.masterStopId, { lat: Number(s.latitude), lng: Number(s.longitude) });
+      }
+    }
+  }
+  const now = Date.now();
+  await Promise.all(
+    Array.from(byMasterId.entries()).map(([masterStopId, coords]) =>
+      setDoc(
+        doc(db, 'stops', masterStopId),
+        {
+          latitude: coords.lat,
+          longitude: coords.lng,
+          needsCoordinateReview: false,
+          updatedAt: now,
+        },
+        { merge: true }
+      )
+    )
+  );
+  return byMasterId.size;
 }
 
 /**

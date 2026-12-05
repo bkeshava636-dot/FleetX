@@ -905,11 +905,18 @@ async function processLoginDriverWithIdentifier(data, context, dependencies = {}
   let matchedDoc = null;
 
   if (normalizedPhone) {
-    const phoneSnap = await db.collection("users")
+    let phoneSnap = await db.collection("users")
       .where("role", "==", "DRIVER")
       .where("phoneNumber", "==", normalizedPhone)
       .limit(2)
       .get();
+    if (phoneSnap.empty) {
+      phoneSnap = await db.collection("users")
+        .where("role", "==", "DRIVER")
+        .where("phoneNumber", "==", `+91${normalizedPhone}`)
+        .limit(2)
+        .get();
+    }
     if (phoneSnap.size === 1) {
       matchedDoc = phoneSnap.docs[0];
     } else {
@@ -925,6 +932,14 @@ async function processLoginDriverWithIdentifier(data, context, dependencies = {}
       .where("customId", "==", cleanId)
       .limit(1)
       .get();
+
+    if (idSnap.empty && rawIdentifier !== cleanId) {
+      idSnap = await db.collection("users")
+        .where("role", "==", "DRIVER")
+        .where("customId", "==", rawIdentifier)
+        .limit(1)
+        .get();
+    }
 
     if (idSnap.empty) {
       idSnap = await db.collection("users")

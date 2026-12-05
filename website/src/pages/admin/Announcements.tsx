@@ -14,8 +14,12 @@ import {
   Calendar,
 } from 'lucide-react';
 import { useAdminAuth } from '../../context/AdminAuthContext';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { db } from '../../lib/firebase';
 import { subscribeToBuses } from '../../services/fleetService';
+import { subscribeToDrivers } from '../../services/driverService';
 import { subscribeToRoutes } from '../../services/routesService';
+import { subscribeToMasterStops } from '../../services/stopsService';
 import {
   buildBusTimingAnnouncementContent,
   createAnnouncement,
@@ -28,8 +32,8 @@ import {
   validateAnnouncementInput,
   validateTimingChangeInput,
 } from '../../services/operationsService';
-import { BusRecord } from '../../types/fleet';
-import { Route } from '../../types/admin';
+import { BusRecord, DriverRecord } from '../../types/fleet';
+import { MasterStop, Route } from '../../types/admin';
 import {
   AnnouncementAudience,
   AnnouncementCategory,
@@ -86,7 +90,19 @@ export const Announcements: React.FC = () => {
   const { profile } = useAdminAuth();
   const [announcements, setAnnouncements] = useState<ExtendedAnnouncementRecord[]>([]);
   const [buses, setBuses] = useState<BusRecord[]>([]);
+  const [drivers, setDrivers] = useState<DriverRecord[]>([]);
   const [routes, setRoutes] = useState<Route[]>([]);
+  const [masterStops, setMasterStops] = useState<MasterStop[]>([]);
+  const [includeDriverNotices, setIncludeDriverNotices] = useState(false);
+  const [isSavingNoticesConfig, setIsSavingNoticesConfig] = useState(false);
+
+  // Event / Special Bus-Stop Assignment builder
+  const [showEventBuilder, setShowEventBuilder] = useState(false);
+  const [eventName, setEventName] = useState('');
+  const [eventDateLabel, setEventDateLabel] = useState('');
+  const [eventBusEntries, setEventBusEntries] = useState<
+    Array<{ busId: string; driverUid: string; stops: string[]; pendingStop: string }>
+  >([{ busId: '', driverUid: '', stops: [], pendingStop: '' }]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -150,11 +166,23 @@ export const Announcements: React.FC = () => {
       }
     );
     const unsubBuses = subscribeToBuses(setBuses, () => {});
+    const unsubDrivers = subscribeToDrivers(setDrivers, () => {});
     const unsubRoutes = subscribeToRoutes(setRoutes, () => {});
+    const unsubStops = subscribeToMasterStops(setMasterStops, () => {});
+    const unsubNoticesCfg = onSnapshot(
+      doc(db, 'operating_schedule', 'notices_config'),
+      (snap) => {
+        setIncludeDriverNotices(Boolean(snap.exists() && snap.data()?.includeDriverNotifications));
+      },
+      () => {}
+    );
     return () => {
       unsub();
       unsubBuses();
+      unsubDrivers();
       unsubRoutes();
+      unsubStops();
+      unsubNoticesCfg();
     };
   }, []);
 
@@ -211,6 +239,94 @@ export const Announcements: React.FC = () => {
     setEffectiveDate(defaultTodayFormatted());
     setEndDate('');
     setChangeReason(TIMING_REASON_PRESETS[0]);
+    setShowEventBuilder(false);
+    setEventName('');
+    setEventDateLabel('');
+    setEventBusEntries([{ busId: '', driverUid: '', stops: [], pendingStop: '' }]);
+  };
+
+  const allSelectableStops = useMemo(() => {
+    const names = new Set<string>();
+    for (const s of masterStops) {
+      if (s.name && s.name.trim()) names.add(s.name.trim());
+    }
+    for (const r of routes) {
+      for (const s of r.stops || []) {
+        if (s.name && s.name.trim()) names.add(s.name.trim());
+      }
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [masterStops, routes]);
+
+  const handleToggleDriverNotices = async () => {
+    setIsSavingNoticesConfig(true);
+    const next = !includeDriverNotices;
+    try {
+      await setDoc(
+        doc(db, 'operating_schedule', 'notices_config'),
+        {
+          includeDriverNotifications: next,
+          updatedAt: Date.now(),
+          updatedBy: profile?.uid || 'admin',
+        },
+        { merge: true }
+      );
+      showToast(
+        'success',
+        next
+          ? 'Student Notices now show Admin + Driver notifications.'
+          : 'Student Notices now show Admin notifications only.'
+      );
+    } catch (err: unknown) {
+      showToast('error', err instanceof Error ? err.message : 'Failed to update Notices visibility.');
+    } finally {
+      setIsSavingNoticesConfig(false);
+    }
+  };
+
+  const applyEventBuilderToAnnouncement = () => {
+    const nonEmptyEntries = eventBusEntries.filter(
+      (e) => e.busId || e.driverUid || e.stops.length > 0
+    );
+    if (nonEmptyEntries.length === 0) {
+      showToast('error', 'Select at least one bus and stop to generate the event notice.');
+      return;
+    }
+    const incomplete = nonEmptyEntries.find((e) => !e.busId || e.stops.length === 0);
+    if (incomplete) {
+      showToast('error', 'Each bus assignment must have both a Bus and at least one Stop selected.');
+      return;
+    }
+    const validEntries = nonEmptyEntries;
+    const headerParts = [eventDateLabel.trim(), eventName.trim()].filter(Boolean);
+    const lines: string[] = [];
+    if (headerParts.length > 0) {
+      lines.push(`Special Bus Schedule — ${headerParts.join(' · ')}`, '');
+    }
+    for (const entry of validEntries) {
+      const bus = buses.find((b) => b.busId === entry.busId);
+      const drv = drivers.find((d) => d.uid === entry.driverUid);
+      const busLabel = bus?.busNumber || entry.busId || 'Bus';
+      lines.push(`Bus No: ${busLabel}`);
+      if (drv) {
+        const phonePart = drv.phoneNumber ? ` | Mob: ${drv.phoneNumber}` : '';
+        lines.push(`Driver: ${drv.name}${phonePart}`);
+      }
+      entry.stops.forEach((stopName, idx) => {
+        lines.push(`${idx + 1}) ${stopName}`);
+      });
+      lines.push('');
+    }
+    if (!titleEn.trim()) {
+      setTitleEn(
+        headerParts.length > 0
+          ? `Special Bus Schedule: ${headerParts.join(' — ')}`
+          : 'Special Event Bus & Stop Schedule'
+      );
+    }
+    setMessageEn(lines.join('\n').trim());
+    setShowEventBuilder(false);
+    showToast('success', 'Event bus & stop schedule inserted into announcement.');
   };
 
   const openCreateModal = (mode: 'STANDARD' | 'TIMING_CHANGE' = 'STANDARD') => {
@@ -473,6 +589,32 @@ export const Announcements: React.FC = () => {
             <span>New Announcement</span>
           </button>
         </div>
+      </div>
+
+      {/* Student Notices Visibility Control */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div className="text-xs font-bold text-slate-900">
+            App Notices Section Visibility
+          </div>
+          <div className="text-xs text-slate-500 mt-0.5">
+            {includeDriverNotices
+              ? 'Currently showing Admin notifications AND Driver-targeted notifications in the Student Notices section.'
+              : 'Currently showing Admin notifications ONLY in the Student Notices section.'}
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={isSavingNoticesConfig}
+          onClick={handleToggleDriverNotices}
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap disabled:opacity-50 ${
+            includeDriverNotices
+              ? 'bg-blue-600 text-white border-blue-600'
+              : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+          }`}
+        >
+          {includeDriverNotices ? 'Showing: Admin + Driver Notices' : 'Showing: Admin Notices Only'}
+        </button>
       </div>
 
       {/* Filters */}
@@ -919,6 +1061,201 @@ export const Announcements: React.FC = () => {
                       </select>
                     </div>
                   )}
+
+                  {/* Event / Special Bus & Stop Assignment Builder */}
+                  <div className="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-xs font-bold text-slate-800">
+                          Event / Special Bus & Stop Assignment
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Assign buses, drivers, and specific stops from the dropdown list for special events (e.g., Hackathon).
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowEventBuilder((v) => !v)}
+                        className="px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold hover:bg-blue-100 whitespace-nowrap"
+                      >
+                        {showEventBuilder ? 'Hide Builder' : 'Assign Event Buses & Stops'}
+                      </button>
+                    </div>
+
+                    {showEventBuilder && (
+                      <div className="space-y-3 pt-2 border-t border-slate-200">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            value={eventName}
+                            onChange={(e) => setEventName(e.target.value)}
+                            placeholder="Event name (e.g., Hackathon)"
+                            className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white"
+                          />
+                          <input
+                            type="text"
+                            value={eventDateLabel}
+                            onChange={(e) => setEventDateLabel(e.target.value)}
+                            placeholder="Event date (e.g., 6th Jan)"
+                            className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white"
+                          />
+                        </div>
+
+                        {eventBusEntries.map((entry, idx) => (
+                          <div key={idx} className="p-2.5 rounded-lg bg-white border border-slate-200 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[11px] font-bold text-slate-700">Bus Assignment #{idx + 1}</span>
+                              {eventBusEntries.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setEventBusEntries((prev) => prev.filter((_, i) => i !== idx))
+                                  }
+                                  className="text-[11px] text-red-600 hover:underline"
+                                >
+                                  Remove Bus
+                                </button>
+                              )}
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              <select
+                                value={entry.busId}
+                                onChange={(e) => {
+                                  const busId = e.target.value;
+                                  const busObj = buses.find((b) => b.busId === busId);
+                                  const matchedDrv = drivers.find(
+                                    (d) => d.uid === busObj?.driverId || d.customId === busObj?.driverId
+                                  );
+                                  setEventBusEntries((prev) =>
+                                    prev.map((item, i) =>
+                                      i === idx
+                                        ? {
+                                            ...item,
+                                            busId,
+                                            driverUid: matchedDrv?.uid || '',
+                                          }
+                                        : item
+                                    )
+                                  );
+                                }}
+                                className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs"
+                              >
+                                <option value="">Select Bus...</option>
+                                {buses.map((b) => (
+                                  <option key={b.busId} value={b.busId}>
+                                    {b.busNumber || b.busId}
+                                  </option>
+                                ))}
+                              </select>
+                              <select
+                                value={entry.driverUid}
+                                onChange={(e) => {
+                                  const driverUid = e.target.value;
+                                  setEventBusEntries((prev) =>
+                                    prev.map((item, i) => (i === idx ? { ...item, driverUid } : item))
+                                  );
+                                }}
+                                className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs"
+                              >
+                                <option value="">Select Driver...</option>
+                                {drivers.map((d) => (
+                                  <option key={d.uid} value={d.uid}>
+                                    {d.name} {d.phoneNumber ? `(${d.phoneNumber})` : ''}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div className="flex gap-2">
+                              <select
+                                value={entry.pendingStop}
+                                onChange={(e) => {
+                                  const stopVal = e.target.value;
+                                  if (!stopVal) return;
+                                  setEventBusEntries((prev) =>
+                                    prev.map((item, i) =>
+                                      i === idx
+                                        ? {
+                                            ...item,
+                                            stops: item.stops.includes(stopVal)
+                                              ? item.stops
+                                              : [...item.stops, stopVal],
+                                            pendingStop: '',
+                                          }
+                                        : item
+                                    )
+                                  );
+                                }}
+                                className="flex-1 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs"
+                              >
+                                <option value="">Add stop from dropdown list...</option>
+                                {allSelectableStops.map((sName) => (
+                                  <option key={sName} value={sName}>
+                                    {sName}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            {entry.stops.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {entry.stops.map((sName, sIdx) => (
+                                  <span
+                                    key={sName}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px]"
+                                  >
+                                    <span>
+                                      {sIdx + 1}) {sName}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setEventBusEntries((prev) =>
+                                          prev.map((item, i) =>
+                                            i === idx
+                                              ? {
+                                                  ...item,
+                                                  stops: item.stops.filter((x) => x !== sName),
+                                                }
+                                              : item
+                                          )
+                                        )
+                                      }
+                                      className="text-slate-400 hover:text-red-600 font-bold"
+                                    >
+                                      ×
+                                    </button>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+
+                        <div className="flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEventBusEntries((prev) => [
+                                ...prev,
+                                { busId: '', driverUid: '', stops: [], pendingStop: '' },
+                              ])
+                            }
+                            className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                          >
+                            + Add Another Bus
+                          </button>
+                          <button
+                            type="button"
+                            onClick={applyEventBuilderToAnnouncement}
+                            className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700"
+                          >
+                            Insert into Announcement
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
 
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">

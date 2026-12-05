@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import java.time.LocalDate
 
 class DriverViewModel(application: Application) : AndroidViewModel(application) {
@@ -736,6 +737,38 @@ class DriverViewModel(application: Application) : AndroidViewModel(application) 
                 _capturedStopLocation.value = null
             } else {
                 _stopSubmissionError.value = result.exceptionOrNull()?.message ?: "Failed to submit request"
+            }
+        }
+    }
+
+    fun submitStopCoordinateVerification(
+        routeId: String,
+        stopId: String,
+        latitude: Double,
+        longitude: Double,
+        source: String,
+        notes: String?,
+        onComplete: (Boolean, String?) -> Unit
+    ) {
+        val authProfile = app.authRepository.currentProfile.value
+        val driverName = authProfile?.name ?: "Driver"
+        val payload = hashMapOf<String, Any?>(
+            "routeId" to routeId,
+            "stopId" to stopId,
+            "proposedLatitude" to latitude,
+            "proposedLongitude" to longitude,
+            "source" to source,
+            "studentNotes" to (notes?.takeIf { it.isNotBlank() } ?: "Verified by driver: $driverName")
+        )
+        viewModelScope.launch {
+            try {
+                com.google.firebase.functions.FirebaseFunctions.getInstance("asia-south1")
+                    .getHttpsCallable("submitStopCoordinates")
+                    .call(payload)
+                    .await()
+                onComplete(true, "Stop coordinates submitted for Admin review!")
+            } catch (e: Exception) {
+                onComplete(false, e.message ?: "Failed to submit stop verification")
             }
         }
     }

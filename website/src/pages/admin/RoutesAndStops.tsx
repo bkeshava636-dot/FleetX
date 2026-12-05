@@ -23,6 +23,7 @@ import {
   checkStopHasCoordinates,
   reorderStopsList,
   saveRouteStops,
+  syncMasterStopsFromRoutes,
   deleteRoute,
   checkStopReferences,
   reindexStops,
@@ -505,6 +506,20 @@ export const RoutesAndStops: React.FC = () => {
                   {f === 'ALL' ? `All (${masterStops.length})` : f === 'MAPPED' ? 'Mapped' : f === 'MISSING' ? 'Missing Coords' : 'Needs Review'}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const count = await syncMasterStopsFromRoutes(routes);
+                    setToast({ type: 'success', message: `Synced coordinates for ${count} Stop Master records from routes.` });
+                  } catch (e: unknown) {
+                    setToast({ type: 'error', message: e instanceof Error ? e.message : 'Failed to sync Stop Master.' });
+                  }
+                }}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 whitespace-nowrap"
+              >
+                Sync Coords from Routes
+              </button>
             </div>
           </div>
 

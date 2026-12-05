@@ -382,17 +382,34 @@ class AuthRepository(
         val authResult = if (expectedRole == UserRole.DRIVER && !cleanId.contains("@")) {
             // New M1 Driver Auth: Mobile number, Permanent Driver ID, or customId via backend custom token
             val tokenResult = serverDriverAuthResolver.loginWithIdentifier(userIdInput.trim(), cleanPassword)
-            if (tokenResult.isFailure) {
-                return Result.failure(
-                    tokenResult.exceptionOrNull()
-                        ?: SecurityException("Invalid Driver ID / mobile number or password.")
-                )
-            }
-            val customToken = tokenResult.getOrThrow()
-            try {
-                auth.signInWithCustomToken(customToken).await()
-            } catch (e: Exception) {
-                return Result.failure(SecurityException("Authentication failed: ${e.message ?: "Network error"}"))
+            if (tokenResult.isSuccess) {
+                val customToken = tokenResult.getOrThrow()
+                try {
+                    auth.signInWithCustomToken(customToken).await()
+                } catch (e: Exception) {
+                    return Result.failure(SecurityException("Authentication failed: ${e.message ?: "Network error"}"))
+                }
+            } else {
+                val err = tokenResult.exceptionOrNull()
+                val isRateLimited = err is IllegalStateException &&
+                    (err.message?.contains("Too many login attempts", ignoreCase = true) == true)
+                val isBackendUnavailable = !isRateLimited && err !is SecurityException && err !is IllegalArgumentException
+                val looksLikeDriverId = !isRateLimited && !cleanId.all { it.isDigit() }
+                if (isBackendUnavailable || looksLikeDriverId) {
+                    // Fallback to direct internal email auth when custom-token function is unavailable or driverId is used
+                    val fallbackEmail = AdminAuthResolver.resolveDriverEmail(cleanId)
+                    try {
+                        auth.signInWithEmailAndPassword(fallbackEmail, cleanPassword).await()
+                    } catch (fallbackEx: Exception) {
+                        return Result.failure(
+                            err ?: SecurityException("Invalid Driver ID / mobile number or password.")
+                        )
+                    }
+                } else {
+                    return Result.failure(
+                        err ?: SecurityException("Invalid Driver ID / mobile number or password.")
+                    )
+                }
             }
         } else {
             val authEmail: String = if (expectedRole == UserRole.ADMIN) {

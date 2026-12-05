@@ -92,6 +92,24 @@ class StudentViewModel : ViewModel() {
 
     private var stabilizationListener: com.google.firebase.firestore.ListenerRegistration? = null
 
+    private val _noticesIncludeDrivers = MutableStateFlow(false)
+    val noticesIncludeDrivers: StateFlow<Boolean> = _noticesIncludeDrivers.asStateFlow()
+    private var noticesConfigListener: com.google.firebase.firestore.ListenerRegistration? = null
+
+    val notices: StateFlow<List<com.college.bustracker.data.model.Announcement>> = combine(
+        announcementRepo.getAnnouncementsFlow(),
+        _noticesIncludeDrivers
+    ) { list, includeDrivers ->
+        val now = System.currentTimeMillis()
+        list.filter { ann ->
+            val notExpired = ann.expiresAt == null || ann.expiresAt > now
+            val isPublished = ann.status == com.college.bustracker.data.model.Announcement.STATUS_PUBLISHED
+            val matchesRoleFilter = includeDrivers ||
+                ann.targetAudience != com.college.bustracker.data.model.Announcement.AUDIENCE_DRIVERS_ONLY
+            isPublished && notExpired && matchesRoleFilter
+        }
+    }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000), emptyList())
+
     val announcements: StateFlow<List<com.college.bustracker.data.model.Announcement>> = combine(
         announcementRepo.getAnnouncementsFlow(),
         _selectedBus,
@@ -209,6 +227,13 @@ class StudentViewModel : ViewModel() {
                 } else {
                     _stabilizationDaysLeft.value = null
                 }
+            }
+
+        noticesConfigListener = com.google.firebase.firestore.FirebaseFirestore.getInstance()
+            .collection("operating_schedule")
+            .document("notices_config")
+            .addSnapshotListener { snap, _ ->
+                _noticesIncludeDrivers.value = snap?.getBoolean("includeDriverNotifications") ?: false
             }
 
         // Collect calendar exceptions to keep holiday evaluation reactive
@@ -1027,6 +1052,8 @@ class StudentViewModel : ViewModel() {
         stopListeningToLiveBus()
         stabilizationListener?.remove()
         stabilizationListener = null
+        noticesConfigListener?.remove()
+        noticesConfigListener = null
         routeRoadJob?.cancel()
         routeRoadJob = null
         super.onCleared()
