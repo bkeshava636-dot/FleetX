@@ -58,8 +58,11 @@ class FirebaseFunctionsDriverAuthResolver(
                 .await()
             val resMap = result.data as? Map<*, *>
             val customToken = resMap?.get("customToken") as? String
+            val authEmail = resMap?.get("authEmail") as? String
             if (!customToken.isNullOrBlank()) {
                 Result.success(customToken)
+            } else if (!authEmail.isNullOrBlank()) {
+                Result.success("EMAIL:$authEmail")
             } else {
                 Result.failure(SecurityException("Invalid Driver ID / mobile number or password."))
             }
@@ -383,9 +386,13 @@ class AuthRepository(
             // New M1 Driver Auth: Mobile number, Permanent Driver ID, or customId via backend custom token
             val tokenResult = serverDriverAuthResolver.loginWithIdentifier(userIdInput.trim(), cleanPassword)
             if (tokenResult.isSuccess) {
-                val customToken = tokenResult.getOrThrow()
+                val tokenOrEmail = tokenResult.getOrThrow()
                 try {
-                    auth.signInWithCustomToken(customToken).await()
+                    if (tokenOrEmail.startsWith("EMAIL:")) {
+                        auth.signInWithEmailAndPassword(tokenOrEmail.removePrefix("EMAIL:"), cleanPassword).await()
+                    } else {
+                        auth.signInWithCustomToken(tokenOrEmail).await()
+                    }
                 } catch (e: Exception) {
                     return Result.failure(SecurityException("Authentication failed: ${e.message ?: "Network error"}"))
                 }

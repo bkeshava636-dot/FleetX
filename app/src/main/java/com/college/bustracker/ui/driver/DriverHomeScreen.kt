@@ -57,6 +57,9 @@ import androidx.compose.material.icons.filled.SignalCellularConnectedNoInternet0
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
 import com.college.bustracker.R
+import com.college.bustracker.ui.common.FleetXMotion
+import com.college.bustracker.ui.common.fleetXCardMotion
+import com.college.bustracker.ui.common.fleetXTouchTarget
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -1281,7 +1284,9 @@ fun DriverHomeScreen(
 
         // PROPOSE NEW STOP / SAVE STOP Card
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .fleetXCardMotion(),
             shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -1863,7 +1868,8 @@ private fun DriverVerifyStopMapDialog(
                         text = "Pin: %.5f, %.5f".format(pinPosition.latitude, pinPosition.longitude),
                         fontSize = 11.sp,
                         color = Color(0xFF0F172A),
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Medium,
+                        style = FleetXMotion.TabularTextStyle
                     )
                     TextButton(
                         onClick = {

@@ -984,8 +984,13 @@ async function processLoginDriverWithIdentifier(data, context, dependencies = {}
     throw uniformAuthError();
   }
 
-  const customToken = await auth.createCustomToken(uid, { role: "DRIVER" });
-  return { customToken };
+  try {
+    const customToken = await auth.createCustomToken(uid, { role: "DRIVER" });
+    return { customToken };
+  } catch (tokenErr) {
+    console.warn("[loginDriverWithIdentifier] createCustomToken failed, returning verified email fallback:", tokenErr.message);
+    return { authEmail };
+  }
 }
 
 exports.loginDriverWithIdentifier = regionalFunctions.https.onCall(async (data, context) => {

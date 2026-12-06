@@ -1,8 +1,14 @@
 package com.college.bustracker.ui.student
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import com.college.bustracker.ui.common.FleetXMotion
+import com.college.bustracker.ui.common.fleetXCardMotion
+import com.college.bustracker.ui.common.fleetXTouchTarget
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -296,14 +302,15 @@ fun StudentHomeScreen(
                     onClick = { selectedTab = 1 },
                     icon = {
                         Icon(
-                            imageVector = Icons.Default.Badge,
-                            contentDescription = stringResource(R.string.tab_bus_pass)
+                            imageVector = Icons.Default.Description,
+                            contentDescription = "Notices"
                         )
                     },
                     label = {
                         Text(
-                            text = stringResource(R.string.tab_bus_pass),
-                            fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Medium
+                            text = if (notices.isNotEmpty()) "Notices (${notices.size})" else "Notices",
+                            fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1
                         )
                     },
                     colors = NavigationBarItemDefaults.colors(
@@ -320,6 +327,30 @@ fun StudentHomeScreen(
                     onClick = { selectedTab = 2 },
                     icon = {
                         Icon(
+                            imageVector = Icons.Default.Badge,
+                            contentDescription = stringResource(R.string.tab_bus_pass)
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = stringResource(R.string.tab_bus_pass),
+                            fontWeight = if (selectedTab == 2) FontWeight.Bold else FontWeight.Medium
+                        )
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = CollegePrimary,
+                        selectedTextColor = CollegePrimary,
+                        indicatorColor = CollegePrimary.copy(alpha = 0.12f),
+                        unselectedIconColor = Color(0xFF64748B),
+                        unselectedTextColor = Color(0xFF64748B)
+                    )
+                )
+
+                NavigationBarItem(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
+                    icon = {
+                        Icon(
                             imageVector = Icons.Default.Schedule,
                             contentDescription = stringResource(R.string.tab_schedule_info)
                         )
@@ -327,7 +358,7 @@ fun StudentHomeScreen(
                     label = {
                         Text(
                             text = stringResource(R.string.tab_schedule_info),
-                            fontWeight = if (selectedTab == 2) FontWeight.Bold else FontWeight.Medium
+                            fontWeight = if (selectedTab == 3) FontWeight.Bold else FontWeight.Medium
                         )
                     },
                     colors = NavigationBarItemDefaults.colors(
@@ -346,7 +377,12 @@ fun StudentHomeScreen(
                 .fillMaxSize()
                 .padding(contentPadding)
         ) {
-            when (selectedTab) {
+            Crossfade(
+                targetState = selectedTab,
+                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                label = "studentTabCrossfade"
+            ) { currentTab ->
+                when (currentTab) {
                 0 -> {
                     // TAB 0: LIVE TRACK
                     Column(
@@ -463,15 +499,6 @@ fun StudentHomeScreen(
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        // Notices Section (All Admin / Optional Driver Notifications)
-                        StudentNoticesCard(
-                            notices = notices,
-                            includeDrivers = noticesIncludeDrivers,
-                            onSelectNotice = { selectedAnnouncementForDetail = it }
-                        )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
                         // Student Propose New Stop Card
                         StudentProposeStopCard(
                             isCapturing = isCapturingStopLocation,
@@ -501,22 +528,28 @@ fun StudentHomeScreen(
                                 }
                             }
                         )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // Student Feedback & Transit Reports Card
-                        StudentFeedbackCard(
-                            onOpenFeedback = { isApp ->
-                                feedbackInitialType = if (isApp) com.college.bustracker.data.model.StudentFeedback.TYPE_APP else com.college.bustracker.data.model.StudentFeedback.TYPE_BUS
-                                feedbackPreselectedBusId = if (isApp) null else selectedBus?.busId
-                                showFeedbackDialog = true
-                            }
-                        )
                     }
                 }
 
                 1 -> {
-                    // TAB 1: BUS PASS
+                    // TAB 1: NOTICES (Between Track and Bus Pass)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(CollegeSurface)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                    ) {
+                        StudentNoticesCard(
+                            notices = notices,
+                            includeDrivers = noticesIncludeDrivers,
+                            onSelectNotice = { selectedAnnouncementForDetail = it }
+                        )
+                    }
+                }
+
+                2 -> {
+                    // TAB 2: BUS PASS
                     if (busPassViewModel != null) {
                         BusPassScreen(
                             viewModel = busPassViewModel,
@@ -550,8 +583,8 @@ fun StudentHomeScreen(
                     }
                 }
 
-                2 -> {
-                    // TAB 2: SCHEDULE & INFO
+                3 -> {
+                    // TAB 3: SCHEDULE & INFO
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -591,14 +624,8 @@ fun StudentHomeScreen(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // Operating Windows Card
-                        OperatingScheduleCard(operatingSchedule = operatingSchedule)
-
                         // Route Stops Timeline Card
                         if (stops.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(14.dp))
                             RouteStopsTimelineCard(
                                 stops = stops,
                                 selectedStop = selectedStop
@@ -627,52 +654,6 @@ fun StudentHomeScreen(
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        // FleetX Updates & About Section
-                        com.college.bustracker.update.ui.UpdateCard()
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // Notices Section (All Admin / Optional Driver Notifications)
-                        StudentNoticesCard(
-                            notices = notices,
-                            includeDrivers = noticesIncludeDrivers,
-                            onSelectNotice = { selectedAnnouncementForDetail = it }
-                        )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // Student Propose New Stop Card
-                        StudentProposeStopCard(
-                            isCapturing = isCapturingStopLocation,
-                            captureError = stopLocationCaptureError,
-                            submissionMessage = stopSubmissionMessage,
-                            submissionError = stopSubmissionError,
-                            stabilizationDaysLeft = stabilizationDaysLeft,
-                            onProposeClick = {
-                                viewModel.clearStopSubmissionStatus()
-                                stopLocationCaptureError = null
-                                proposedStopName = ""
-                                proposedStopNameError = null
-                                val hasPerm = androidx.core.content.ContextCompat.checkSelfPermission(
-                                    context,
-                                    android.Manifest.permission.ACCESS_FINE_LOCATION
-                                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                                if (hasPerm) {
-                                    isCapturingStopLocation = true
-                                    viewModel.captureCurrentStopLocation { success, errorMsg ->
-                                        isCapturingStopLocation = false
-                                        if (!success) {
-                                            stopLocationCaptureError = errorMsg ?: "Failed to capture GPS location"
-                                        }
-                                    }
-                                } else {
-                                    stopLocationPermissionLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
-                                }
-                            }
-                        )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
                         // Student Feedback & Transit Reports Card
                         StudentFeedbackCard(
                             onOpenFeedback = { isApp ->
@@ -683,6 +664,7 @@ fun StudentHomeScreen(
                         )
                     }
                 }
+            }
             }
         }
     }
@@ -836,7 +818,9 @@ private fun StudentNoticesCard(
     var showAllNotices by remember { mutableStateOf(false) }
     val visibleNotices = if (showAllNotices) notices else notices.take(8)
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .fleetXCardMotion(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -953,7 +937,9 @@ private fun StudentProposeStopCard(
     onProposeClick: () -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .fleetXCardMotion(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -1028,7 +1014,9 @@ private fun StudentProposeStopCard(
             androidx.compose.material3.Button(
                 onClick = onProposeClick,
                 enabled = !isCapturing,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fleetXTouchTarget(),
                 shape = RoundedCornerShape(12.dp),
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488))
             ) {
@@ -1213,7 +1201,9 @@ private fun RouteSchedulePdfCard(
     onViewPdf: (url: String, name: String?) -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .fleetXCardMotion(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -1295,7 +1285,9 @@ private fun MasterSchedulePdfCard(
     onViewPdf: (url: String, name: String?) -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .fleetXCardMotion(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -1387,7 +1379,9 @@ private fun CampusAnnouncementsBanner(
 ) {
     val context = LocalContext.current
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .fleetXCardMotion(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -1543,7 +1537,9 @@ private fun BusSwapAlertBanner(
 @Composable
 private fun HolidayNoticeCard(todayHolidayName: String?) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .fleetXCardMotion(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFEFF6FF)),
         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBFDBFE)),
@@ -1605,7 +1601,9 @@ private fun BusAndStopSelectorCard(
     onSelectStop: (BusStop) -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .fleetXCardMotion(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -1781,7 +1779,9 @@ private fun OperatingScheduleCard(
     operatingSchedule: com.college.bustracker.data.model.RouteSchedule
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .fleetXCardMotion(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -1861,7 +1861,9 @@ private fun RouteStopsTimelineCard(
     selectedStop: BusStop?
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .fleetXCardMotion(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -2028,7 +2030,9 @@ private fun AutomaticStudentTransitBackupCard(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .fleetXCardMotion(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isAutoEnabled) Color(0xFFF0FDF4) else Color.White
