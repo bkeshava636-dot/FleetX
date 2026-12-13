@@ -1,5 +1,10 @@
 package com.college.bustracker.ui.navigation
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -71,9 +76,39 @@ fun AppNavHost(
         }
     }
 
+    val enterEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+    val exitEasing = CubicBezierEasing(0.3f, 0f, 1f, 1f)
+
     NavHost(
         navController = navController,
-        startDestination = startDestination
+        startDestination = startDestination,
+        enterTransition = {
+            fadeIn(animationSpec = tween(200, easing = enterEasing)) +
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = tween(220, easing = enterEasing),
+                    initialOffset = { it / 8 }
+                )
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(150, easing = exitEasing))
+        },
+        popEnterTransition = {
+            fadeIn(animationSpec = tween(180, easing = enterEasing)) +
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = tween(200, easing = enterEasing),
+                    initialOffset = { it / 10 }
+                )
+        },
+        popExitTransition = {
+            fadeOut(animationSpec = tween(140, easing = exitEasing)) +
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = tween(160, easing = exitEasing),
+                    targetOffset = { it / 8 }
+                )
+        }
     ) {
         // 1. Student Screens (Default Entry Point - NO LOGIN REQUIRED)
         composable(Screen.StudentHome.route) {

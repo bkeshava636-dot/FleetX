@@ -60,7 +60,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
+import com.college.bustracker.ui.theme.FleetXTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -135,6 +141,8 @@ fun AdminDashboardScreen(
     var routesSubTab by remember { mutableStateOf<String?>(null) } // null (hub), "routes", "stops", "stop_requests"
     var selectedRouteForStops by remember { mutableStateOf<Route?>(null) }
 
+    val palette = FleetXTheme.colors
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showCreateAnnouncementDialog by remember { mutableStateOf(false) }
     var showBusTimingChangeDialog by remember { mutableStateOf(false) }
@@ -256,42 +264,74 @@ fun AdminDashboardScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            AdminHeader(
-                title = when (selectedSection) {
-                    0 -> stringResource(R.string.admin_dashboard)
-                    1 -> stringResource(R.string.fleet_operations)
-                    2 -> stringResource(R.string.routes_and_transit)
-                    3 -> stringResource(R.string.college_calendar)
-                    4 -> stringResource(R.string.announcements_and_notices)
-                    5 -> "Operations History"
-                    6 -> "Student App Analytics"
-                    else -> stringResource(R.string.admin_dashboard)
-                },
-                subtitle = "FleetX",
-                todayEvaluation = todayEvaluation,
-                onNavigateToDiagnostics = onNavigateToDiagnostics,
-                onNavigateToHistory = { selectedSection = 5 },
-                onNavigateToAnalytics = { selectedSection = 6 },
-                onOpenLanguageSelector = { showLanguageDialog = true },
-                onLogout = onLogout
-            )
-        },
-        bottomBar = {
-            AdminBottomNavigation(
-                selectedSection = selectedSection,
-                onSectionSelected = { sectionIndex ->
-                    selectedSection = sectionIndex
-                    if (sectionIndex == 1) operationsSubTab = null
-                    if (sectionIndex == 2) routesSubTab = null
-                },
-                pendingStopRequestsCount = pendingStopRequestsCount,
-                activeReplacementsCount = activeReplacementsCount
-            )
-        },
-        containerColor = CollegeSurface
-    ) { innerPadding ->
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet(
+                drawerContainerColor = palette.surfaceCard,
+                drawerContentColor = palette.onSurfaceCard
+            ) {
+                AdminNavigationDrawerSheet(
+                    selectedSection = selectedSection,
+                    onSelectSection = { sectionIndex ->
+                        selectedSection = sectionIndex
+                        if (sectionIndex == 1) operationsSubTab = null
+                        if (sectionIndex == 2) routesSubTab = null
+                    },
+                    onNavigateToDiagnostics = onNavigateToDiagnostics,
+                    onOpenLanguageSelector = { showLanguageDialog = true },
+                    onCloseDrawer = { coroutineScope.launch { drawerState.close() } },
+                    onLogout = onLogout
+                )
+            }
+        }
+    ) {
+        Scaffold(
+            topBar = {
+                AdminHeader(
+                    title = when (selectedSection) {
+                        0 -> "FleetX"
+                        1 -> stringResource(R.string.fleet_operations)
+                        2 -> stringResource(R.string.routes_and_transit)
+                        3 -> stringResource(R.string.college_calendar)
+                        4 -> stringResource(R.string.announcements_and_notices)
+                        5 -> "Operations History"
+                        6 -> "Analytics"
+                        else -> "FleetX"
+                    },
+                    subtitle = when (selectedSection) {
+                        0 -> "ADMIN CONSOLE"
+                        1 -> "FLEET & STAFF"
+                        2 -> "${routes.size} ROUTES · GPS"
+                        3 -> "SCHEDULE & RULES"
+                        4 -> "NOTICES & ALERTS"
+                        5 -> "OPERATIONS LOG"
+                        6 -> "STUDENT APP USAGE"
+                        else -> "ADMIN CONSOLE"
+                    },
+                    todayEvaluation = todayEvaluation,
+                    onNavigateToDiagnostics = onNavigateToDiagnostics,
+                    onNavigateToHistory = { selectedSection = 5 },
+                    onNavigateToAnalytics = { selectedSection = 6 },
+                    onOpenLanguageSelector = { showLanguageDialog = true },
+                    onLogout = onLogout,
+                    onOpenDrawer = { coroutineScope.launch { drawerState.open() } }
+                )
+            },
+            bottomBar = {
+                AdminBottomNavigation(
+                    selectedSection = selectedSection,
+                    onSectionSelected = { sectionIndex ->
+                        selectedSection = sectionIndex
+                        if (sectionIndex == 1) operationsSubTab = null
+                        if (sectionIndex == 2) routesSubTab = null
+                    },
+                    pendingStopRequestsCount = pendingStopRequestsCount,
+                    activeReplacementsCount = activeReplacementsCount
+                )
+            },
+            containerColor = palette.surface
+        ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -324,6 +364,11 @@ fun AdminDashboardScreen(
                     },
                     onNavigateToAnalytics = {
                         selectedSection = 6
+                    },
+                    onQuickAddBusClick = { showAddBusDialog = true },
+                    todaySummarySubtitle = todayEvaluation.let {
+                        val ruleLabel = if (it.isOverride) "ADMIN OVERRIDE" else "DEFAULT RULE"
+                        "${it.date.dayOfWeek.name.take(3)} · ${it.date} · $ruleLabel"
                     }
                 )
                 1 -> AdminOperationsScreen(
@@ -522,6 +567,7 @@ fun AdminDashboardScreen(
                 6 -> AdminAnalyticsScreen()
             }
         }
+    }
     }
 
     // Edit Operating Schedule Dialog
@@ -1363,11 +1409,12 @@ private fun DriverCard(
     onToggleActive: (UserProfile, Boolean) -> Unit,
     onDeleteDriver: (UserProfile) -> Unit
 ) {
+    val palette = FleetXTheme.colors
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
+        border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -1379,12 +1426,13 @@ private fun DriverCard(
                     Text(
                         text = driver.name,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = palette.onSurfaceCard
                     )
                     Text(
                         text = "Driver ID: ${driver.customId}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.Gray
+                        color = palette.textMuted
                     )
                     val phoneText = if (!driver.phoneNumber.isNullOrBlank()) {
                         "Phone: ${driver.phoneNumber}"
@@ -1394,26 +1442,26 @@ private fun DriverCard(
                     Text(
                         text = phoneText,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (!driver.phoneNumber.isNullOrBlank()) Color(0xFF2E7D32) else Color.Gray,
+                        color = if (!driver.phoneNumber.isNullOrBlank()) palette.success else palette.textMuted,
                         fontWeight = FontWeight.Medium
                     )
                 }
 
-                val statusColor = if (driver.active) StatusActiveGreen else Color.Gray
-                val statusBg = if (driver.active) StatusActiveGreen.copy(alpha = 0.12f) else Color.LightGray.copy(alpha = 0.3f)
+                val statusColor = if (driver.active) palette.onSuccessTint else palette.textMuted
+                val statusBg = if (driver.active) palette.successTint else palette.surfaceSubtle
                 Text(
                     text = if (driver.active) "Active" else "Disabled",
                     color = statusColor,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 12.sp,
                     modifier = Modifier
-                        .background(statusBg, RoundedCornerShape(12.dp))
+                        .background(statusBg, RoundedCornerShape(999.dp))
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
 
             Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(color = Color(0xFFF0F0F0))
+            HorizontalDivider(color = palette.outline)
             Spacer(modifier = Modifier.height(10.dp))
 
             Row(
@@ -1429,7 +1477,7 @@ private fun DriverCard(
                 Text(
                     text = assignedText,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (!driver.assignedBusId.isNullOrBlank()) CollegePrimary else Color.Gray,
+                    color = if (!driver.assignedBusId.isNullOrBlank()) palette.primary else palette.textMuted,
                     fontWeight = if (!driver.assignedBusId.isNullOrBlank()) FontWeight.SemiBold else FontWeight.Normal,
                     modifier = Modifier.weight(1f)
                 )
@@ -1440,7 +1488,7 @@ private fun DriverCard(
                 ) {
                     OutlinedButton(
                         onClick = { onEditDriver(driver) },
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(999.dp),
                         modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
                     ) {
                         Icon(Icons.Default.Edit, contentDescription = "Edit Driver", modifier = Modifier.size(16.dp))
@@ -1451,8 +1499,8 @@ private fun DriverCard(
                     if (driver.active) {
                         OutlinedButton(
                             onClick = { onToggleActive(driver, false) },
-                            shape = RoundedCornerShape(6.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusDangerRed),
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.error),
                             modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
                         ) {
                             Text("Disable", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -1460,8 +1508,8 @@ private fun DriverCard(
                     } else {
                         Button(
                             onClick = { onToggleActive(driver, true) },
-                            shape = RoundedCornerShape(6.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary),
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
                             modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
                         ) {
                             Text("Activate", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -1475,7 +1523,7 @@ private fun DriverCard(
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = "Delete Driver",
-                            tint = StatusDangerRed,
+                            tint = palette.error,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1940,6 +1988,7 @@ private fun ResetDriverPasswordDialog(
     onDismiss: () -> Unit,
     onConfirmReset: (newPassword: String, onSuccess: () -> Unit, onError: (String) -> Unit) -> Unit
 ) {
+    val palette = FleetXTheme.colors
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var newPasswordVisible by remember { mutableStateOf(false) }
@@ -1956,12 +2005,14 @@ private fun ResetDriverPasswordDialog(
                 onDismiss()
             }
         },
+        containerColor = palette.surfaceCard,
+        shape = RoundedCornerShape(20.dp),
         title = {
             Text(
                 text = "Reset Driver Password",
                 fontWeight = FontWeight.Bold,
                 fontSize = 17.sp,
-                color = Color(0xFF0F172A)
+                color = palette.onSurfaceCard
             )
         },
         text = {
@@ -1972,13 +2023,13 @@ private fun ResetDriverPasswordDialog(
                 Text(
                     text = "Reset password for ${driver.name.ifBlank { "Driver" }} (${driver.customId}).",
                     fontSize = 13.sp,
-                    color = Color(0xFF475569)
+                    color = palette.textMuted
                 )
 
                 if (errorMessage != null) {
                     Text(
                         text = errorMessage!!,
-                        color = StatusDangerRed,
+                        color = palette.error,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -1987,7 +2038,7 @@ private fun ResetDriverPasswordDialog(
                 if (successMessage != null) {
                     Text(
                         text = successMessage!!,
-                        color = Color(0xFF15803D),
+                        color = palette.success,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -2249,11 +2300,12 @@ private fun BusCard(
     onChangeRoute: () -> Unit,
     onDeleteBus: () -> Unit
 ) {
+    val palette = FleetXTheme.colors
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
+        border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -2266,13 +2318,14 @@ private fun BusCard(
                         text = bus.busNumber,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
+                        color = palette.onSurfaceCard,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "Reg: ${bus.registrationNumber}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.Gray,
+                        color = palette.textMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -2284,9 +2337,13 @@ private fun BusCard(
                 ) {
                     OutlinedButton(
                         onClick = { onToggleActive(!bus.isActive) },
-                        shape = RoundedCornerShape(6.dp)
+                        shape = RoundedCornerShape(999.dp)
                     ) {
-                        Text(if (bus.isActive) "Active" else "Inactive", fontSize = 12.sp)
+                        Text(
+                            if (bus.isActive) "Active" else "Inactive",
+                            fontSize = 12.sp,
+                            color = if (bus.isActive) palette.success else palette.error
+                        )
                     }
 
                     IconButton(
@@ -2296,7 +2353,7 @@ private fun BusCard(
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = "Delete Bus",
-                            tint = StatusDangerRed,
+                            tint = palette.error,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -2304,7 +2361,7 @@ private fun BusCard(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(color = Color(0xFFF0F0F0))
+            HorizontalDivider(color = palette.outline)
             Spacer(modifier = Modifier.height(10.dp))
 
             // Route Assignment Row
@@ -2320,34 +2377,34 @@ private fun BusCard(
                     Icon(
                         imageVector = Icons.Default.Route,
                         contentDescription = null,
-                        tint = if (routeName.isNotBlank()) CollegePrimary else Color.Gray,
+                        tint = if (routeName.isNotBlank()) palette.primary else palette.textMuted,
                         modifier = Modifier.padding(end = 6.dp)
                     )
                     Column {
                         Text(
                             text = if (routeName.isNotBlank()) "Route: $routeName" else "No Route Assigned",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.Black,
+                            color = palette.onSurfaceCard,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = if (bus.routeId.isNotBlank()) "ID: ${bus.routeId}" else "Unassigned",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.Gray
+                            color = palette.textMuted
                         )
                     }
                 }
 
                 OutlinedButton(
                     onClick = onChangeRoute,
-                    shape = RoundedCornerShape(6.dp)
+                    shape = RoundedCornerShape(999.dp)
                 ) {
                     Text("Change Route", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-            HorizontalDivider(color = Color(0xFFF0F0F0))
+            HorizontalDivider(color = palette.outline)
             Spacer(modifier = Modifier.height(8.dp))
 
             // Driver Assignment Row
@@ -2363,7 +2420,7 @@ private fun BusCard(
                     Icon(
                         imageVector = Icons.Default.Person,
                         contentDescription = null,
-                        tint = if (!bus.driverId.isNullOrBlank()) CollegePrimary else Color.Gray,
+                        tint = if (!bus.driverId.isNullOrBlank()) palette.primary else palette.textMuted,
                         modifier = Modifier.padding(end = 6.dp)
                     )
                     Text(
@@ -2373,7 +2430,7 @@ private fun BusCard(
                             "Driver: Unassigned"
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (!bus.driverId.isNullOrBlank()) Color.Black else Color.Gray,
+                        color = if (!bus.driverId.isNullOrBlank()) palette.onSurfaceCard else palette.textMuted,
                         fontWeight = if (!bus.driverId.isNullOrBlank()) FontWeight.SemiBold else FontWeight.Normal
                     )
                 }
@@ -2381,8 +2438,8 @@ private fun BusCard(
                 if (bus.driverId.isNullOrBlank()) {
                     Button(
                         onClick = onAssignDriver,
-                        shape = RoundedCornerShape(6.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                     ) {
                         Text("Assign Driver", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -2390,14 +2447,14 @@ private fun BusCard(
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(
                             onClick = onAssignDriver,
-                            shape = RoundedCornerShape(6.dp)
+                            shape = RoundedCornerShape(999.dp)
                         ) {
                             Text("Change", fontSize = 12.sp)
                         }
                         OutlinedButton(
                             onClick = onUnassignDriver,
-                            shape = RoundedCornerShape(6.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusDangerRed)
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.error)
                         ) {
                             Text("Unassign", fontSize = 12.sp)
                         }
@@ -2737,11 +2794,12 @@ private fun RouteCard(
     onManageStops: () -> Unit,
     onConfigureSchedule: () -> Unit
 ) {
+    val palette = FleetXTheme.colors
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
+        border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -2753,22 +2811,23 @@ private fun RouteCard(
                     Text(
                         text = route.name,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = palette.onSurfaceCard
                     )
                     Text(
                         text = "Route ID: ${route.routeId}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.Gray
+                        color = palette.textMuted
                     )
                 }
                 OutlinedButton(
                     onClick = { onToggleActive(!route.active) },
-                    shape = RoundedCornerShape(6.dp)
+                    shape = RoundedCornerShape(999.dp)
                 ) {
                     Text(
                         text = if (route.active) "Active" else "Disabled",
                         fontSize = 12.sp,
-                        color = if (route.active) StatusActiveGreen else StatusDangerRed,
+                        color = if (route.active) palette.success else palette.error,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -2779,7 +2838,7 @@ private fun RouteCard(
                 Text(
                     text = route.description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.DarkGray
+                    color = palette.textMuted
                 )
             }
 
@@ -2791,20 +2850,20 @@ private fun RouteCard(
                 Text(
                     text = "Stops: ${route.stops.size} (${route.stops.count { it.active }} active)",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.Gray
+                    color = palette.textMuted
                 )
                 Text(
                     text = "Buses: " + if (assignedBuses.isEmpty()) "None" else assignedBuses.joinToString { it.busNumber },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (assignedBuses.isNotEmpty()) CollegePrimary else Color.Gray,
+                    color = if (assignedBuses.isNotEmpty()) palette.primary else palette.textMuted,
                     fontWeight = if (assignedBuses.isNotEmpty()) FontWeight.SemiBold else FontWeight.Normal
                 )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
             Surface(
-                color = Color(0xFFF9FAFB),
-                shape = RoundedCornerShape(8.dp),
+                color = palette.surfaceSubtle,
+                shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(10.dp)) {
@@ -2812,7 +2871,7 @@ private fun RouteCard(
                         text = "SCHEDULE",
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.sp,
-                        color = Color.DarkGray
+                        color = palette.textMuted
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(
@@ -2823,13 +2882,13 @@ private fun RouteCard(
                         Text(
                             text = "Morning: ${route.schedules.morning.startTime} → ${route.schedules.morning.endTime}",
                             fontSize = 12.sp,
-                            color = if (route.schedules.morning.enabled) Color.Black else Color.Gray
+                            color = if (route.schedules.morning.enabled) palette.onSurfaceCard else palette.textMuted
                         )
                         Text(
                             text = if (route.schedules.morning.enabled) "Enabled" else "Disabled",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (route.schedules.morning.enabled) StatusActiveGreen else StatusDangerRed
+                            color = if (route.schedules.morning.enabled) palette.success else palette.error
                         )
                     }
                     Spacer(modifier = Modifier.height(2.dp))
@@ -2841,13 +2900,13 @@ private fun RouteCard(
                         Text(
                             text = "Evening: ${route.schedules.evening.startTime} → ${route.schedules.evening.endTime}",
                             fontSize = 12.sp,
-                            color = if (route.schedules.evening.enabled) Color.Black else Color.Gray
+                            color = if (route.schedules.evening.enabled) palette.onSurfaceCard else palette.textMuted
                         )
                         Text(
                             text = if (route.schedules.evening.enabled) "Enabled" else "Disabled",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (route.schedules.evening.enabled) StatusActiveGreen else StatusDangerRed
+                            color = if (route.schedules.evening.enabled) palette.success else palette.error
                         )
                     }
                 }
@@ -2855,9 +2914,9 @@ private fun RouteCard(
 
             Spacer(modifier = Modifier.height(8.dp))
             Surface(
-                color = if (!route.schedulePdfUrl.isNullOrBlank()) Color(0xFFEFF6FF) else Color(0xFFF9FAFB),
-                shape = RoundedCornerShape(8.dp),
-                border = if (!route.schedulePdfUrl.isNullOrBlank()) androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBFDBFE)) else null,
+                color = if (!route.schedulePdfUrl.isNullOrBlank()) palette.primaryTint else palette.surfaceSubtle,
+                shape = RoundedCornerShape(10.dp),
+                border = if (!route.schedulePdfUrl.isNullOrBlank()) androidx.compose.foundation.BorderStroke(1.dp, palette.primary.copy(alpha = 0.35f)) else null,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -2871,7 +2930,7 @@ private fun RouteCard(
                         Icon(
                             imageVector = Icons.Default.Description,
                             contentDescription = null,
-                            tint = if (!route.schedulePdfUrl.isNullOrBlank()) Color(0xFF1D4ED8) else Color.Gray,
+                            tint = if (!route.schedulePdfUrl.isNullOrBlank()) palette.primary else palette.textMuted,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -2879,7 +2938,7 @@ private fun RouteCard(
                             text = if (!route.schedulePdfUrl.isNullOrBlank()) (route.schedulePdfName ?: "Timetable PDF attached") else "No timetable PDF uploaded",
                             fontSize = 12.sp,
                             fontWeight = if (!route.schedulePdfUrl.isNullOrBlank()) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (!route.schedulePdfUrl.isNullOrBlank()) Color(0xFF1D4ED8) else Color.Gray,
+                            color = if (!route.schedulePdfUrl.isNullOrBlank()) palette.onPrimaryTint else palette.textMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -2888,15 +2947,15 @@ private fun RouteCard(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(color = Color(0xFFF0F0F0))
+            HorizontalDivider(color = palette.outline)
             Spacer(modifier = Modifier.height(10.dp))
 
             // Primary action: Manage Stops
             Button(
                 onClick = onManageStops,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
             ) {
                 Icon(Icons.Default.Place, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
@@ -2913,7 +2972,7 @@ private fun RouteCard(
                 OutlinedButton(
                     onClick = onEdit,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(999.dp)
                 ) {
                     Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(4.dp))
@@ -2922,15 +2981,15 @@ private fun RouteCard(
                 OutlinedButton(
                     onClick = onConfigureSchedule,
                     modifier = Modifier.weight(1.1f),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(999.dp)
                 ) {
                     Text("Schedule", fontSize = 12.sp)
                 }
                 OutlinedButton(
                     onClick = onDelete,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusDangerRed)
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.error)
                 ) {
                     Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(4.dp))
@@ -3115,11 +3174,12 @@ private fun StopItemCard(
     onDelete: () -> Unit,
     onToggleActive: (Boolean) -> Unit
 ) {
+    val palette = FleetXTheme.colors
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
-        colors = CardDefaults.cardColors(containerColor = if (stop.active) Color(0xFFF9F9F9) else Color(0xFFF0F0F0)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = if (stop.active) palette.surfaceCard else palette.surfaceSubtle),
+        border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline)
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
             Row(
@@ -3135,7 +3195,7 @@ private fun StopItemCard(
                         text = "#${index + 1}",
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = CollegePrimary,
+                        color = palette.primary,
                         modifier = Modifier
                             .widthIn(min = 28.dp)
                             .padding(end = 6.dp),
@@ -3147,6 +3207,7 @@ private fun StopItemCard(
                             text = stop.name,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
+                            color = palette.onSurfaceCard,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -3154,7 +3215,7 @@ private fun StopItemCard(
                             Text(
                                 text = "Lat: ${"%.4f".format(stop.latitude)}, Lng: ${"%.4f".format(stop.longitude)}",
                                 fontSize = 11.sp,
-                                color = Color.Gray,
+                                color = palette.textMuted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -3162,7 +3223,7 @@ private fun StopItemCard(
                             Text(
                                 text = "Notification Only • Hidden on Map",
                                 fontSize = 11.sp,
-                                color = Color(0xFFD97706),
+                                color = palette.warning,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -3173,14 +3234,14 @@ private fun StopItemCard(
 
                 Text(
                     text = if (stop.active) "Active" else "Disabled",
-                    color = if (stop.active) StatusActiveGreen else StatusDangerRed,
+                    color = if (stop.active) palette.success else palette.error,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
 
             Spacer(modifier = Modifier.height(6.dp))
-            HorizontalDivider(color = Color(0xFFE5E5E5))
+            HorizontalDivider(color = palette.outline)
             Spacer(modifier = Modifier.height(4.dp))
 
             Row(
@@ -3199,7 +3260,7 @@ private fun StopItemCard(
                             Icons.Default.ArrowUpward,
                             contentDescription = "Move Up",
                             modifier = Modifier.size(18.dp),
-                            tint = if (index > 0) CollegePrimary else Color.LightGray
+                            tint = if (index > 0) palette.primary else palette.textSubtle
                         )
                     }
                     IconButton(
@@ -3469,15 +3530,16 @@ private fun AddEditStopDialog(
                         enabled = !isSubmitting
                     )
                 } else {
+                    val palette = FleetXTheme.colors
                     Surface(
-                        color = Color(0xFFF1F5F9),
-                        shape = RoundedCornerShape(8.dp),
+                        color = palette.surfaceSubtle,
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = "ℹ️ This stop will not appear as a pin on the map. Drivers and admins can select it to share stop change alerts and notifications.",
                             fontSize = 12.sp,
-                            color = Color(0xFF475569),
+                            color = palette.textMuted,
                             modifier = Modifier.padding(10.dp)
                         )
                     }
@@ -3576,6 +3638,7 @@ private fun SwapsTabContent(
     swaps: List<BusSwap>,
     onCancelSwap: (String) -> Unit
 ) {
+    val palette = FleetXTheme.colors
     if (swaps.isEmpty()) {
         Column(
             modifier = Modifier
@@ -3584,7 +3647,7 @@ private fun SwapsTabContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text("No active or historical bus swaps reported.", color = Color.Gray)
+            Text("No active or historical bus swaps reported.", color = palette.textMuted)
         }
         return
     }
@@ -3598,9 +3661,9 @@ private fun SwapsTabContent(
         items(swaps, key = { it.swapId }) { swap ->
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
+                border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -3611,12 +3674,13 @@ private fun SwapsTabContent(
                         Text(
                             text = "${swap.originalBusId} -> ${swap.replacementBusId}",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
+                            fontSize = 16.sp,
+                            color = palette.onSurfaceCard
                         )
                         val statusColor = when (swap.status) {
-                            "ACTIVE" -> StatusWarningOrange
-                            "RESOLVED" -> StatusActiveGreen
-                            else -> StatusDangerRed
+                            "ACTIVE" -> palette.warning
+                            "RESOLVED" -> palette.success
+                            else -> palette.error
                         }
                         Text(
                             text = swap.status,
@@ -3630,12 +3694,12 @@ private fun SwapsTabContent(
                     Text(
                         text = "Message: ${swap.message}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.DarkGray
+                        color = palette.textMuted
                     )
                     Text(
                         text = "Reported by: ${swap.driverName}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.Gray
+                        color = palette.textSubtle
                     )
 
                     if (swap.status == "ACTIVE") {
@@ -3643,8 +3707,8 @@ private fun SwapsTabContent(
                         OutlinedButton(
                             onClick = { onCancelSwap(swap.swapId) },
                             modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusDangerRed),
-                            shape = RoundedCornerShape(8.dp)
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.error),
+                            shape = RoundedCornerShape(999.dp)
                         ) {
                             Icon(Icons.Default.Close, contentDescription = null)
                             Spacer(modifier = Modifier.width(4.dp))
@@ -3691,20 +3755,24 @@ private fun ConfigureScheduleDialog(
         ).show()
     }
 
+    val palette = FleetXTheme.colors
     AlertDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
+        containerColor = palette.surfaceCard,
+        shape = RoundedCornerShape(20.dp),
         title = {
             Column {
-                Text("Configure Schedule", fontWeight = FontWeight.Bold)
-                Text(route.name, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Text("Configure Schedule", fontWeight = FontWeight.Bold, color = palette.onSurfaceCard)
+                Text(route.name, style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
             }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 // Morning Window Section
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF9FAFB)),
-                    shape = RoundedCornerShape(8.dp)
+                    colors = CardDefaults.cardColors(containerColor = palette.surfaceSubtle),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
@@ -3712,14 +3780,14 @@ private fun ConfigureScheduleDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Morning Window", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("Morning Window", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.onSurfaceCard)
                             Switch(
                                 checked = mEnabled,
                                 onCheckedChange = { mEnabled = it },
                                 enabled = !isSubmitting,
                                 colors = SwitchDefaults.colors(
-                                    checkedThumbColor = CollegePrimary,
-                                    checkedTrackColor = CollegePrimary.copy(alpha = 0.5f)
+                                    checkedThumbColor = palette.primary,
+                                    checkedTrackColor = palette.primary.copy(alpha = 0.5f)
                                 )
                             )
                         }
@@ -3753,15 +3821,16 @@ private fun ConfigureScheduleDialog(
                                 )
                             }
                         } else {
-                            Text("Morning Auto-Tracking is disabled.", fontSize = 12.sp, color = Color.Gray)
+                            Text("Morning Auto-Tracking is disabled.", fontSize = 12.sp, color = palette.textMuted)
                         }
                     }
                 }
 
                 // Evening Window Section
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF9FAFB)),
-                    shape = RoundedCornerShape(8.dp)
+                    colors = CardDefaults.cardColors(containerColor = palette.surfaceSubtle),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(

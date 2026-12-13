@@ -41,9 +41,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.college.bustracker.ui.theme.CollegePrimary
-import com.college.bustracker.ui.theme.StatusActiveGreen
-import com.college.bustracker.ui.theme.StatusDangerRed
+import com.college.bustracker.ui.common.SwissCard
+import com.college.bustracker.ui.theme.FleetXMonoFamily
+import com.college.bustracker.ui.theme.FleetXTheme
 import com.college.bustracker.update.AppUpdateManager
 import com.college.bustracker.update.model.AppReleaseInfo
 import com.college.bustracker.update.model.UpdateCheckResult
@@ -64,11 +64,11 @@ fun UpdateCard(
     val installedVersionCode = remember { updateManager.getInstalledVersionCode(context) }
     val installedVersionName = remember { updateManager.getInstalledVersionName(context) }
 
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    val palette = FleetXTheme.colors
+
+    SwissCard(
+        modifier = modifier,
+        cornerRadius = 18.dp
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -82,14 +82,14 @@ fun UpdateCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .background(CollegePrimary.copy(alpha = 0.1f), CircleShape),
+                            .size(40.dp)
+                            .background(palette.primaryTint, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.SystemUpdate,
                             contentDescription = null,
-                            tint = CollegePrimary,
+                            tint = palette.primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -99,14 +99,15 @@ fun UpdateCard(
                             text = "FleetX Updates",
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
-                            color = Color(0xFF0F172A),
+                            color = palette.onSurfaceCard,
                             maxLines = 1,
                             softWrap = false
                         )
                         Text(
-                            text = "Installed: v$installedVersionName ($installedVersionCode)",
-                            fontSize = 12.sp,
-                            color = Color(0xFF64748B),
+                            text = "v$installedVersionName ($installedVersionCode)",
+                            fontFamily = FleetXMonoFamily,
+                            fontSize = 11.sp,
+                            color = palette.textMuted,
                             maxLines = 1,
                             softWrap = false
                         )
@@ -119,7 +120,7 @@ fun UpdateCard(
                     CircularProgressIndicator(
                         modifier = Modifier.size(24.dp),
                         strokeWidth = 2.5.dp,
-                        color = CollegePrimary
+                        color = palette.primary
                     )
                 } else {
                     OutlinedButton(
@@ -133,12 +134,13 @@ fun UpdateCard(
                                 }
                             }
                         },
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        shape = RoundedCornerShape(999.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, palette.outlineStrong),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Check", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp), tint = palette.onSurface)
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("Check", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.onSurface, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -150,21 +152,21 @@ fun UpdateCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFFF0FDF4), RoundedCornerShape(10.dp))
+                            .background(palette.successTint, RoundedCornerShape(12.dp))
                             .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = StatusActiveGreen,
+                            tint = if (palette.isDark) palette.onSuccessTint else palette.success,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "You're using the latest version of FleetX.",
                             fontSize = 12.sp,
-                            color = Color(0xFF166534),
+                            color = palette.onSuccessTint,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -175,7 +177,7 @@ fun UpdateCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFFEFF6FF), RoundedCornerShape(10.dp))
+                            .background(palette.primaryTint, RoundedCornerShape(12.dp))
                             .padding(12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -185,15 +187,16 @@ fun UpdateCard(
                                 text = "New Version: v${res.releaseInfo.versionName}",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF1E40AF),
+                                color = palette.onPrimaryTint,
                                 maxLines = 1,
                                 softWrap = false
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Build ${res.releaseInfo.versionCode} is now available.",
+                                text = "Build ${res.releaseInfo.versionCode} available",
+                                fontFamily = FleetXMonoFamily,
                                 fontSize = 11.sp,
-                                color = Color(0xFF3B82F6),
+                                color = palette.onPrimaryTint,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -203,8 +206,8 @@ fun UpdateCard(
 
                         Button(
                             onClick = { activeReleaseForDialog = res.releaseInfo },
-                            shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary),
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                         ) {
                             Text("View", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
@@ -217,21 +220,21 @@ fun UpdateCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFFFEF2F2), RoundedCornerShape(10.dp))
+                            .background(palette.errorTint, RoundedCornerShape(12.dp))
                             .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Default.Info,
                             contentDescription = null,
-                            tint = StatusDangerRed,
+                            tint = if (palette.isDark) palette.onErrorTint else palette.error,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = res.message,
                             fontSize = 11.sp,
-                            color = Color(0xFF991B1B)
+                            color = palette.onErrorTint
                         )
                     }
                 }

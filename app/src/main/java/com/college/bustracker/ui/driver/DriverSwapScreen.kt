@@ -71,8 +71,16 @@ import com.college.bustracker.R
 import com.college.bustracker.data.model.BusSwap
 import com.college.bustracker.ui.common.EmptyStateCard
 import com.college.bustracker.ui.common.SectionHeader
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
+import com.college.bustracker.ui.common.SwissMonoPill
+import com.college.bustracker.ui.common.SwissThemeToggleButton
 import com.college.bustracker.ui.theme.CollegePrimary
-import com.college.bustracker.ui.theme.CollegeSurface
+import com.college.bustracker.ui.theme.FleetXMonoFamily
+import com.college.bustracker.ui.theme.FleetXTheme
 import com.college.bustracker.ui.theme.StatusActiveGreen
 import com.college.bustracker.ui.theme.StatusDangerRed
 import com.college.bustracker.ui.theme.StatusWarningOrange
@@ -164,55 +172,102 @@ fun DriverSwapScreen(
         }
     }
 
+    val palette = FleetXTheme.colors
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(CollegeSurface)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 18.dp)
+            .background(palette.surface)
+            .navigationBarsPadding()
     ) {
-        // Top Bar
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        // Sticky Swiss Header
+        Surface(
+            color = palette.surfaceCard,
             modifier = Modifier.fillMaxWidth()
         ) {
-            IconButton(
-                onClick = onNavigateBack,
-                modifier = Modifier.size(36.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back_action),
-                    tint = Color(0xFF1E293B)
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Column {
-                Text(
-                    text = if (editingSwap != null) stringResource(R.string.edit_vehicle_swap_title)
-                    else if (activeSwaps.isNotEmpty()) "Active Bus Swaps"
-                    else stringResource(R.string.report_vehicle_swap_title),
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A)
-                )
-                Text(
-                    text = if (activeSwaps.isNotEmpty()) "${activeSwaps.size} swap alert(s) active for your bus"
-                    else stringResource(R.string.broadcast_substitute_bus_subtitle),
-                    fontSize = 12.sp,
-                    color = Color(0xFF64748B)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        IconButton(
+                            onClick = onNavigateBack,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .background(palette.surface, CircleShape)
+                                .border(1.dp, palette.outline, CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.back_action),
+                                tint = palette.onSurfaceCard,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = if (editingSwap != null) stringResource(R.string.edit_vehicle_swap_title)
+                            else if (activeSwaps.isNotEmpty()) "Bus Swap"
+                            else stringResource(R.string.report_vehicle_swap_title),
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.onSurfaceCard,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (activeSwaps.isNotEmpty()) {
+                            SwissMonoPill(
+                                text = "ACTIVE SWAP",
+                                containerColor = palette.successTint,
+                                contentColor = palette.onSuccessTint
+                            )
+                        }
+                        SwissThemeToggleButton()
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                SwissMonoPill(
+                    text = "${assignedBus?.busNumber ?: "BUS"} · ${route?.name ?: "Route"}",
+                    containerColor = palette.primaryTint,
+                    contentColor = palette.onPrimaryTint
                 )
             }
         }
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(palette.outline))
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
 
         // Success banner
         if (successMsg != null) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFDEF7EC))
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = palette.successTint),
+                border = BorderStroke(1.dp, palette.success.copy(alpha = 0.35f))
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -221,13 +276,13 @@ fun DriverSwapScreen(
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = null,
-                        tint = StatusActiveGreen,
+                        tint = if (palette.isDark) palette.onSuccessTint else palette.success,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = successMsg ?: "",
-                        color = Color(0xFF03543F),
+                        color = palette.onSuccessTint,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp
                     )
@@ -240,8 +295,9 @@ fun DriverSwapScreen(
         if (swapErrorMsg != null) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFFDE8E8))
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = palette.errorTint),
+                border = BorderStroke(1.dp, palette.error.copy(alpha = 0.35f))
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -250,13 +306,13 @@ fun DriverSwapScreen(
                     Icon(
                         imageVector = Icons.Default.Warning,
                         contentDescription = null,
-                        tint = StatusDangerRed,
+                        tint = if (palette.isDark) palette.onErrorTint else palette.error,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = swapErrorMsg ?: "",
-                        color = StatusDangerRed,
+                        color = palette.onErrorTint,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp
                     )
@@ -268,10 +324,10 @@ fun DriverSwapScreen(
         // 1. ACTIVE SWAPS LIST (Shown when there are active swaps and not currently editing a specific swap)
         if (activeSwaps.isNotEmpty() && editingSwap == null) {
             Text(
-                text = "Currently Active Swaps (${activeSwaps.size})",
+                text = "ACTIVE SWAPS (${activeSwaps.size})",
                 fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                color = Color(0xFF334155),
+                fontSize = 11.sp,
+                color = palette.textMuted,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
@@ -282,10 +338,9 @@ fun DriverSwapScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 12.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF3C7)),
-                    border = BorderStroke(1.dp, Color(0xFFFDE68A)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = palette.warningTint),
+                    border = BorderStroke(1.dp, palette.warning.copy(alpha = 0.4f))
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
@@ -297,45 +352,23 @@ fun DriverSwapScreen(
                                 Icon(
                                     imageVector = Icons.Default.SwapHoriz,
                                     contentDescription = null,
-                                    tint = StatusWarningOrange,
-                                    modifier = Modifier.size(20.dp)
+                                    tint = palette.onWarningTint,
+                                    modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Swap Alert Active",
+                                    text = "SWAP ALERT ACTIVE",
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF92400E),
-                                    fontSize = 12.sp
+                                    color = palette.onWarningTint,
+                                    fontSize = 11.sp
                                 )
                             }
 
-                            if (isFromPreviousDay) {
-                                Box(
-                                    modifier = Modifier
-                                        .background(Color(0xFFDC2626), RoundedCornerShape(6.dp))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        text = "From ${swap.date}",
-                                        color = Color.White,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .background(Color(0xFFD97706), RoundedCornerShape(6.dp))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        text = "Today",
-                                        color = Color.White,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
+                            SwissMonoPill(
+                                text = if (isFromPreviousDay) "FROM ${swap.date}" else "LIVE TODAY",
+                                containerColor = if (isFromPreviousDay) palette.error else palette.success,
+                                contentColor = Color.White
+                            )
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -344,12 +377,11 @@ fun DriverSwapScreen(
                             text = "${assignedBus?.busNumber ?: swap.originalBusId}  ➔  ${swap.replacementBusId}",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF78350F)
+                            color = palette.onWarningTint
                         )
 
                         Spacer(modifier = Modifier.height(4.dp))
 
-                        // Scope Information
                         val isAllStops = swap.scopeType == BusSwap.SCOPE_ALL_STOPS || swap.affectedStopIds.isEmpty()
                         val scopeText = if (isAllStops) {
                             stringResource(R.string.scope_all_stops_format, stops.size)
@@ -361,7 +393,7 @@ fun DriverSwapScreen(
                             text = scopeText,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color(0xFF92400E)
+                            color = palette.onWarningTint.copy(alpha = 0.9f)
                         )
 
                         val rawMsg = swap.message.trim()
@@ -369,14 +401,13 @@ fun DriverSwapScreen(
                             Text(
                                 text = "Reason: $rawMsg",
                                 fontSize = 12.sp,
-                                color = Color(0xFF78350F),
+                                color = palette.onWarningTint,
                                 modifier = Modifier.padding(top = 2.dp)
                             )
                         }
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        // Actions: Edit and Cancel
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -387,12 +418,12 @@ fun DriverSwapScreen(
                                     isAddingAdditionalSwap = false
                                 },
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(999.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = Color.White,
-                                    contentColor = CollegePrimary
+                                    containerColor = palette.surfaceCard,
+                                    contentColor = palette.primary
                                 ),
-                                border = BorderStroke(1.dp, CollegePrimary),
+                                border = BorderStroke(1.dp, palette.primary),
                                 enabled = !isSwapLoading
                             ) {
                                 Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -403,12 +434,12 @@ fun DriverSwapScreen(
                             OutlinedButton(
                                 onClick = { swapToCancel = swap },
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(999.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = Color.White,
-                                    contentColor = StatusDangerRed
+                                    containerColor = palette.surfaceCard,
+                                    contentColor = palette.error
                                 ),
-                                border = BorderStroke(1.dp, StatusDangerRed),
+                                border = BorderStroke(1.dp, palette.error),
                                 enabled = !isSwapLoading
                             ) {
                                 Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -420,7 +451,6 @@ fun DriverSwapScreen(
                 }
             }
 
-            // Button to Add Another Swap if unassigned stops exist
             if (!hasAllStopsActive && unassignedStops.isNotEmpty() && !isAddingAdditionalSwap) {
                 Button(
                     onClick = {
@@ -430,30 +460,31 @@ fun DriverSwapScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 6.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.graphite)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp), tint = palette.onGraphite)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Add Another Swap (${unassignedStops.size} stops unassigned)",
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = palette.onGraphite
                     )
                 }
                 Spacer(modifier = Modifier.height(14.dp))
             }
         }
 
-        // 2. FORM CARD (Shown when: 0 active swaps, or editing a swap, or adding an additional swap)
+        // 2. FORM CARD
         if (activeSwaps.isEmpty() || editingSwap != null || isAddingAdditionalSwap) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
+                border = BorderStroke(1.dp, palette.outline)
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
+                Column(modifier = Modifier.padding(18.dp)) {
                     val formTitle = when {
                         editingSwap != null -> "Edit Bus Swap (${editingSwap?.replacementBusId})"
                         isAddingAdditionalSwap -> "Add Additional Bus Swap"
@@ -467,46 +498,47 @@ fun DriverSwapScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Step 1: Current Assigned Bus
                     Text(
                         text = stringResource(R.string.step1_current_bus),
                         fontSize = 12.sp,
-                        color = Color(0xFF64748B),
+                        color = palette.textMuted,
                         fontWeight = FontWeight.SemiBold
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFFF8FAFC), RoundedCornerShape(10.dp))
+                            .background(palette.surface, RoundedCornerShape(12.dp))
+                            .border(1.dp, palette.outline, RoundedCornerShape(12.dp))
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Default.DirectionsBus,
                             contentDescription = null,
-                            tint = CollegePrimary,
+                            tint = palette.primary,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = assignedBus?.let { "${it.busNumber} (${it.registrationNumber})" } ?: "BUS-25",
+                            text = assignedBus?.let {
+                                if (it.registrationNumber.isNotBlank()) "${it.busNumber} • ${it.registrationNumber}" else it.busNumber
+                            } ?: "BUS-25",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0F172A)
+                            color = palette.onSurfaceCard
                         )
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Step 2: Select Replacement Bus
                     Text(
                         text = stringResource(R.string.step2_select_replacement_bus),
                         fontSize = 12.sp,
-                        color = Color(0xFF64748B),
+                        color = palette.textMuted,
                         fontWeight = FontWeight.SemiBold
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     if (replacementOptions.isEmpty()) {
                         EmptyStateCard(
@@ -527,10 +559,14 @@ fun DriverSwapScreen(
                                 modifier = Modifier
                                     .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
                                     .fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = CollegePrimary,
-                                    unfocusedBorderColor = Color(0xFFCBD5E1)
+                                    focusedBorderColor = palette.primary,
+                                    unfocusedBorderColor = palette.outlineStrong,
+                                    focusedContainerColor = palette.surface,
+                                    unfocusedContainerColor = palette.surface,
+                                    focusedTextColor = palette.onSurfaceCard,
+                                    unfocusedTextColor = palette.onSurfaceCard
                                 )
                             )
 
@@ -544,7 +580,7 @@ fun DriverSwapScreen(
                                             Column {
                                                 Text(busOption.busNumber, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                                 if (busOption.registrationNumber.isNotBlank()) {
-                                                    Text(busOption.registrationNumber, fontSize = 11.sp, color = Color(0xFF64748B))
+                                                    Text(busOption.registrationNumber, fontSize = 11.sp, color = palette.textMuted)
                                                 }
                                             }
                                         },
@@ -560,11 +596,10 @@ fun DriverSwapScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Step 3: Scope Selection
                     Text(
                         text = stringResource(R.string.step3_target_scope),
                         fontSize = 12.sp,
-                        color = Color(0xFF64748B),
+                        color = palette.textMuted,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.height(6.dp))
@@ -576,7 +611,6 @@ fun DriverSwapScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            // All Stops option
                             Card(
                                 modifier = Modifier
                                     .weight(1f)
@@ -584,13 +618,13 @@ fun DriverSwapScreen(
                                         selectedScopeType = BusSwap.SCOPE_ALL_STOPS
                                         affectedStopIds.clear()
                                     },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(
                                     1.5.dp,
-                                    if (selectedScopeType == BusSwap.SCOPE_ALL_STOPS) CollegePrimary else Color(0xFFE2E8F0)
+                                    if (selectedScopeType == BusSwap.SCOPE_ALL_STOPS) palette.primary else palette.outline
                                 ),
                                 colors = CardDefaults.cardColors(
-                                    containerColor = if (selectedScopeType == BusSwap.SCOPE_ALL_STOPS) Color(0xFFEFF6FF) else Color(0xFFF8FAFC)
+                                    containerColor = if (selectedScopeType == BusSwap.SCOPE_ALL_STOPS) palette.primaryTint else palette.surface
                                 )
                             ) {
                                 Row(
@@ -600,18 +634,17 @@ fun DriverSwapScreen(
                                     Icon(
                                         imageVector = if (selectedScopeType == BusSwap.SCOPE_ALL_STOPS) Icons.Default.RadioButtonChecked else Icons.Default.RadioButtonUnchecked,
                                         contentDescription = null,
-                                        tint = if (selectedScopeType == BusSwap.SCOPE_ALL_STOPS) CollegePrimary else Color(0xFF94A3B8),
+                                        tint = if (selectedScopeType == BusSwap.SCOPE_ALL_STOPS) palette.primary else palette.textSubtle,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Column {
-                                        Text(stringResource(R.string.all_stops_scope_title), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
-                                        Text(stringResource(R.string.entire_route_desc, stops.size), fontSize = 10.sp, color = Color(0xFF64748B))
+                                        Text(stringResource(R.string.all_stops_scope_title), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.onSurfaceCard)
+                                        Text(stringResource(R.string.entire_route_desc, stops.size), fontSize = 10.sp, color = palette.textMuted)
                                     }
                                 }
                             }
 
-                            // Specific Stops option
                             Card(
                                 modifier = Modifier
                                     .weight(1f)
@@ -621,13 +654,13 @@ fun DriverSwapScreen(
                                             affectedStopIds.addAll(stops.map { it.stopId })
                                         }
                                     },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(
                                     1.5.dp,
-                                    if (selectedScopeType == BusSwap.SCOPE_SELECTED_STOPS) CollegePrimary else Color(0xFFE2E8F0)
+                                    if (selectedScopeType == BusSwap.SCOPE_SELECTED_STOPS) palette.primary else palette.outline
                                 ),
                                 colors = CardDefaults.cardColors(
-                                    containerColor = if (selectedScopeType == BusSwap.SCOPE_SELECTED_STOPS) Color(0xFFEFF6FF) else Color(0xFFF8FAFC)
+                                    containerColor = if (selectedScopeType == BusSwap.SCOPE_SELECTED_STOPS) palette.primaryTint else palette.surface
                                 )
                             ) {
                                 Row(
@@ -637,35 +670,33 @@ fun DriverSwapScreen(
                                     Icon(
                                         imageVector = if (selectedScopeType == BusSwap.SCOPE_SELECTED_STOPS) Icons.Default.RadioButtonChecked else Icons.Default.RadioButtonUnchecked,
                                         contentDescription = null,
-                                        tint = if (selectedScopeType == BusSwap.SCOPE_SELECTED_STOPS) CollegePrimary else Color(0xFF94A3B8),
+                                        tint = if (selectedScopeType == BusSwap.SCOPE_SELECTED_STOPS) palette.primary else palette.textSubtle,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Column {
-                                        Text(stringResource(R.string.specific_stops_scope_title), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
-                                        Text(stringResource(R.string.select_subset_desc), fontSize = 10.sp, color = Color(0xFF64748B))
+                                        Text(stringResource(R.string.specific_stops_scope_title), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.onSurfaceCard)
+                                        Text(stringResource(R.string.select_subset_desc), fontSize = 10.sp, color = palette.textMuted)
                                     }
                                 }
                             }
                         }
                     } else {
-                        // When adding additional swap, only specific stops is allowed
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Color(0xFFEFF6FF), RoundedCornerShape(10.dp))
+                                .background(palette.primaryTint, RoundedCornerShape(12.dp))
                                 .padding(12.dp)
                         ) {
                             Text(
                                 text = "Specific Stops Scope (Select from remaining unassigned route stops)",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = CollegePrimary
+                                color = palette.onPrimaryTint
                             )
                         }
                     }
 
-                    // Checkboxes for stops
                     if (selectedScopeType == BusSwap.SCOPE_SELECTED_STOPS || !canSelectAllStops) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Row(
@@ -677,7 +708,7 @@ fun DriverSwapScreen(
                                 text = stringResource(R.string.select_affected_stops_format, affectedStopIds.size, stops.size),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF64748B)
+                                color = palette.textMuted
                             )
                         }
 
@@ -704,21 +735,21 @@ fun DriverSwapScreen(
                                             affectedStopIds.remove(stop.stopId)
                                         }
                                     },
-                                    colors = CheckboxDefaults.colors(checkedColor = CollegePrimary)
+                                    colors = CheckboxDefaults.colors(checkedColor = palette.primary)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Column {
                                     Text(
                                         text = "${stop.order}. ${stop.name}",
                                         fontSize = 13.sp,
-                                        color = if (isAssignedToOtherSwap) Color(0xFF94A3B8) else Color(0xFF0F172A),
+                                        color = if (isAssignedToOtherSwap) palette.textSubtle else palette.onSurfaceCard,
                                         fontWeight = if (isChecked) FontWeight.SemiBold else FontWeight.Normal
                                     )
                                     if (isAssignedToOtherSwap && owningSwapForThisStop != null) {
                                         Text(
                                             text = "Assigned to ${owningSwapForThisStop.replacementBusId}",
                                             fontSize = 10.sp,
-                                            color = Color(0xFFD97706),
+                                            color = palette.warning,
                                             fontWeight = FontWeight.Medium
                                         )
                                     }
@@ -845,6 +876,7 @@ fun DriverSwapScreen(
                     }
                 }
             }
+        }
         }
     }
 

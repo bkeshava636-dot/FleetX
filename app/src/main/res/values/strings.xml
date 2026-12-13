@@ -686,4 +686,22 @@
 
     <!-- ETA Accuracy Disclaimer -->
     <string name="eta_accuracy_disclaimer">ETA is approximate and may not be accurate due to GPS, network conditions, traffic, or other delays. For better accuracy, please view the bus\'s live location on the map.</string>
+
+    <!-- Wallet & Notices UI Labels -->
+    <string name="digital_pass_subtitle">DIGITAL PASS</string>
+    <string name="offline_ready_badge">OFFLINE READY</string>
+    <string name="pass_status_verified">VERIFIED</string>
+    <string name="pass_status_not_scanned">NOT SCANNED</string>
+    <string name="filter_all_count">All (%1$d)</string>
+    <string name="filter_emergency_count">Emergency (%1$d)</string>
+    <string name="filter_important_count">Important (%1$d)</string>
+    <string name="filter_general_count">General (%1$d)</string>
+    <string name="no_notices_found">No Notices Found</string>
+    <string name="no_notices_filter_desc">There are no active notices in this filter right now.</string>
+    <string name="show_less">Show less</string>
+    <string name="show_all_count">Show all (%1$d)</string>
+    <string name="badge_emergency">EMERGENCY</string>
+    <string name="badge_important">IMPORTANT</string>
+    <string name="badge_general">GENERAL</string>
+    <string name="badge_driver">DRIVER</string>
 </resources>

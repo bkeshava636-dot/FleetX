@@ -70,10 +70,7 @@ import com.college.bustracker.data.model.Bus
 import com.college.bustracker.data.model.Route
 import com.college.bustracker.data.model.TemporaryAssignment
 import com.college.bustracker.data.model.UserProfile
-import com.college.bustracker.ui.theme.CollegePrimary
-import com.college.bustracker.ui.theme.StatusActiveGreen
-import com.college.bustracker.ui.theme.StatusDangerRed
-import com.college.bustracker.ui.theme.StatusWarningOrange
+import com.college.bustracker.ui.theme.FleetXTheme
 import com.college.bustracker.util.DurationOption
 import com.college.bustracker.util.OperatingScheduleService
 import com.college.bustracker.util.ReplacementTimeWindow
@@ -93,6 +90,7 @@ fun AdminReplacementsTabContent(
     onNewReplacementClick: () -> Unit,
     onCancelReplacement: (assignmentId: String, (Boolean, String?) -> Unit) -> Unit
 ) {
+    val palette = FleetXTheme.colors
     var selectedFilter by remember { mutableStateOf("ALL") }
     var assignmentToCancel by remember { mutableStateOf<TemporaryAssignment?>(null) }
     var isCancelling by remember { mutableStateOf(false) }
@@ -129,15 +127,15 @@ fun AdminReplacementsTabContent(
                 Text(
                     text = "${assignments.count { it.isActive(now) }} currently active",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.Gray
+                    color = palette.textMuted
                 )
             }
 
             Button(
                 onClick = onNewReplacementClick,
-                colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary),
-                shape = RoundedCornerShape(8.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                shape = RoundedCornerShape(999.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
@@ -166,9 +164,10 @@ fun AdminReplacementsTabContent(
                     selected = selectedFilter == filter,
                     onClick = { selectedFilter = filter },
                     label = { Text("$filter ($count)", fontSize = 11.sp) },
+                    shape = RoundedCornerShape(999.dp),
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = CollegePrimary.copy(alpha = 0.15f),
-                        selectedLabelColor = CollegePrimary
+                        selectedContainerColor = palette.primaryTint,
+                        selectedLabelColor = palette.onPrimaryTint
                     )
                 )
             }
@@ -188,12 +187,12 @@ fun AdminReplacementsTabContent(
                         imageVector = Icons.Default.DirectionsBus,
                         contentDescription = null,
                         modifier = Modifier.size(48.dp),
-                        tint = Color.LightGray
+                        tint = palette.textSubtle
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = if (selectedFilter == "ALL") "No temporary driver replacements on record." else "No $selectedFilter replacements found.",
-                        color = Color.Gray,
+                        color = palette.textMuted,
                         fontSize = 14.sp
                     )
                 }
@@ -231,8 +230,10 @@ fun AdminReplacementsTabContent(
                     cancelError = null
                 }
             },
+            containerColor = palette.surfaceCard,
+            shape = RoundedCornerShape(20.dp),
             title = {
-                Text("Cancel Temporary Replacement?", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("Cancel Temporary Replacement?", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = palette.onSurfaceCard)
             },
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -240,32 +241,32 @@ fun AdminReplacementsTabContent(
                         text = "$busLabel (${targetAssignment.busId})",
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
-                        color = Color(0xFF0F172A)
+                        color = palette.onSurfaceCard
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "$permDriver → $replDriver",
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp,
-                        color = CollegePrimary
+                        color = palette.primary
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = timeWindowStr,
                         fontWeight = FontWeight.Medium,
                         fontSize = 12.sp,
-                        color = Color(0xFF475569)
+                        color = palette.textMuted
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = "$permDriver will become the effective driver again.",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Color(0xFF64748B)
+                        color = palette.textMuted
                     )
                     if (cancelError != null) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text(cancelError!!, color = StatusDangerRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(cancelError!!, color = palette.error, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             },
@@ -284,8 +285,8 @@ fun AdminReplacementsTabContent(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = StatusDangerRed),
-                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.error),
+                    shape = RoundedCornerShape(999.dp),
                     enabled = !isCancelling
                 ) {
                     if (isCancelling) {
@@ -301,7 +302,7 @@ fun AdminReplacementsTabContent(
                         assignmentToCancel = null
                         cancelError = null
                     },
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(999.dp),
                     enabled = !isCancelling
                 ) {
                     Text("KEEP REPLACEMENT", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
@@ -318,14 +319,15 @@ private fun AdminReplacementCard(
     now: Long,
     onCancelClick: () -> Unit
 ) {
+    val palette = FleetXTheme.colors
     val bus = buses.find { it.busId.equals(assignment.busId, ignoreCase = true) }
     val status = assignment.getStatus(now)
 
     val (statusBg, statusColor) = when (status) {
-        "ACTIVE" -> Color(0xFFECFDF5) to StatusActiveGreen
-        "UPCOMING" -> Color(0xFFEFF6FF) to Color(0xFF2563EB)
-        "CANCELLED" -> Color(0xFFFEF2F2) to StatusDangerRed
-        else -> Color(0xFFF1F5F9) to Color(0xFF64748B)
+        "ACTIVE" -> palette.successTint to palette.onSuccessTint
+        "UPCOMING" -> palette.primaryTint to palette.onPrimaryTint
+        "CANCELLED" -> palette.errorTint to palette.onErrorTint
+        else -> palette.surfaceSubtle to palette.textMuted
     }
 
     val dateFormatter = remember { DateTimeFormatter.ofPattern("d MMM yyyy, hh:mm a", Locale.getDefault()) }
@@ -339,9 +341,9 @@ private fun AdminReplacementCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
+        border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             // Header: Bus and Status
@@ -354,7 +356,7 @@ private fun AdminReplacementCard(
                     Icon(
                         imageVector = Icons.Default.DirectionsBus,
                         contentDescription = null,
-                        tint = CollegePrimary,
+                        tint = palette.primary,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -362,20 +364,20 @@ private fun AdminReplacementCard(
                         text = bus?.busNumber ?: assignment.busId,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
-                        color = Color(0xFF0F172A)
+                        color = palette.onSurfaceCard
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "(${assignment.busId})",
                         fontSize = 12.sp,
-                        color = Color(0xFF64748B)
+                        color = palette.textMuted
                     )
                 }
 
                 Box(
                     modifier = Modifier
-                        .background(statusBg, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .background(statusBg, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = status,
@@ -392,47 +394,47 @@ private fun AdminReplacementCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFFF8FAFC), RoundedCornerShape(8.dp))
+                    .background(palette.surfaceSubtle, RoundedCornerShape(10.dp))
                     .padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Permanent", fontSize = 10.sp, color = Color(0xFF94A3B8), fontWeight = FontWeight.Bold)
+                    Text("Permanent", fontSize = 10.sp, color = palette.textSubtle, fontWeight = FontWeight.Bold)
                     Text(
                         text = assignment.permanentDriverName ?: "Permanent Driver",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF1E293B),
+                        color = palette.onSurfaceCard,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     if (!assignment.permanentDriverPhone.isNullOrBlank()) {
-                        Text(assignment.permanentDriverPhone!!, fontSize = 11.sp, color = Color(0xFF64748B))
+                        Text(assignment.permanentDriverPhone!!, fontSize = 11.sp, color = palette.textMuted)
                     }
                 }
 
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = null,
-                    tint = CollegePrimary,
+                    tint = palette.primary,
                     modifier = Modifier
                         .padding(horizontal = 8.dp)
                         .size(18.dp)
                 )
 
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                    Text("Replacement", fontSize = 10.sp, color = Color(0xFF94A3B8), fontWeight = FontWeight.Bold)
+                    Text("Replacement", fontSize = 10.sp, color = palette.textSubtle, fontWeight = FontWeight.Bold)
                     Text(
                         text = assignment.replacementDriverName ?: "Replacement Driver",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = CollegePrimary,
+                        color = palette.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     if (!assignment.replacementDriverPhone.isNullOrBlank()) {
-                        Text(assignment.replacementDriverPhone!!, fontSize = 11.sp, color = Color(0xFF64748B))
+                        Text(assignment.replacementDriverPhone!!, fontSize = 11.sp, color = palette.textMuted)
                     }
                 }
             }
@@ -444,12 +446,12 @@ private fun AdminReplacementCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.Schedule, contentDescription = null, tint = Color(0xFF64748B), modifier = Modifier.size(15.dp))
+                Icon(Icons.Default.Schedule, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(15.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "$startStr → $endStr",
                     fontSize = 12.sp,
-                    color = Color(0xFF334155),
+                    color = palette.textMuted,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -470,15 +472,15 @@ private fun AdminReplacementCard(
                 Text(
                     text = footerText,
                     fontSize = 11.sp,
-                    color = Color(0xFF94A3B8)
+                    color = palette.textSubtle
                 )
 
                 if (status == "ACTIVE" || status == "UPCOMING") {
                     OutlinedButton(
                         onClick = onCancelClick,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusDangerRed),
-                        modifier = Modifier.height(32.dp),
-                        shape = RoundedCornerShape(6.dp)
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.error),
+                        modifier = Modifier.height(34.dp),
+                        shape = RoundedCornerShape(999.dp)
                     ) {
                         Text("Cancel Replacement", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
@@ -496,6 +498,7 @@ fun AdminCreateReplacementDialog(
     onDismiss: () -> Unit,
     onCreateReplacement: (busId: String, replacementUid: String, startAt: Long, endAt: Long, reason: String, (Boolean, String?) -> Unit) -> Unit
 ) {
+    val palette = FleetXTheme.colors
     val context = LocalContext.current
     var selectedBus by remember { mutableStateOf<Bus?>(null) }
     var selectedReplacementDriver by remember { mutableStateOf<UserProfile?>(null) }
@@ -545,8 +548,9 @@ fun AdminCreateReplacementDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = Color.White,
+            shape = RoundedCornerShape(20.dp),
+            color = palette.surfaceCard,
+            border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 16.dp)
@@ -563,16 +567,16 @@ fun AdminCreateReplacementDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Create Temporary Replacement", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("Create Temporary Replacement", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = palette.onSurfaceCard)
                     IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.Gray)
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = palette.textMuted)
                     }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Select Bus
-                Text("Select Bus", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF334155))
+                Text("Select Bus", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = palette.textMuted)
                 Spacer(modifier = Modifier.height(4.dp))
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
@@ -581,11 +585,11 @@ fun AdminCreateReplacementDialog(
                         readOnly = true,
                         modifier = Modifier.fillMaxWidth(),
                         trailingIcon = {
-                            Icon(Icons.Default.DirectionsBus, contentDescription = null, tint = CollegePrimary)
+                            Icon(Icons.Default.DirectionsBus, contentDescription = null, tint = palette.primary)
                         },
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = CollegePrimary,
-                            unfocusedBorderColor = Color(0xFFCBD5E1)
+                            focusedBorderColor = palette.primary,
+                            unfocusedBorderColor = palette.outline
                         )
                     )
                     Box(
@@ -616,7 +620,7 @@ fun AdminCreateReplacementDialog(
                     Text(
                         text = "Permanent Driver: ${permanentDriver.name} (${permanentDriver.phoneNumber ?: "No phone"})",
                         fontSize = 11.sp,
-                        color = Color(0xFF0D9488),
+                        color = palette.success,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -624,7 +628,7 @@ fun AdminCreateReplacementDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Select Replacement Driver
-                Text("Select Replacement Driver", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF334155))
+                Text("Select Replacement Driver", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = palette.textMuted)
                 Spacer(modifier = Modifier.height(4.dp))
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
@@ -634,11 +638,11 @@ fun AdminCreateReplacementDialog(
                         enabled = selectedBus != null,
                         modifier = Modifier.fillMaxWidth(),
                         trailingIcon = {
-                            Icon(Icons.Default.Person, contentDescription = null, tint = CollegePrimary)
+                            Icon(Icons.Default.Person, contentDescription = null, tint = palette.primary)
                         },
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = CollegePrimary,
-                            unfocusedBorderColor = Color(0xFFCBD5E1)
+                            focusedBorderColor = palette.primary,
+                            unfocusedBorderColor = palette.outline
                         )
                     )
                     if (selectedBus != null) {
@@ -667,7 +671,7 @@ fun AdminCreateReplacementDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Duration Selection Chips
-                Text("Duration", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF334155))
+                Text("Duration", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = palette.textMuted)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier
@@ -680,9 +684,10 @@ fun AdminCreateReplacementDialog(
                             selected = selectedDuration == option,
                             onClick = { selectedDuration = option },
                             label = { Text(option.label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                            shape = RoundedCornerShape(999.dp),
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = CollegePrimary.copy(alpha = 0.15f),
-                                selectedLabelColor = CollegePrimary
+                                selectedContainerColor = palette.primaryTint,
+                                selectedLabelColor = palette.onPrimaryTint
                             )
                         )
                     }
@@ -696,7 +701,7 @@ fun AdminCreateReplacementDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Start Date", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color(0xFF64748B))
+                        Text("Start Date", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = palette.textMuted)
                         Spacer(modifier = Modifier.height(4.dp))
                         OutlinedButton(
                             onClick = {
@@ -709,7 +714,7 @@ fun AdminCreateReplacementDialog(
                                 ).show()
                             },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(10.dp)
                         ) {
                             Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
@@ -718,7 +723,7 @@ fun AdminCreateReplacementDialog(
                     }
 
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Start Time", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color(0xFF64748B))
+                        Text("Start Time", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = palette.textMuted)
                         Spacer(modifier = Modifier.height(4.dp))
                         OutlinedButton(
                             onClick = {
@@ -731,7 +736,7 @@ fun AdminCreateReplacementDialog(
                                 ).show()
                             },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(10.dp)
                         ) {
                             Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
@@ -747,7 +752,7 @@ fun AdminCreateReplacementDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("End Date", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color(0xFF64748B))
+                            Text("End Date", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = palette.textMuted)
                             Spacer(modifier = Modifier.height(4.dp))
                             OutlinedButton(
                                 onClick = {
@@ -760,7 +765,7 @@ fun AdminCreateReplacementDialog(
                                     ).show()
                                 },
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(8.dp)
+                                shape = RoundedCornerShape(10.dp)
                             ) {
                                 Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -769,7 +774,7 @@ fun AdminCreateReplacementDialog(
                         }
 
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("End Time", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color(0xFF64748B))
+                            Text("End Time", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = palette.textMuted)
                             Spacer(modifier = Modifier.height(4.dp))
                             OutlinedButton(
                                 onClick = {
@@ -797,27 +802,28 @@ fun AdminCreateReplacementDialog(
                 // Schedule Preview Box
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F5F9))
+                    shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline),
+                    colors = CardDefaults.cardColors(containerColor = palette.surfaceSubtle)
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Info, contentDescription = null, tint = CollegePrimary, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Info, contentDescription = null, tint = palette.primary, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Auto Calculated Window", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF1E293B))
+                            Text("Auto Calculated Window", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = palette.onSurfaceCard)
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = TemporaryDurationHelper.formatDateTimeWindow(timeWindow),
                             fontSize = 12.sp,
-                            color = Color(0xFF334155),
+                            color = palette.textMuted,
                             fontWeight = FontWeight.Medium
                         )
                         val endT = TemporaryDurationHelper.resolveOperatingEndTime(OperatingScheduleService.getSchedule())
                         Text(
                             text = "Route schedule operating day closing: ${TemporaryDurationHelper.formatTime(endT)}",
                             fontSize = 11.sp,
-                            color = Color(0xFF64748B)
+                            color = palette.textSubtle
                         )
                     }
                 }
@@ -825,7 +831,7 @@ fun AdminCreateReplacementDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Reason for Replacement
-                Text("Reason for Replacement", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF1E293B))
+                Text("Reason for Replacement", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = palette.onSurfaceCard)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -835,7 +841,12 @@ fun AdminCreateReplacementDialog(
                         FilterChip(
                             selected = selectedReasonPreset == preset,
                             onClick = { selectedReasonPreset = preset },
-                            label = { Text(preset, fontSize = 11.sp) }
+                            label = { Text(preset, fontSize = 11.sp) },
+                            shape = RoundedCornerShape(999.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = palette.primaryTint,
+                                selectedLabelColor = palette.onPrimaryTint
+                            )
                         )
                     }
                 }
@@ -846,12 +857,12 @@ fun AdminCreateReplacementDialog(
                     label = { Text("Reason Details (Optional)", fontSize = 11.sp) },
                     placeholder = { Text("e.g. Driver taking medical leave for 2 days", fontSize = 11.sp) },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(12.dp)
                 )
 
                 if (errorMessage != null) {
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(errorMessage!!, color = StatusDangerRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(errorMessage!!, color = palette.error, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -862,7 +873,7 @@ fun AdminCreateReplacementDialog(
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("Cancel")
+                        Text("Cancel", color = palette.textMuted)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
@@ -882,8 +893,8 @@ fun AdminCreateReplacementDialog(
                             errorMessage = null
                             showConfirmDialog = true
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary),
-                        shape = RoundedCornerShape(8.dp)
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                        shape = RoundedCornerShape(999.dp)
                     ) {
                         Text("Review & Confirm")
                     }
@@ -897,22 +908,24 @@ fun AdminCreateReplacementDialog(
         val finalReason = if (customReasonNotes.isNotBlank()) "$selectedReasonPreset - $customReasonNotes" else selectedReasonPreset
         AlertDialog(
             onDismissRequest = { if (!isSubmitting) showConfirmDialog = false },
-            title = { Text("Confirm Replacement", fontWeight = FontWeight.Bold) },
+            containerColor = palette.surfaceCard,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text("Confirm Replacement", fontWeight = FontWeight.Bold, color = palette.onSurfaceCard) },
             text = {
                 Column {
-                    Text("Please confirm the following driver replacement details:")
+                    Text("Please confirm the following driver replacement details:", color = palette.textMuted)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("• Bus: ${selectedBus?.busNumber} (${selectedBus?.busId})", fontWeight = FontWeight.SemiBold)
-                    Text("• Permanent Driver: ${permanentDriver?.name}")
-                    Text("• Temporary Driver: ${selectedReplacementDriver?.name}", color = CollegePrimary, fontWeight = FontWeight.Bold)
-                    Text("• Reason: $finalReason")
-                    Text("• Start: ${TemporaryDurationHelper.formatDate(timeWindow.startDate)}, ${TemporaryDurationHelper.formatTime(timeWindow.startTime)}")
-                    Text("• End: ${TemporaryDurationHelper.formatDate(timeWindow.endDate)}, ${TemporaryDurationHelper.formatTime(timeWindow.endTime)}")
+                    Text("• Bus: ${selectedBus?.busNumber} (${selectedBus?.busId})", fontWeight = FontWeight.SemiBold, color = palette.onSurfaceCard)
+                    Text("• Permanent Driver: ${permanentDriver?.name}", color = palette.onSurfaceCard)
+                    Text("• Temporary Driver: ${selectedReplacementDriver?.name}", color = palette.primary, fontWeight = FontWeight.Bold)
+                    Text("• Reason: $finalReason", color = palette.onSurfaceCard)
+                    Text("• Start: ${TemporaryDurationHelper.formatDate(timeWindow.startDate)}, ${TemporaryDurationHelper.formatTime(timeWindow.startTime)}", color = palette.onSurfaceCard)
+                    Text("• End: ${TemporaryDurationHelper.formatDate(timeWindow.endDate)}, ${TemporaryDurationHelper.formatTime(timeWindow.endTime)}", color = palette.onSurfaceCard)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         "During this period, only ${selectedReplacementDriver?.name} will be authorized to send GPS updates for this bus.",
                         fontSize = 11.sp,
-                        color = Color(0xFF64748B)
+                        color = palette.textMuted
                     )
                 }
             },
@@ -933,7 +946,8 @@ fun AdminCreateReplacementDialog(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                    shape = RoundedCornerShape(999.dp),
                     enabled = !isSubmitting
                 ) {
                     if (isSubmitting) {
@@ -945,7 +959,7 @@ fun AdminCreateReplacementDialog(
             },
             dismissButton = {
                 TextButton(onClick = { showConfirmDialog = false }, enabled = !isSubmitting) {
-                    Text("Back")
+                    Text("Back", color = palette.textMuted)
                 }
             }
         )
@@ -961,6 +975,7 @@ fun AdminCancelReplacementDialog(
     onDismiss: () -> Unit,
     onConfirmCancel: () -> Unit
 ) {
+    val palette = FleetXTheme.colors
     var isCancelling by remember { mutableStateOf(false) }
     val permDriver = assignment.permanentDriverName.ifBlank { "Permanent Driver" }
     val replDriver = assignment.replacementDriverName.ifBlank { "Replacement Driver" }
@@ -968,8 +983,10 @@ fun AdminCancelReplacementDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isCancelling) onDismiss() },
+        containerColor = palette.surfaceCard,
+        shape = RoundedCornerShape(20.dp),
         title = {
-            Text("Cancel Temporary Replacement?", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text("Cancel Temporary Replacement?", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = palette.onSurfaceCard)
         },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -977,28 +994,28 @@ fun AdminCancelReplacementDialog(
                     text = "Bus ${assignment.busId}",
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
-                    color = Color(0xFF0F172A)
+                    color = palette.onSurfaceCard
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "$permDriver → $replDriver",
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
-                    color = CollegePrimary
+                    color = palette.primary
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = timeWindowStr,
                     fontWeight = FontWeight.Medium,
                     fontSize = 12.sp,
-                    color = Color(0xFF475569)
+                    color = palette.textMuted
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = "$permDriver will become the effective driver again.",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = Color(0xFF64748B)
+                    color = palette.textMuted
                 )
             }
         },
@@ -1008,8 +1025,8 @@ fun AdminCancelReplacementDialog(
                     isCancelling = true
                     onConfirmCancel()
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = StatusDangerRed),
-                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = palette.error),
+                shape = RoundedCornerShape(999.dp),
                 enabled = !isCancelling
             ) {
                 if (isCancelling) {
@@ -1022,7 +1039,7 @@ fun AdminCancelReplacementDialog(
         dismissButton = {
             OutlinedButton(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(999.dp),
                 enabled = !isCancelling
             ) {
                 Text("KEEP REPLACEMENT", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)

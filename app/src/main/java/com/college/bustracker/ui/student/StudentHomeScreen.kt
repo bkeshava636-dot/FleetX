@@ -118,6 +118,18 @@ import com.college.bustracker.data.model.BusSwap
 import com.college.bustracker.data.model.LiveLocation
 import com.college.bustracker.data.model.Route
 import com.college.bustracker.data.model.TrackingDisplayState
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.horizontalScroll
+import com.college.bustracker.ui.common.DockTabItem
+import com.college.bustracker.ui.common.FloatingCommuterDock
+import com.college.bustracker.ui.common.HorizontalRouteStrip
+import com.college.bustracker.ui.common.RouteStripNode
+import com.college.bustracker.ui.common.SwissCard
+import com.college.bustracker.ui.common.SwissLanguageChip
+import com.college.bustracker.ui.common.SwissMonoPill
+import com.college.bustracker.ui.common.SwissThemeToggleButton
+import com.college.bustracker.ui.theme.FleetXMonoFamily
+import com.college.bustracker.ui.theme.FleetXTheme
 import com.college.bustracker.ui.common.EmptyStateCard
 import com.college.bustracker.ui.common.LoadingCard
 import com.college.bustracker.ui.common.SectionHeader
@@ -262,119 +274,45 @@ fun StudentHomeScreen(
         }
     }
 
+    val palette = FleetXTheme.colors
+    val noticeReadRevision by com.college.bustracker.data.repository.AnnouncementPreferences.readRevision.collectAsState()
+    val unreadNoticeCount = remember(notices, announcements, noticeReadRevision) {
+        notices.count { !com.college.bustracker.data.repository.AnnouncementPreferences.isAnnouncementRead(context, it.id) }
+    }
+
     Scaffold(
+        containerColor = palette.surface,
         bottomBar = {
-            NavigationBar(
-                containerColor = Color.White,
-                tonalElevation = 8.dp,
-                modifier = Modifier.border(
-                    width = 1.dp,
-                    color = Color(0xFFE2E8F0),
-                    shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-                )
-            ) {
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.DirectionsBus,
-                            contentDescription = stringResource(R.string.tab_live_track)
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = stringResource(R.string.tab_live_track),
-                            fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Medium
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = CollegePrimary,
-                        selectedTextColor = CollegePrimary,
-                        indicatorColor = CollegePrimary.copy(alpha = 0.12f),
-                        unselectedIconColor = Color(0xFF64748B),
-                        unselectedTextColor = Color(0xFF64748B)
+            FloatingCommuterDock(
+                tabs = listOf(
+                    DockTabItem(
+                        label = stringResource(R.string.tab_live_track),
+                        icon = Icons.Default.DirectionsBus
+                    ),
+                    DockTabItem(
+                        label = stringResource(R.string.notices),
+                        icon = Icons.Default.Description,
+                        badgeCount = unreadNoticeCount
+                    ),
+                    DockTabItem(
+                        label = stringResource(R.string.tab_bus_pass),
+                        icon = Icons.Default.Badge
+                    ),
+                    DockTabItem(
+                        label = stringResource(R.string.tab_schedule_info),
+                        icon = Icons.Default.Schedule
                     )
-                )
-
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Description,
-                            contentDescription = "Notices"
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = if (notices.isNotEmpty()) "Notices (${notices.size})" else "Notices",
-                            fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = CollegePrimary,
-                        selectedTextColor = CollegePrimary,
-                        indicatorColor = CollegePrimary.copy(alpha = 0.12f),
-                        unselectedIconColor = Color(0xFF64748B),
-                        unselectedTextColor = Color(0xFF64748B)
-                    )
-                )
-
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Badge,
-                            contentDescription = stringResource(R.string.tab_bus_pass)
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = stringResource(R.string.tab_bus_pass),
-                            fontWeight = if (selectedTab == 2) FontWeight.Bold else FontWeight.Medium
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = CollegePrimary,
-                        selectedTextColor = CollegePrimary,
-                        indicatorColor = CollegePrimary.copy(alpha = 0.12f),
-                        unselectedIconColor = Color(0xFF64748B),
-                        unselectedTextColor = Color(0xFF64748B)
-                    )
-                )
-
-                NavigationBarItem(
-                    selected = selectedTab == 3,
-                    onClick = { selectedTab = 3 },
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Schedule,
-                            contentDescription = stringResource(R.string.tab_schedule_info)
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = stringResource(R.string.tab_schedule_info),
-                            fontWeight = if (selectedTab == 3) FontWeight.Bold else FontWeight.Medium
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = CollegePrimary,
-                        selectedTextColor = CollegePrimary,
-                        indicatorColor = CollegePrimary.copy(alpha = 0.12f),
-                        unselectedIconColor = Color(0xFF64748B),
-                        unselectedTextColor = Color(0xFF64748B)
-                    )
-                )
-            }
+                ),
+                selectedIndex = selectedTab,
+                onSelectTab = { selectedTab = it }
+            )
         }
     ) { contentPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(palette.surface)
+                .statusBarsPadding()
                 .padding(contentPadding)
         ) {
             Crossfade(
@@ -388,11 +326,12 @@ fun StudentHomeScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(CollegeSurface)
+                            .background(palette.surface)
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 20.dp, vertical = 18.dp)
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
                         StudentTopHeader(
+                            subtitle = "LIVE TRACK",
                             onNavigateToStaffLogin = onNavigateToStaffLogin,
                             onLanguageClick = { showLanguageDialog = true }
                         )
@@ -408,7 +347,7 @@ fun StudentHomeScreen(
                                     com.college.bustracker.update.AppUpdateManager.instance.promptUpdate(availableUpdate!!)
                                 }
                             )
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
                         }
 
                         // Campus Announcements Section (Prominently displayed at top)
@@ -420,7 +359,7 @@ fun StudentHomeScreen(
                                     selectedAnnouncementForDetail = ann
                                 }
                             )
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
                         }
 
                         if (isLoadingBuses) {
@@ -435,13 +374,13 @@ fun StudentHomeScreen(
                             // Location-Specific Bus Swap Banner
                             if (swapAlert != null || (activeSwapsForBus.isNotEmpty() && selectedStop == null)) {
                                 BusSwapAlertBanner(swapAlert = swapAlert, allSwapsForBus = activeSwapsForBus, selectedStop = selectedStop)
-                                Spacer(modifier = Modifier.height(14.dp))
+                                Spacer(modifier = Modifier.height(12.dp))
                             }
 
                             // Prominent Student Home Screen Bus ETA Card or Holiday Notice
                             if (isHolidayToday) {
                                 HolidayNoticeCard(todayHolidayName = todayHolidayName)
-                                Spacer(modifier = Modifier.height(14.dp))
+                                Spacer(modifier = Modifier.height(12.dp))
                             } else {
                                 ProminentEtaCard(
                                     formattedBusTitle = formattedBusTitle,
@@ -463,12 +402,15 @@ fun StudentHomeScreen(
                                         showFeedbackDialog = true
                                     }
                                 )
-                                Spacer(modifier = Modifier.height(14.dp))
+                                Spacer(modifier = Modifier.height(12.dp))
                             }
 
-                            // Driver Information Card
-                            DriverInfoCard(driverInfo = driverInfo)
-                            Spacer(modifier = Modifier.height(14.dp))
+                            // Driver & My Boarding Stop Bento Info
+                            DriverInfoCard(
+                                driverInfo = driverInfo,
+                                selectedStop = selectedStop
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
 
                             // Bus & Stop Selector Card
                             BusAndStopSelectorCard(
@@ -492,14 +434,14 @@ fun StudentHomeScreen(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                        // FleetX Updates & About Section
+                        // FleetX Updates & About Section (Track only)
                         com.college.bustracker.update.ui.UpdateCard()
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                        // Student Propose New Stop Card
+                        // Student Propose New Stop Card (Track only)
                         StudentProposeStopCard(
                             isCapturing = isCapturingStopLocation,
                             captureError = stopLocationCaptureError,
@@ -536,14 +478,23 @@ fun StudentHomeScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(CollegeSurface)
+                            .background(palette.surface)
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
+                        StudentTopHeader(
+                            subtitle = "CAMPUS NOTICES",
+                            onNavigateToStaffLogin = onNavigateToStaffLogin,
+                            onLanguageClick = { showLanguageDialog = true }
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
                         StudentNoticesCard(
                             notices = notices,
                             includeDrivers = noticesIncludeDrivers,
-                            onSelectNotice = { selectedAnnouncementForDetail = it }
+                            onSelectNotice = {
+                                com.college.bustracker.data.repository.AnnouncementPreferences.markAsRead(context, it.id)
+                                selectedAnnouncementForDetail = it
+                            }
                         )
                     }
                 }
@@ -560,7 +511,7 @@ fun StudentHomeScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(CollegeSurface)
+                                .background(palette.surface)
                                 .padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
@@ -568,14 +519,14 @@ fun StudentHomeScreen(
                             Icon(
                                 imageVector = Icons.Default.Badge,
                                 contentDescription = null,
-                                tint = CollegePrimary,
+                                tint = palette.primary,
                                 modifier = Modifier.size(56.dp)
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Button(
                                 onClick = onNavigateToBusPass,
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                             ) {
                                 Text(stringResource(R.string.view_scan))
                             }
@@ -588,16 +539,17 @@ fun StudentHomeScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(CollegeSurface)
+                            .background(palette.surface)
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 20.dp, vertical = 18.dp)
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
                         StudentTopHeader(
+                            subtitle = "ROUTE TIMETABLE",
                             onNavigateToStaffLogin = onNavigateToStaffLogin,
                             onLanguageClick = { showLanguageDialog = true }
                         )
 
-                        Spacer(modifier = Modifier.height(18.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
                         // Master Timetable PDF Card (College-Wide / All Routes)
                         MasterSchedulePdfCard(
@@ -613,7 +565,7 @@ fun StudentHomeScreen(
                         // Route-Specific Timetable PDF Card (if route has an individual timetable)
                         val currentRoute = route
                         if (currentRoute != null && !currentRoute.schedulePdfUrl.isNullOrBlank()) {
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
                             RouteSchedulePdfCard(
                                 route = currentRoute,
                                 onViewPdf = { url, name ->
@@ -626,7 +578,9 @@ fun StudentHomeScreen(
 
                         // Route Stops Timeline Card
                         if (stops.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(12.dp))
                             RouteStopsTimelineCard(
+                                routeName = route?.name,
                                 stops = stops,
                                 selectedStop = selectedStop
                             )
@@ -634,7 +588,7 @@ fun StudentHomeScreen(
 
                         // Campus Announcements Card
                         if (announcements.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
                             CampusAnnouncementsBanner(
                                 announcements = announcements,
                                 onAnnouncementClick = { ann ->
@@ -644,7 +598,7 @@ fun StudentHomeScreen(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
                         // Automatic Student Transit Backup Card
                         AutomaticStudentTransitBackupCard(
@@ -652,9 +606,9 @@ fun StudentHomeScreen(
                             selectedBus = selectedBus
                         )
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                        // Student Feedback & Transit Reports Card
+                        // Student Feedback & Transit Reports Card (Schedule tab)
                         StudentFeedbackCard(
                             onOpenFeedback = { isApp ->
                                 feedbackInitialType = if (isApp) com.college.bustracker.data.model.StudentFeedback.TYPE_APP else com.college.bustracker.data.model.StudentFeedback.TYPE_BUS
@@ -700,65 +654,132 @@ fun StudentHomeScreen(
     val capturedLoc = capturedStopLocation
     if (capturedLoc != null) {
         val stopRequiredMsg = stringResource(R.string.stop_name_required)
-        androidx.compose.material3.AlertDialog(
+        val modalPalette = FleetXTheme.colors
+        AlertDialog(
             onDismissRequest = {
                 if (!isSubmittingStop) {
                     viewModel.clearCapturedStopLocation()
                 }
             },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = modalPalette.surfaceCard,
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.AddLocationAlt,
-                        contentDescription = null,
-                        tint = Color(0xFF0D9488),
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.propose_bus_stop_title), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(modalPalette.primaryTint, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AddLocationAlt,
+                            contentDescription = null,
+                            tint = modalPalette.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            text = stringResource(R.string.propose_bus_stop_title),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            color = modalPalette.onSurfaceCard
+                        )
+                        Text(
+                            text = "Student Stop Submission",
+                            fontSize = 12.sp,
+                            color = modalPalette.textMuted
+                        )
+                    }
                 }
             },
             text = {
                 Column {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F5F9))
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, modalPalette.outline, RoundedCornerShape(14.dp)),
+                        shape = RoundedCornerShape(14.dp),
+                        color = modalPalette.surface
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "SELECTED ROUTE",
+                                    fontFamily = FleetXMonoFamily,
+                                    fontSize = 10.sp,
+                                    color = modalPalette.textMuted
+                                )
+                                SwissMonoPill(
+                                    text = selectedBus?.busNumber?.let { if (it.startsWith("BUS", ignoreCase = true)) it.uppercase() else "BUS $it" } ?: "BUS",
+                                    containerColor = modalPalette.primaryTint,
+                                    contentColor = modalPalette.onPrimaryTint
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = stringResource(
                                     R.string.assigned_bus_route_label,
                                     selectedBus?.busNumber ?: "Bus",
                                     route?.name ?: "Route"
                                 ),
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF334155)
+                                color = modalPalette.onSurfaceCard
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = stringResource(
-                                    R.string.gps_coords_format,
-                                    "%.5f".format(capturedLoc.latitude),
-                                    "%.5f".format(capturedLoc.longitude)
-                                ),
-                                fontSize = 12.sp,
-                                color = Color(0xFF64748B)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(modalPalette.outline)
                             )
-                            if (capturedLoc.hasAccuracy()) {
-                                Text(
-                                    text = stringResource(R.string.gps_accuracy_format, capturedLoc.accuracy.toInt()),
-                                    fontSize = 11.sp,
-                                    color = Color(0xFF0D9488)
-                                )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "CAPTURED GPS",
+                                        fontFamily = FleetXMonoFamily,
+                                        fontSize = 10.sp,
+                                        color = modalPalette.textMuted
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            R.string.gps_coords_format,
+                                            "%.5f".format(capturedLoc.latitude),
+                                            "%.5f".format(capturedLoc.longitude)
+                                        ),
+                                        fontFamily = FleetXMonoFamily,
+                                        style = FleetXMotion.TabularTextStyle,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = modalPalette.onSurfaceCard
+                                    )
+                                }
+                                if (capturedLoc.hasAccuracy()) {
+                                    SwissMonoPill(
+                                        text = "±${capturedLoc.accuracy.toInt()}m",
+                                        containerColor = modalPalette.successTint,
+                                        contentColor = modalPalette.onSuccessTint,
+                                        leadingDotColor = modalPalette.success
+                                    )
+                                }
                             }
                         }
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    androidx.compose.material3.OutlinedTextField(
+                    OutlinedTextField(
                         value = proposedStopName,
                         onValueChange = {
                             proposedStopName = it
@@ -767,15 +788,21 @@ fun StudentHomeScreen(
                         label = { Text(stringResource(R.string.stop_name_label)) },
                         placeholder = { Text(stringResource(R.string.stop_name_placeholder)) },
                         isError = proposedStopNameError != null,
-                        supportingText = proposedStopNameError?.let { { Text(it, color = Color(0xFFDC2626)) } },
+                        supportingText = proposedStopNameError?.let { { Text(it, color = modalPalette.error) } },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = modalPalette.primary,
+                            unfocusedBorderColor = modalPalette.outlineStrong,
+                            focusedTextColor = modalPalette.onSurfaceCard,
+                            unfocusedTextColor = modalPalette.onSurfaceCard
+                        )
                     )
                 }
             },
             confirmButton = {
-                androidx.compose.material3.Button(
+                Button(
                     onClick = {
                         if (proposedStopName.trim().isBlank()) {
                             proposedStopNameError = stopRequiredMsg
@@ -784,23 +811,24 @@ fun StudentHomeScreen(
                         viewModel.submitStopRequest(proposedStopName)
                     },
                     enabled = !isSubmittingStop,
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488))
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = modalPalette.primary)
                 ) {
                     if (isSubmittingStop) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(stringResource(R.string.submitting_ellipsis))
                     } else {
-                        Text(stringResource(R.string.submit_to_admin_action))
+                        Text(stringResource(R.string.submit_to_admin_action), fontWeight = FontWeight.Bold)
                     }
                 }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(
+                TextButton(
                     onClick = { viewModel.clearCapturedStopLocation() },
                     enabled = !isSubmittingStop
                 ) {
-                    Text(stringResource(R.string.cancel))
+                    Text(stringResource(R.string.cancel), color = modalPalette.textMuted)
                 }
             }
         )
@@ -816,111 +844,208 @@ private fun StudentNoticesCard(
     val dateFmt = remember { java.text.SimpleDateFormat("dd MMM, hh:mm a", java.util.Locale.getDefault()) }
     val isKannada = LocalContext.current.resources.configuration.locales[0].language == "kn"
     var showAllNotices by remember { mutableStateOf(false) }
-    val visibleNotices = if (showAllNotices) notices else notices.take(8)
-    Card(
+    var selectedFilter by remember { mutableIntStateOf(0) } // 0=All, 1=Emergency, 2=Important, 3=General
+    val palette = FleetXTheme.colors
+
+    val emergencyNotices = remember(notices) {
+        notices.filter { it.priority == com.college.bustracker.data.model.Announcement.PRIORITY_URGENT }
+    }
+    val importantNotices = remember(notices) {
+        notices.filter { it.priority == com.college.bustracker.data.model.Announcement.PRIORITY_IMPORTANT }
+    }
+    val generalNotices = remember(notices) {
+        notices.filter {
+            it.priority != com.college.bustracker.data.model.Announcement.PRIORITY_URGENT &&
+                it.priority != com.college.bustracker.data.model.Announcement.PRIORITY_IMPORTANT
+        }
+    }
+    val filteredNotices = remember(selectedFilter, notices, emergencyNotices, importantNotices, generalNotices) {
+        when (selectedFilter) {
+            1 -> emergencyNotices
+            2 -> importantNotices
+            3 -> generalNotices
+            else -> notices
+        }
+    }
+    val visibleNotices = if (showAllNotices) filteredNotices else filteredNotices.take(10)
+
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .fleetXCardMotion(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Description,
-                        contentDescription = null,
-                        tint = Color(0xFF2563EB),
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Notices (${notices.size})",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        color = Color(0xFF0F172A)
-                    )
-                }
+        // Notices Page Header & Scope Pill
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = if (includeDrivers) "Admin + Driver" else "Admin Only",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF64748B)
+                    text = "Notices",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.onSurface
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                SwissMonoPill(
+                    text = "${notices.size.toString().padStart(2, '0')} ACTIVE",
+                    containerColor = palette.primary,
+                    contentColor = Color.White
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            if (notices.isEmpty()) {
-                Text(
-                    text = "No active notices at this time.",
-                    fontSize = 12.sp,
-                    color = Color(0xFF64748B)
-                )
-            } else {
-                visibleNotices.forEach { notice ->
-                    val title = notice.getDisplayTitle(isKannada)
-                    val msg = notice.getDisplayMessage(isKannada)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp)
-                            .background(Color(0xFFF8FAFC), RoundedCornerShape(12.dp))
-                            .clickable { onSelectNotice(notice) }
-                            .padding(12.dp)
-                    ) {
+            Text(
+                text = if (includeDrivers) "ADMIN + DRIVER" else "ADMIN ONLY",
+                fontFamily = FleetXMonoFamily,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.textMuted
+            )
+        }
+
+        // Interactive Category Filter Pills
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val filters = listOf(
+                stringResource(R.string.filter_all_count, notices.size),
+                stringResource(R.string.filter_emergency_count, emergencyNotices.size),
+                stringResource(R.string.filter_important_count, importantNotices.size),
+                stringResource(R.string.filter_general_count, generalNotices.size)
+            )
+            filters.forEachIndexed { idx, label ->
+                val isSelected = selectedFilter == idx
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (isSelected) palette.graphite else palette.surfaceCard,
+                    border = if (isSelected) null else BorderStroke(1.dp, palette.outline),
+                    modifier = Modifier.clickable {
+                        selectedFilter = idx
+                        showAllNotices = false
+                    }
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isSelected) Color.White else palette.onSurfaceCard,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                    )
+                }
+            }
+        }
+
+        if (filteredNotices.isEmpty()) {
+            EmptyStateCard(
+                title = stringResource(R.string.no_notices_found),
+                description = stringResource(R.string.no_notices_filter_desc),
+                icon = Icons.Default.Description
+            )
+        } else {
+            visibleNotices.forEach { notice ->
+                val title = notice.getDisplayTitle(isKannada)
+                val msg = notice.getDisplayMessage(isKannada)
+                val isUrgent = notice.priority == com.college.bustracker.data.model.Announcement.PRIORITY_URGENT
+                val isImportant = notice.priority == com.college.bustracker.data.model.Announcement.PRIORITY_IMPORTANT
+
+                val cardBg = if (isUrgent) palette.errorTint.copy(alpha = if (palette.isDark) 0.6f else 0.75f) else palette.surfaceCard
+                val cardBorder = when {
+                    isUrgent -> palette.error.copy(alpha = 0.45f)
+                    isImportant -> palette.warning.copy(alpha = 0.35f)
+                    else -> palette.outline
+                }
+
+                SwissCard(
+                    cornerRadius = 18.dp,
+                    containerColor = cardBg,
+                    borderColor = cardBorder,
+                    onClick = { onSelectNotice(notice) }
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                SwissMonoPill(
+                                    text = when {
+                                        isUrgent -> stringResource(R.string.badge_emergency)
+                                        isImportant -> stringResource(R.string.badge_important)
+                                        else -> stringResource(R.string.badge_general)
+                                    },
+                                    containerColor = when {
+                                        isUrgent -> palette.error
+                                        isImportant -> palette.warningTint
+                                        else -> palette.surfaceSubtle
+                                    },
+                                    contentColor = when {
+                                        isUrgent -> Color.White
+                                        isImportant -> palette.onWarningTint
+                                        else -> palette.onSurfaceSubtle
+                                    }
+                                )
+                                if (notice.targetAudience == com.college.bustracker.data.model.Announcement.AUDIENCE_DRIVERS_ONLY) {
+                                    SwissMonoPill(
+                                        text = stringResource(R.string.badge_driver),
+                                        containerColor = palette.primaryTint,
+                                        contentColor = palette.onPrimaryTint
+                                    )
+                                }
+                            }
                             Text(
-                                text = title,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
-                                color = Color(0xFF0F172A),
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (notice.targetAudience == com.college.bustracker.data.model.Announcement.AUDIENCE_DRIVERS_ONLY) "DRIVER" else notice.category.replace("_", " "),
+                                text = dateFmt.format(java.util.Date(notice.createdAt)),
+                                fontFamily = FleetXMonoFamily,
+                                style = FleetXMotion.TabularTextStyle,
                                 fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF2563EB)
+                                color = if (isUrgent) palette.onErrorTint else palette.textMuted
                             )
                         }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text(
+                            text = title,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = if (isUrgent) palette.onErrorTint else palette.onSurfaceCard,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
                         if (msg.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(5.dp))
                             Text(
                                 text = msg,
-                                fontSize = 12.sp,
-                                color = Color(0xFF475569),
-                                maxLines = 2
+                                fontSize = 13.sp,
+                                color = if (isUrgent) palette.onErrorTint.copy(alpha = 0.9f) else palette.textMuted,
+                                lineHeight = 18.sp,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = dateFmt.format(java.util.Date(notice.createdAt)),
-                            fontSize = 10.sp,
-                            color = Color(0xFF94A3B8)
-                        )
                     }
                 }
-                if (notices.size > 8) {
-                    androidx.compose.material3.TextButton(
-                        onClick = { showAllNotices = !showAllNotices },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = if (showAllNotices) "Show less" else "Show all (${notices.size})",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF2563EB)
-                        )
-                    }
+            }
+
+            if (filteredNotices.size > 10) {
+                TextButton(
+                    onClick = { showAllNotices = !showAllNotices },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (showAllNotices) stringResource(R.string.show_less) else stringResource(R.string.show_all_count, filteredNotices.size),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.primary
+                    )
                 }
             }
         }
@@ -936,13 +1061,10 @@ private fun StudentProposeStopCard(
     stabilizationDaysLeft: Int?,
     onProposeClick: () -> Unit
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .fleetXCardMotion(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    val palette = FleetXTheme.colors
+    SwissCard(
+        modifier = Modifier.fleetXCardMotion(),
+        cornerRadius = 18.dp
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -951,46 +1073,47 @@ private fun StudentProposeStopCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.AddLocationAlt,
-                        contentDescription = null,
-                        tint = Color(0xFF0D9488),
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .background(palette.primaryTint, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AddLocationAlt,
+                            contentDescription = null,
+                            tint = palette.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = stringResource(R.string.propose_route_stop),
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
-                        color = Color(0xFF0F172A)
+                        color = palette.onSurfaceCard
                     )
                 }
                 if (stabilizationDaysLeft != null) {
-                    Box(
-                        modifier = Modifier
-                            .background(Color(0xFFCCFBF1), RoundedCornerShape(999.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                    ) {
-                        Text(
-                            text = "Open · ${stabilizationDaysLeft}d left",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0F766E)
-                        )
-                    }
+                    SwissMonoPill(
+                        text = "OPEN · ${stabilizationDaysLeft}d",
+                        containerColor = palette.successTint,
+                        contentColor = palette.onSuccessTint
+                    )
                 }
             }
             Text(
                 text = "Notice a new boarding stop? Stand at the stop, capture GPS coordinates, and send it to Admin for review.",
                 fontSize = 12.sp,
-                color = Color(0xFF64748B),
-                modifier = Modifier.padding(vertical = 8.dp)
+                color = palette.textMuted,
+                lineHeight = 17.sp,
+                modifier = Modifier.padding(vertical = 10.dp)
             )
             if (!captureError.isNullOrBlank()) {
                 Text(
                     text = captureError,
                     fontSize = 12.sp,
-                    color = Color(0xFFDC2626),
+                    color = palette.error,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
             }
@@ -998,7 +1121,7 @@ private fun StudentProposeStopCard(
                 Text(
                     text = submissionError,
                     fontSize = 12.sp,
-                    color = Color(0xFFDC2626),
+                    color = palette.error,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
             }
@@ -1007,18 +1130,18 @@ private fun StudentProposeStopCard(
                     text = submissionMessage,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF0D9488),
+                    color = palette.success,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
             }
-            androidx.compose.material3.Button(
+            Button(
                 onClick = onProposeClick,
                 enabled = !isCapturing,
                 modifier = Modifier
                     .fillMaxWidth()
                     .fleetXTouchTarget(),
-                shape = RoundedCornerShape(12.dp),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488))
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
             ) {
                 if (isCapturing) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
@@ -1027,7 +1150,7 @@ private fun StudentProposeStopCard(
                 } else {
                     Icon(Icons.Default.AddLocationAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.propose_route_stop))
+                    Text(stringResource(R.string.propose_route_stop), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1036,9 +1159,11 @@ private fun StudentProposeStopCard(
 
 @Composable
 private fun StudentTopHeader(
+    subtitle: String = "CAMPUS TRANSIT",
     onNavigateToStaffLogin: () -> Unit,
     onLanguageClick: () -> Unit
 ) {
+    val palette = FleetXTheme.colors
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1050,32 +1175,33 @@ private fun StudentTopHeader(
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .background(CollegePrimary.copy(alpha = 0.12f), RoundedCornerShape(12.dp)),
+                    .size(40.dp)
+                    .background(palette.primary, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.DirectionsBus,
                     contentDescription = null,
-                    tint = CollegePrimary,
-                    modifier = Modifier.size(24.dp)
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f, fill = false)) {
                 Text(
                     text = "FleetX",
-                    fontSize = 20.sp,
+                    fontSize = 19.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF0F172A),
+                    color = palette.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = stringResource(R.string.app_tagline),
-                    fontSize = 12.sp,
+                    text = subtitle,
+                    fontFamily = FleetXMonoFamily,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
-                    color = Color(0xFF64748B),
+                    color = palette.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1088,45 +1214,31 @@ private fun StudentTopHeader(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedButton(
-                onClick = onLanguageClick,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF0F766E)),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Language,
-                    contentDescription = "Language",
-                    modifier = Modifier.size(13.dp),
-                    tint = Color(0xFF0F766E)
-                )
-                Spacer(modifier = Modifier.width(3.dp))
-                Text(
-                    text = if (com.college.bustracker.util.LocaleHelper.isKannada()) "ಕನ್ನಡ" else "EN",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
+            SwissThemeToggleButton()
 
-            OutlinedButton(
+            SwissLanguageChip(onClick = onLanguageClick)
+
+            Button(
                 onClick = onNavigateToStaffLogin,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF334155)),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (palette.isDark) palette.primary else palette.graphite,
+                    contentColor = Color.White
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.height(38.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Lock,
                     contentDescription = null,
-                    modifier = Modifier.size(13.dp),
-                    tint = Color(0xFF475569)
+                    modifier = Modifier.size(14.dp),
+                    tint = Color.White
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = stringResource(R.string.staff_login),
+                    text = "Staff",
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     softWrap = false
                 )
@@ -1200,79 +1312,94 @@ private fun RouteSchedulePdfCard(
     route: Route?,
     onViewPdf: (url: String, name: String?) -> Unit
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .fleetXCardMotion(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            SectionHeader(
-                title = stringResource(R.string.route_schedule_pdf_title),
-                icon = Icons.Default.Description
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            if (route == null) {
-                Text(
-                    text = stringResource(R.string.no_route_assigned),
-                    fontSize = 13.sp,
-                    color = Color(0xFF64748B)
+    val palette = FleetXTheme.colors
+    if (route == null) return
+    val url = route.schedulePdfUrl
+    if (url.isNullOrBlank()) {
+        SwissCard(modifier = Modifier.fleetXCardMotion(), cornerRadius = 18.dp) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                SectionHeader(
+                    title = stringResource(R.string.route_schedule_pdf_title),
+                    icon = Icons.Default.Description
                 )
-            } else if (!route.schedulePdfUrl.isNullOrBlank()) {
-                Text(
-                    text = stringResource(R.string.route_schedule_pdf_desc),
-                    fontSize = 12.sp,
-                    color = Color(0xFF64748B)
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Button(
-                    onClick = { onViewPdf(route.schedulePdfUrl!!, route.schedulePdfName) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(palette.surface, RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Description,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        tint = palette.textSubtle,
+                        modifier = Modifier.size(20.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = route.schedulePdfName ?: stringResource(R.string.view_schedule_pdf_action),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = stringResource(R.string.no_schedule_pdf_available),
+                        fontSize = 12.sp,
+                        color = palette.textMuted
                     )
                 }
-            } else {
-                Surface(
-                    color = Color(0xFFF8FAFC),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+            }
+        }
+    } else {
+        SwissCard(
+            modifier = Modifier.fleetXCardMotion(),
+            cornerRadius = 18.dp,
+            containerColor = palette.graphite,
+            borderColor = palette.graphite,
+            onClick = { onViewPdf(url, route.schedulePdfName) }
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .background(palette.primary, CircleShape),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Description,
+                            imageVector = Icons.Default.PictureAsPdf,
                             contentDescription = null,
-                            tint = Color(0xFF94A3B8),
+                            tint = Color.White,
                             modifier = Modifier.size(20.dp)
                         )
-                        Spacer(modifier = Modifier.width(10.dp))
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
                         Text(
-                            text = stringResource(R.string.no_schedule_pdf_available),
-                            fontSize = 12.sp,
-                            color = Color(0xFF64748B)
+                            text = route.schedulePdfName ?: stringResource(R.string.route_schedule_pdf_title),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.onGraphite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = route.name.uppercase(),
+                            fontFamily = FleetXMonoFamily,
+                            fontSize = 11.sp,
+                            color = palette.onGraphite.copy(alpha = 0.75f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
+                Icon(
+                    imageVector = Icons.Default.OpenInNew,
+                    contentDescription = null,
+                    tint = palette.onGraphite.copy(alpha = 0.8f),
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }
@@ -1284,88 +1411,91 @@ private fun MasterSchedulePdfCard(
     pdfName: String?,
     onViewPdf: (url: String, name: String?) -> Unit
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .fleetXCardMotion(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            SectionHeader(
-                title = stringResource(R.string.master_timetable_title),
-                icon = Icons.Default.Description,
-                action = {
-                    if (!pdfUrl.isNullOrBlank()) {
-                        Surface(
-                            color = StatusActiveGreen.copy(alpha = 0.12f),
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.active_for_all_users),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = StatusActiveGreen,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
+    val palette = FleetXTheme.colors
+    if (!pdfUrl.isNullOrBlank()) {
+        SwissCard(
+            modifier = Modifier.fleetXCardMotion(),
+            cornerRadius = 18.dp,
+            containerColor = palette.graphite,
+            borderColor = palette.graphite,
+            onClick = { onViewPdf(pdfUrl, pdfName) }
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .background(palette.primary, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PictureAsPdf,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            text = stringResource(R.string.master_timetable_title),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.onGraphite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = pdfName ?: "ALL ROUTES · OFFICIAL PDF",
+                            fontFamily = FleetXMonoFamily,
+                            fontSize = 11.sp,
+                            color = palette.onGraphite.copy(alpha = 0.75f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            if (!pdfUrl.isNullOrBlank()) {
-                Text(
-                    text = stringResource(R.string.master_timetable_desc),
-                    fontSize = 12.sp,
-                    color = Color(0xFF64748B)
+                Icon(
+                    imageVector = Icons.Default.OpenInNew,
+                    contentDescription = null,
+                    tint = palette.onGraphite.copy(alpha = 0.8f),
+                    modifier = Modifier.size(20.dp)
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-                Button(
-                    onClick = { onViewPdf(pdfUrl, pdfName) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+            }
+        }
+    } else {
+        SwissCard(modifier = Modifier.fleetXCardMotion(), cornerRadius = 18.dp) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                SectionHeader(
+                    title = stringResource(R.string.master_timetable_title),
+                    icon = Icons.Default.Description
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(palette.surface, RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Description,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        tint = palette.textSubtle,
+                        modifier = Modifier.size(20.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = pdfName ?: stringResource(R.string.view_master_timetable_action),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = stringResource(R.string.no_master_timetable_available),
+                        fontSize = 12.sp,
+                        color = palette.textMuted
                     )
-                }
-            } else {
-                Surface(
-                    color = Color(0xFFF8FAFC),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Description,
-                            contentDescription = null,
-                            tint = Color(0xFF94A3B8),
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = stringResource(R.string.no_master_timetable_available),
-                            fontSize = 12.sp,
-                            color = Color(0xFF64748B)
-                        )
-                    }
                 }
             }
         }
@@ -1378,14 +1508,10 @@ private fun CampusAnnouncementsBanner(
     onAnnouncementClick: (com.college.bustracker.data.model.Announcement) -> Unit
 ) {
     val context = LocalContext.current
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .fleetXCardMotion(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0))
+    val palette = FleetXTheme.colors
+    SwissCard(
+        modifier = Modifier.fleetXCardMotion(),
+        cornerRadius = 18.dp
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -1394,36 +1520,36 @@ private fun CampusAnnouncementsBanner(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Campaign,
-                        contentDescription = null,
-                        tint = CollegePrimary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .background(palette.primaryTint, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Campaign,
+                            contentDescription = null,
+                            tint = palette.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = stringResource(R.string.campus_announcements),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0F172A)
+                        color = palette.onSurfaceCard
                     )
                 }
                 val unreadCount = announcements.count {
                     !com.college.bustracker.data.repository.AnnouncementPreferences.isAnnouncementRead(context, it.id)
                 }
                 if (unreadCount > 0) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = CollegePrimary
-                    ) {
-                        Text(
-                            text = "$unreadCount ${stringResource(R.string.unread_badge)}",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                        )
-                    }
+                    SwissMonoPill(
+                        text = "$unreadCount ${stringResource(R.string.unread_badge)}",
+                        containerColor = palette.primary,
+                        contentColor = Color.White
+                    )
                 }
             }
 
@@ -1450,27 +1576,27 @@ private fun BusSwapAlertBanner(
     selectedStop: BusStop?
 ) {
     if (swapAlert == null && allSwapsForBus.isEmpty()) return
+    val palette = FleetXTheme.colors
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF3C7)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    SwissCard(
+        cornerRadius = 18.dp,
+        containerColor = palette.warningTint,
+        borderColor = palette.warning.copy(alpha = 0.4f)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Default.SwapHoriz,
                     contentDescription = null,
-                    tint = StatusWarningOrange,
-                    modifier = Modifier.size(22.dp)
+                    tint = if (palette.isDark) palette.onWarningTint else palette.warning,
+                    modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = stringResource(R.string.bus_replacement_notice),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF92400E)
+                    color = palette.onWarningTint
                 )
             }
 
@@ -1485,7 +1611,7 @@ private fun BusSwapAlertBanner(
                     ),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF78350F)
+                    color = palette.onWarningTint
                 )
 
                 Text(
@@ -1494,7 +1620,7 @@ private fun BusSwapAlertBanner(
                         selectedStop?.name ?: stringResource(R.string.all_route_stops_label)
                     ),
                     fontSize = 12.sp,
-                    color = Color(0xFF92400E),
+                    color = palette.onWarningTint.copy(alpha = 0.85f),
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(vertical = 4.dp)
                 )
@@ -1504,7 +1630,7 @@ private fun BusSwapAlertBanner(
                     Text(
                         text = "Reason: " + rawMsg,
                         fontSize = 12.sp,
-                        color = Color(0xFF78350F)
+                        color = palette.onWarningTint
                     )
                 }
             } else if (allSwapsForBus.size > 1 && selectedStop == null) {
@@ -1512,14 +1638,14 @@ private fun BusSwapAlertBanner(
                     text = "Multiple replacement buses operating today for this route:",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF78350F)
+                    color = palette.onWarningTint
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 allSwapsForBus.forEach { swap ->
                     Text(
                         text = "• " + swap.replacementBusId + " operating for selected stops",
                         fontSize = 12.sp,
-                        color = Color(0xFF92400E),
+                        color = palette.onWarningTint,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -1527,7 +1653,7 @@ private fun BusSwapAlertBanner(
                 Text(
                     text = "Select your boarding stop above to view tracking for your bus.",
                     fontSize = 11.sp,
-                    color = Color(0xFF78350F)
+                    color = palette.onWarningTint.copy(alpha = 0.8f)
                 )
             }
         }
@@ -1536,39 +1662,37 @@ private fun BusSwapAlertBanner(
 
 @Composable
 private fun HolidayNoticeCard(todayHolidayName: String?) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .fleetXCardMotion(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFEFF6FF)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBFDBFE)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    val palette = FleetXTheme.colors
+    SwissCard(
+        modifier = Modifier.fleetXCardMotion(),
+        cornerRadius = 18.dp,
+        containerColor = palette.primaryTint,
+        borderColor = palette.primary.copy(alpha = 0.35f)
     ) {
         Row(
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier.padding(18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .background(Color(0xFFDBEAFE), CircleShape),
+                    .background(palette.primary, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Schedule,
                     contentDescription = null,
-                    tint = Color(0xFF1D4ED8),
-                    modifier = Modifier.size(24.dp)
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp)
                 )
             }
             Spacer(modifier = Modifier.width(14.dp))
             Column {
                 Text(
                     text = stringResource(R.string.no_bus_service_today),
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1E3A8A)
+                    color = palette.onPrimaryTint
                 )
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
@@ -1578,7 +1702,7 @@ private fun HolidayNoticeCard(todayHolidayName: String?) {
                     ),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
-                    color = Color(0xFF2563EB)
+                    color = palette.onPrimaryTint.copy(alpha = 0.85f)
                 )
             }
         }
@@ -1600,13 +1724,10 @@ private fun BusAndStopSelectorCard(
     onStopDropdownOpenChange: (Boolean) -> Unit,
     onSelectStop: (BusStop) -> Unit
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .fleetXCardMotion(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    val palette = FleetXTheme.colors
+    SwissCard(
+        modifier = Modifier.fleetXCardMotion(),
+        cornerRadius = 18.dp
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             SectionHeader(
@@ -1614,27 +1735,33 @@ private fun BusAndStopSelectorCard(
                 icon = Icons.Default.DirectionsBus
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             ExposedDropdownMenuBox(
                 expanded = busDropdownOpen,
                 onExpandedChange = onBusDropdownOpenChange
             ) {
                 OutlinedTextField(
-                    value = selectedBus?.let { "${it.busNumber} • ${it.registrationNumber}" } ?: stringResource(R.string.select_a_bus),
+                    value = selectedBus?.let {
+                        if (it.registrationNumber.isNotBlank()) "${it.busNumber} • ${it.registrationNumber}" else it.busNumber
+                    } ?: stringResource(R.string.select_a_bus),
                     onValueChange = {},
                     readOnly = true,
                     leadingIcon = {
-                        Icon(Icons.Default.DirectionsBus, contentDescription = null, tint = CollegePrimary)
+                        Icon(Icons.Default.DirectionsBus, contentDescription = null, tint = palette.primary)
                     },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = busDropdownOpen) },
                     modifier = Modifier
                         .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
                         .fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = CollegePrimary,
-                        unfocusedBorderColor = Color(0xFFCBD5E1)
+                        focusedBorderColor = palette.primary,
+                        unfocusedBorderColor = palette.outlineStrong,
+                        focusedTextColor = palette.onSurfaceCard,
+                        unfocusedTextColor = palette.onSurfaceCard,
+                        focusedContainerColor = palette.surface,
+                        unfocusedContainerColor = palette.surface
                     )
                 )
                 ExposedDropdownMenu(
@@ -1646,7 +1773,7 @@ private fun BusAndStopSelectorCard(
                             text = {
                                 Column {
                                     Text(
-                                        text = "${bus.busNumber} • ${bus.registrationNumber}",
+                                        text = if (bus.registrationNumber.isNotBlank()) "${bus.busNumber} • ${bus.registrationNumber}" else bus.busNumber,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 14.sp
                                     )
@@ -1665,27 +1792,29 @@ private fun BusAndStopSelectorCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             // Route Summary Indicator
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFFF8FAFC), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .background(palette.surface, RoundedCornerShape(12.dp))
+                    .border(1.dp, palette.outline, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
                         .size(8.dp)
-                        .background(CollegePrimary, CircleShape)
+                        .background(palette.primary, CircleShape)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = if (route != null) stringResource(R.string.route_prefix, route.name) else stringResource(R.string.no_route_assigned),
-                    fontSize = 13.sp,
+                    fontFamily = FleetXMonoFamily,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (route != null) Color(0xFF1E293B) else Color(0xFF94A3B8)
+                    color = if (route != null) palette.onSurfaceCard else palette.textMuted
                 )
             }
 
@@ -1695,7 +1824,7 @@ private fun BusAndStopSelectorCard(
             Text(
                 text = stringResource(R.string.my_boarding_stop_label),
                 fontSize = 12.sp,
-                color = Color(0xFF64748B),
+                color = palette.textMuted,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(modifier = Modifier.height(6.dp))
@@ -1707,7 +1836,7 @@ private fun BusAndStopSelectorCard(
                 OutlinedTextField(
                     value = when {
                         stops.isEmpty() -> stringResource(R.string.no_active_stops)
-                        selectedStop != null -> "${selectedStop.order}. ${selectedStop.name}"
+                        selectedStop != null -> "${selectedStop.order.toString().padStart(2, '0')}. ${selectedStop.name}"
                         else -> stringResource(R.string.choose_boarding_stop)
                     },
                     onValueChange = {},
@@ -1717,7 +1846,7 @@ private fun BusAndStopSelectorCard(
                         Icon(
                             imageVector = Icons.Default.LocationOn,
                             contentDescription = null,
-                            tint = if (stops.isNotEmpty()) CollegePrimary else Color(0xFFCBD5E1)
+                            tint = if (stops.isNotEmpty()) palette.primary else palette.outlineStrong
                         )
                     },
                     trailingIcon = {
@@ -1728,10 +1857,14 @@ private fun BusAndStopSelectorCard(
                     modifier = Modifier
                         .menuAnchor(MenuAnchorType.PrimaryNotEditable, true)
                         .fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = CollegePrimary,
-                        unfocusedBorderColor = Color(0xFFCBD5E1)
+                        focusedBorderColor = palette.primary,
+                        unfocusedBorderColor = palette.outlineStrong,
+                        focusedTextColor = palette.onSurfaceCard,
+                        unfocusedTextColor = palette.onSurfaceCard,
+                        focusedContainerColor = palette.surface,
+                        unfocusedContainerColor = palette.surface
                     )
                 )
                 if (stops.isNotEmpty()) {
@@ -1745,15 +1878,16 @@ private fun BusAndStopSelectorCard(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Box(
                                             modifier = Modifier
-                                                .size(20.dp)
-                                                .background(CollegePrimary.copy(alpha = 0.1f), CircleShape),
+                                                .size(22.dp)
+                                                .background(palette.primaryTint, CircleShape),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
-                                                text = "${stop.order}",
-                                                fontSize = 11.sp,
+                                                text = stop.order.toString().padStart(2, '0'),
+                                                fontFamily = FleetXMonoFamily,
+                                                fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = CollegePrimary
+                                                color = palette.primary
                                             )
                                         }
                                         Spacer(modifier = Modifier.width(10.dp))
@@ -1858,77 +1992,120 @@ private fun OperatingScheduleCard(
 @Composable
 private fun RouteStopsTimelineCard(
     stops: List<BusStop>,
-    selectedStop: BusStop?
+    selectedStop: BusStop?,
+    routeName: String? = null
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .fleetXCardMotion(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    val palette = FleetXTheme.colors
+    SwissCard(
+        modifier = Modifier.fleetXCardMotion(),
+        cornerRadius = 18.dp
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
-            SectionHeader(
-                title = stringResource(R.string.route_stops_count, stops.size),
-                icon = Icons.Default.LocationOn
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SectionHeader(
+                    title = routeName ?: stringResource(R.string.route_stops_count, stops.size),
+                    icon = Icons.Default.LocationOn,
+                    modifier = Modifier.weight(1f)
+                )
+                SwissMonoPill(
+                    text = "${stops.size.toString().padStart(2, '0')} STOPS",
+                    containerColor = palette.surfaceSubtle,
+                    contentColor = palette.onSurfaceSubtle
+                )
+            }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(palette.outline))
+            Spacer(modifier = Modifier.height(12.dp))
 
             stops.forEachIndexed { index, stop ->
                 val isSelectedBoardingStop = selectedStop?.stopId == stop.stopId
+                val isFinalStop = index == stops.lastIndex
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
-                            if (isSelectedBoardingStop) CollegePrimary.copy(alpha = 0.06f) else Color.Transparent,
-                            RoundedCornerShape(8.dp)
+                            if (isSelectedBoardingStop) palette.primaryTint else Color.Transparent,
+                            RoundedCornerShape(12.dp)
                         )
-                        .padding(horizontal = 6.dp, vertical = 5.dp)
+                        .then(
+                            if (isSelectedBoardingStop) {
+                                Modifier.border(1.dp, palette.primary.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .padding(horizontal = 8.dp, vertical = 7.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(24.dp)
+                            .size(28.dp)
                             .background(
-                                if (isSelectedBoardingStop) CollegePrimary else CollegePrimary.copy(alpha = 0.12f),
+                                when {
+                                    isSelectedBoardingStop -> palette.primary
+                                    isFinalStop -> palette.graphite
+                                    else -> palette.surfaceSubtle
+                                },
                                 CircleShape
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "${stop.order}",
+                            text = stop.order.toString().padStart(2, '0'),
+                            fontFamily = FleetXMonoFamily,
+                            style = FleetXMotion.TabularTextStyle,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isSelectedBoardingStop) Color.White else CollegePrimary
+                            color = when {
+                                isSelectedBoardingStop || isFinalStop -> Color.White
+                                else -> palette.onSurfaceCard
+                            }
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stop.name,
-                            fontSize = 13.sp,
-                            fontWeight = if (isSelectedBoardingStop) FontWeight.Bold else FontWeight.Medium,
-                            color = Color(0xFF0F172A)
+                            fontSize = 14.sp,
+                            fontWeight = if (isSelectedBoardingStop || isFinalStop) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelectedBoardingStop) palette.onPrimaryTint else palette.onSurfaceCard
                         )
                         if (isSelectedBoardingStop) {
                             Text(
-                                text = stringResource(R.string.selected_boarding_stop_badge),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = CollegePrimary
+                                text = "YOUR BOARDING STOP",
+                                fontFamily = FleetXMonoFamily,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.primary
+                            )
+                        } else if (isFinalStop) {
+                            Text(
+                                text = "CAMPUS DESTINATION",
+                                fontFamily = FleetXMonoFamily,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = palette.textMuted
                             )
                         }
                     }
+                    SwissMonoPill(
+                        text = "#${stop.order.toString().padStart(2, '0')}",
+                        containerColor = if (isSelectedBoardingStop) palette.primary else palette.surface,
+                        contentColor = if (isSelectedBoardingStop) Color.White else palette.textMuted
+                    )
                 }
                 if (index < stops.size - 1) {
                     Box(
                         modifier = Modifier
-                            .padding(start = 17.dp)
+                            .padding(start = 21.dp)
                             .width(2.dp)
-                            .height(12.dp)
-                            .background(Color(0xFFCBD5E1))
+                            .height(10.dp)
+                            .background(palette.outline)
                     )
                 }
             }
@@ -2029,16 +2206,12 @@ private fun AutomaticStudentTransitBackupCard(
         Spacer(modifier = Modifier.height(12.dp))
     }
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .fleetXCardMotion(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isAutoEnabled) Color(0xFFF0FDF4) else Color.White
-        ),
-        border = if (isAutoEnabled) androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBBF7D0)) else null,
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    val palette = FleetXTheme.colors
+    SwissCard(
+        modifier = Modifier.fleetXCardMotion(),
+        cornerRadius = 18.dp,
+        containerColor = if (isAutoEnabled) palette.successTint else palette.surfaceCard,
+        borderColor = if (isAutoEnabled) palette.success.copy(alpha = 0.35f) else palette.outline
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -2051,7 +2224,7 @@ private fun AutomaticStudentTransitBackupCard(
                         modifier = Modifier
                             .size(36.dp)
                             .background(
-                                if (isAutoEnabled) StatusActiveGreen.copy(alpha = 0.15f) else CollegePrimary.copy(alpha = 0.1f),
+                                if (isAutoEnabled) palette.success.copy(alpha = 0.18f) else palette.primaryTint,
                                 CircleShape
                             ),
                         contentAlignment = Alignment.Center
@@ -2059,7 +2232,7 @@ private fun AutomaticStudentTransitBackupCard(
                         Icon(
                             imageVector = Icons.Default.VolunteerActivism,
                             contentDescription = null,
-                            tint = if (isAutoEnabled) StatusActiveGreen else CollegePrimary,
+                            tint = if (isAutoEnabled) (if (palette.isDark) palette.onSuccessTint else palette.success) else palette.primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -2069,29 +2242,29 @@ private fun AutomaticStudentTransitBackupCard(
                             text = stringResource(R.string.auto_backup_title),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0F172A)
+                            color = palette.onSurfaceCard
                         )
                         Text(
                             text = if (isAutoEnabled) stringResource(R.string.configured_for_bus, autoAssignedBusId ?: "Bus") else stringResource(R.string.one_time_setup),
                             fontSize = 11.sp,
-                            color = Color(0xFF64748B)
+                            color = palette.textMuted
                         )
                     }
                 }
 
                 if (isAutoEnabled) {
                     val (badgeText, badgeBg, badgeTextColor) = when (autoRideState) {
-                        AutomaticRideState.CONTRIBUTING -> Triple("Active Contributor", StatusGreenContainer, StatusActiveGreen)
-                        AutomaticRideState.POSSIBLY_RIDING -> Triple("Verifying Transit", Color(0xFFFEF3C7), Color(0xFFB45309))
-                        AutomaticRideState.WAITING_FOR_BUS -> Triple("Ready on Route", Color(0xFFDCFCE7), Color(0xFF15803D))
-                        AutomaticRideState.WAITING_FOR_WINDOW -> Triple("Standby Window", Color(0xFFF1F5F9), Color(0xFF475569))
-                        AutomaticRideState.ENDING_RIDE -> Triple("Ride Concluded", Color(0xFFFFEDD5), Color(0xFFC2410C))
-                        else -> Triple("Enabled", Color(0xFFDCFCE7), Color(0xFF15803D))
+                        AutomaticRideState.CONTRIBUTING -> Triple("Active Contributor", palette.successTint, palette.onSuccessTint)
+                        AutomaticRideState.POSSIBLY_RIDING -> Triple("Verifying Transit", palette.warningTint, palette.onWarningTint)
+                        AutomaticRideState.WAITING_FOR_BUS -> Triple("Ready on Route", palette.successTint, palette.onSuccessTint)
+                        AutomaticRideState.WAITING_FOR_WINDOW -> Triple("Standby Window", palette.surfaceSubtle, palette.onSurfaceSubtle)
+                        AutomaticRideState.ENDING_RIDE -> Triple("Ride Concluded", palette.warningTint, palette.onWarningTint)
+                        else -> Triple("Enabled", palette.successTint, palette.onSuccessTint)
                     }
                     Box(
                         modifier = Modifier
-                            .background(badgeBg, RoundedCornerShape(12.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .background(badgeBg, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = badgeText,
@@ -2109,15 +2282,15 @@ private fun AutomaticStudentTransitBackupCard(
                 Text(
                     text = stringResource(R.string.auto_backup_help),
                     fontSize = 12.sp,
-                    color = Color(0xFF475569),
+                    color = palette.textMuted,
                     lineHeight = 16.sp
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(
                     onClick = { showConsentDialog = true },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                 ) {
                     Text(stringResource(R.string.enable_auto_sharing), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
@@ -2133,7 +2306,7 @@ private fun AutomaticStudentTransitBackupCard(
                 Text(
                     text = stateDescription,
                     fontSize = 12.sp,
-                    color = Color(0xFF334155),
+                    color = palette.onSuccessTint,
                     lineHeight = 16.sp
                 )
 
@@ -2306,14 +2479,14 @@ private fun ProminentEtaCard(
     onReportIssue: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    val palette = FleetXTheme.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    SwissCard(
+        modifier = modifier.fleetXCardMotion(),
+        cornerRadius = 22.dp
     ) {
-        val context = androidx.compose.ui.platform.LocalContext.current
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(18.dp)) {
             // Header Row: Bus Number & Status Badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -2324,591 +2497,556 @@ private fun ProminentEtaCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = formattedBusTitle,
-                            fontSize = 22.sp,
+                            fontSize = 24.sp,
                             fontWeight = FontWeight.Black,
-                            color = Color(0xFF0F172A),
-                            letterSpacing = 0.5.sp,
+                            color = palette.onSurfaceCard,
+                            letterSpacing = (-0.3).sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         if (isSwapActive) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .background(Color(0xFFFEF3C7), RoundedCornerShape(6.dp))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(
+                            Spacer(modifier = Modifier.width(8.dp))
+                            SwissMonoPill(
                                 text = stringResource(R.string.replacement_tag),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFB45309),
-                                maxLines = 1,
-                                softWrap = false
+                                containerColor = palette.warningTint,
+                                contentColor = palette.onWarningTint
                             )
                         }
                     }
-                }
-                if (isSwapActive) {
-                    Text(
-                        text = stringResource(R.string.operating_for_bus, originalBusId ?: ""),
-                        fontSize = 11.sp,
-                        color = Color(0xFF78350F),
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(10.dp))
-
-            Column(
-                horizontalAlignment = Alignment.End,
-                modifier = Modifier.wrapContentWidth()
-            ) {
-                StatusBadge(state = trackingState)
-                if (trackingState == TrackingDisplayState.ACTIVE && lastUpdateText.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = lastUpdateText,
-                        fontSize = 11.sp,
-                        color = Color(0xFF64748B),
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Next Stop / Destination Row
-        val nextStopLabel = when {
-            routeEtaResult?.status == EtaStatus.ARRIVED_FINAL_STOP -> stringResource(R.string.final_destination)
-            trackingState == TrackingDisplayState.INACTIVE -> stringResource(R.string.first_scheduled_stop)
-            else -> stringResource(R.string.next_stop)
-        }
-        val nextStopDisplayName = when {
-            routeEtaResult?.status == EtaStatus.ARRIVED_FINAL_STOP ->
-                stops.lastOrNull()?.name ?: stringResource(R.string.campus_stop)
-            nextStopEta != null ->
-                nextStopEta.stop.name
-            stops.isNotEmpty() ->
-                stops.first().name
-            else ->
-                stringResource(R.string.no_route_stops_assigned)
-        }
-
-        Column {
-            Text(
-                text = nextStopLabel,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF64748B),
-                letterSpacing = 0.3.sp
-            )
-            Spacer(modifier = Modifier.height(3.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.NearMe,
-                    contentDescription = null,
-                    tint = CollegePrimary,
-                    modifier = Modifier.size(17.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = nextStopDisplayName,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // Prominent ETA & Distance Box
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    when {
-                        routeEtaResult?.status == EtaStatus.ARRIVED_FINAL_STOP -> Color(0xFFF0FDF4)
-                        trackingState == TrackingDisplayState.ACTIVE -> Color(0xFFF8FAFC)
-                        trackingState == TrackingDisplayState.STALE -> Color(0xFFFFFBEB)
-                        else -> Color(0xFFF8FAFC)
-                    },
-                    RoundedCornerShape(14.dp)
-                )
-                .border(
-                    width = 1.dp,
-                    color = when {
-                        routeEtaResult?.status == EtaStatus.ARRIVED_FINAL_STOP -> Color(0xFFBBF7D0)
-                        trackingState == TrackingDisplayState.ACTIVE -> Color(0xFFE2E8F0)
-                        trackingState == TrackingDisplayState.STALE -> Color(0xFFFDE68A)
-                        else -> Color(0xFFE2E8F0)
-                    },
-                    shape = RoundedCornerShape(14.dp)
-                )
-                .padding(horizontal = 16.dp, vertical = 14.dp)
-        ) {
-            Column {
-                when {
-                    // 1. ARRIVED AT FINAL DESTINATION
-                    routeEtaResult?.status == EtaStatus.ARRIVED_FINAL_STOP -> {
+                    if (isSwapActive) {
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = stringResource(R.string.status_label),
+                            text = stringResource(R.string.operating_for_bus, originalBusId ?: ""),
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF15803D),
-                            letterSpacing = 0.8.sp
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = stringResource(R.string.arrived),
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color(0xFF15803D)
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = stringResource(R.string.at_final_destination),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFF475569)
-                        )
-                    }
-
-                    // 2. NO ROUTE / NO STOPS
-                    route == null || stops.isEmpty() || routeEtaResult?.status == EtaStatus.NO_ROUTE -> {
-                        Text(
-                            text = stringResource(R.string.estimated_arrival_caps),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF64748B),
-                            letterSpacing = 0.8.sp
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = stringResource(R.string.eta_unavailable),
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF64748B)
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = stringResource(R.string.no_route_stops_configured),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFF94A3B8)
-                        )
-                    }
-
-                    // 3. ACTIVE BUS WITH LIVE ETA
-                    trackingState == TrackingDisplayState.ACTIVE -> {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f, fill = false)) {
-                                Text(
-                                    text = stringResource(R.string.eta_label),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF64748B),
-                                    letterSpacing = 0.8.sp
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = nextStopEta?.etaFormatted ?: "~5 min",
-                                    fontSize = 36.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = Color(0xFF15803D),
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-
-                            // Distance Pill
-                            val distFormatted = nextStopEta?.distanceFormatted ?: ""
-                            if (distFormatted.isNotBlank() && distFormatted != "—") {
-                                Box(
-                                    modifier = Modifier
-                                        .background(Color(0xFFDCFCE7), RoundedCornerShape(10.dp))
-                                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.away_suffix, distFormatted),
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF166534),
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                        }
-
-                        // Motion / speed row
-                        val speedKmH = ((liveLoc?.speed ?: 0f) * 3.6).toInt()
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Speed,
-                                contentDescription = null,
-                                tint = StatusActiveGreen,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (speedKmH > 2) stringResource(R.string.in_motion, speedKmH) else stringResource(R.string.stationary_at_stop),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF475569)
-                            )
-                        }
-
-                        // Boarding stop ETA (if user selected a specific boarding stop different from next stop)
-                        if (selectedStop != null && nextStopEta != null && selectedStop.stopId != nextStopEta.stop.stopId) {
-                            val boardingEta = remember(upcomingStopsEta, selectedStop) {
-                                upcomingStopsEta.find { it.stop.stopId == selectedStop.stopId }
-                            }
-                            if (boardingEta != null) {
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.LocationOn,
-                                        contentDescription = null,
-                                        tint = CollegePrimary,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = stringResource(
-                                            R.string.your_stop_eta_format,
-                                            selectedStop.name,
-                                            boardingEta.etaFormatted,
-                                            boardingEta.distanceFormatted
-                                        ),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = Color(0xFF334155)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // 4. WAITING FOR GPS
-                    trackingState == TrackingDisplayState.WAITING_FOR_GPS -> {
-                        Text(
-                            text = stringResource(R.string.estimated_arrival_caps),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF64748B),
-                            letterSpacing = 0.8.sp
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = stringResource(R.string.eta_unavailable),
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF64748B)
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = stringResource(R.string.waiting_for_location),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFF94A3B8)
-                        )
-                    }
-
-                    // 5. STALE LOCATION
-                    trackingState == TrackingDisplayState.STALE -> {
-                        Text(
-                            text = stringResource(R.string.estimated_arrival_caps),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFB45309),
-                            letterSpacing = 0.8.sp
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = stringResource(R.string.eta_unavailable),
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFB45309)
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = stringResource(R.string.location_stale_msg, lastUpdateText),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFFB45309)
-                        )
-                    }
-
-                    // 6. INACTIVE / BUS NOT STARTED
-                    else -> {
-                        Text(
-                            text = stringResource(R.string.estimated_arrival_caps),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF64748B),
-                            letterSpacing = 0.8.sp
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = stringResource(R.string.bus_not_started),
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF64748B)
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = stringResource(R.string.refer_to_scheduled_times),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFF94A3B8)
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // ETA Accuracy Disclaimer Dropdown (Sleek, expandable)
-        var isDisclaimerExpanded by rememberSaveable { mutableStateOf(false) }
-        val isKn = com.college.bustracker.util.LocaleHelper.isKannada(context)
-
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = if (isDisclaimerExpanded) Color(0xFFF1F5F9) else Color(0xFFF8FAFC)
-            ),
-            shape = RoundedCornerShape(12.dp),
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                if (isDisclaimerExpanded) Color(0xFFCBD5E1) else Color(0xFFE2E8F0)
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .animateContentSize()
-                .clickable { isDisclaimerExpanded = !isDisclaimerExpanded }
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Info,
-                            contentDescription = null,
-                            tint = Color(0xFF2563EB),
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (isKn) "ETA ಅಂದಾಜು ಮಾಹಿತಿ (ಟ್ರಾಫಿಕ್/ವಿಳಂಬಗಳು)" else "ETA is estimated • Traffic conditions apply",
-                            fontSize = 11.sp,
+                            color = palette.warning,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF334155),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Icon(
-                        imageVector = if (isDisclaimerExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = null,
-                        tint = Color(0xFF64748B),
-                        modifier = Modifier.size(18.dp)
-                    )
                 }
 
-                if (isDisclaimerExpanded) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = if (isKn) {
-                            "ಬಸ್ ಆಗಮನದ ಸಮಯವು ಅಂದಾಜು ಮಾತ್ರವಾಗಿದ್ದು, GPS ಸಿಗ್ನಲ್, ನೆಟ್ವರ್ಕ್, ಟ್ರಾಫಿಕ್ ಅಥವಾ ರಸ್ತೆ ವಿಳಂಬಗಳಿಂದಾಗಿ ಬದಲಾಗಬಹುದು. ಗರಿಷ್ಠ ನಿಖರತೆಗಾಗಿ, ದಯವಿಟ್ಟು ಮ್ಯಾಪ್ನಲ್ಲಿ ಬಸ್ನ ರಿಯಲ್-ಟೈಮ್ ಲೈವ್ ಸ್ಥಳವನ್ನು ಪರಿಶೀಲಿಸಿ."
-                        } else {
-                            "Bus arrival times are calculated from live GPS and route progress. Estimates may vary due to signals, traffic density, boarding stops, or network latency. For real-time precision, check the live bus position on the map."
-                        },
-                        fontSize = 11.sp,
-                        color = Color(0xFF475569),
-                        lineHeight = 16.sp
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                com.college.bustracker.analytics.StudentAnalyticsManager.logEvent(
-                                    context,
-                                    com.college.bustracker.analytics.StudentAnalyticsManager.EVENT_LIVE_TRACKING_OPENED
-                                )
-                                onNavigateToMap()
-                            },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.End
-                    ) {
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    modifier = Modifier.wrapContentWidth()
+                ) {
+                    StatusBadge(state = trackingState)
+                    if (trackingState == TrackingDisplayState.ACTIVE && lastUpdateText.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(3.dp))
                         Text(
-                            text = if (isKn) "ಲೈವ್ ಮ್ಯಾಪ್ ವೀಕ್ಷಿಸಿ →" else "View Live Map →",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1D4ED8)
+                            text = lastUpdateText,
+                            fontFamily = FleetXMonoFamily,
+                            style = FleetXMotion.TabularTextStyle,
+                            fontSize = 10.sp,
+                            color = palette.textMuted,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(14.dp))
+            // Live Horizontal Route Strip (up to 4 milestone nodes in current trip direction)
+            val tripStops = remember(stops, upcomingStopsEta) {
+                if (upcomingStopsEta.size >= 2) upcomingStopsEta.map { it.stop } else stops
+            }
+            if (tripStops.size >= 2) {
+                Spacer(modifier = Modifier.height(14.dp))
+                val stripNodes = remember(tripStops, nextStopEta, selectedStop, upcomingStopsEta) {
+                    val passedIds = upcomingStopsEta.filter { it.isPassed }.map { it.stop.stopId }.toSet()
+                    val activeStopId = nextStopEta?.stop?.stopId ?: selectedStop?.stopId
+                    val indices = linkedSetOf(0)
+                    val activeIdx = tripStops.indexOfFirst { it.stopId == activeStopId }
+                    val selectedIdx = tripStops.indexOfFirst { it.stopId == selectedStop?.stopId }
+                    if (activeIdx in 1 until tripStops.lastIndex) indices.add(activeIdx)
+                    if (selectedIdx in 1 until tripStops.lastIndex && indices.size < 3) indices.add(selectedIdx)
+                    if (indices.size < 3 && tripStops.size > 2) indices.add(tripStops.size / 2)
+                    if (indices.size < 3 && tripStops.size > 3) indices.add((tripStops.size * 2) / 3)
+                    indices.add(tripStops.lastIndex)
+                    indices.sorted().take(4).map { idx ->
+                        val s = tripStops[idx]
+                        RouteStripNode(
+                            orderLabel = s.order.toString().padStart(2, '0'),
+                            shortName = s.name.split(" ").firstOrNull()?.take(8) ?: s.name.take(8),
+                            isActive = s.stopId == activeStopId || (activeStopId == null && s.stopId == selectedStop?.stopId),
+                            isPassed = passedIds.contains(s.stopId)
+                        )
+                    }
+                }
+                val passedCount = upcomingStopsEta.count { it.isPassed }
+                val progressFraction = if (tripStops.size > 1 && trackingState == TrackingDisplayState.ACTIVE) {
+                    (passedCount.toFloat() / (tripStops.size - 1).toFloat()).coerceIn(0.08f, 1f)
+                } else {
+                    0f
+                }
+                val firstOrder = tripStops.first().order.toString().padStart(2, '0')
+                val lastOrder = tripStops.last().order.toString().padStart(2, '0')
+                val lastShort = tripStops.last().name.split(" ").firstOrNull()?.take(8) ?: "BITM"
 
-        // Map Navigation Button: VIEW BUS MAP ->
-        Button(
-            onClick = {
-                com.college.bustracker.analytics.StudentAnalyticsManager.logEvent(
-                    context,
-                    com.college.bustracker.analytics.StudentAnalyticsManager.EVENT_LIVE_TRACKING_OPENED
+                HorizontalRouteStrip(
+                    routeTitle = "$firstOrder -> $lastOrder $lastShort",
+                    progressFraction = progressFraction,
+                    nodes = stripNodes
                 )
-                onNavigateToMap()
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (trackingState == TrackingDisplayState.ACTIVE) CollegePrimary else Color(0xFF334155)
-            ),
-            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Map,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.view_bus_map_action),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp
-            )
-        }
+            }
 
-        Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-        // Report Issue with this Bus Button
-        OutlinedButton(
-            onClick = onReportIssue,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(42.dp),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, Color(0xFFFDE68A)),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = Color(0xFFFFFBEB),
-                contentColor = Color(0xFFB45309)
-            ),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.ReportProblem,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = Color(0xFFD97706)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = stringResource(R.string.report_bus_issue),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFB45309)
-            )
+            // Next Stop / Destination Row
+            val nextStopLabel = when {
+                routeEtaResult?.status == EtaStatus.ARRIVED_FINAL_STOP -> stringResource(R.string.final_destination)
+                trackingState == TrackingDisplayState.INACTIVE -> stringResource(R.string.first_scheduled_stop)
+                else -> stringResource(R.string.next_stop)
+            }
+            val nextStopDisplayName = when {
+                routeEtaResult?.status == EtaStatus.ARRIVED_FINAL_STOP ->
+                    stops.lastOrNull()?.name ?: stringResource(R.string.campus_stop)
+                nextStopEta != null ->
+                    nextStopEta.stop.name
+                stops.isNotEmpty() ->
+                    stops.first().name
+                else ->
+                    stringResource(R.string.no_route_stops_assigned)
+            }
+
+            Column {
+                Text(
+                    text = nextStopLabel.uppercase(),
+                    fontFamily = FleetXMonoFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.textMuted,
+                    letterSpacing = 0.5.sp
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.NearMe,
+                        contentDescription = null,
+                        tint = palette.primary,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = nextStopDisplayName,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.onSurfaceCard,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Prominent ETA & Distance Box
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        when {
+                            routeEtaResult?.status == EtaStatus.ARRIVED_FINAL_STOP -> palette.successTint
+                            trackingState == TrackingDisplayState.ACTIVE -> palette.surface
+                            trackingState == TrackingDisplayState.STALE -> palette.warningTint
+                            else -> palette.surface
+                        },
+                        RoundedCornerShape(16.dp)
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = when {
+                            routeEtaResult?.status == EtaStatus.ARRIVED_FINAL_STOP -> palette.success.copy(alpha = 0.35f)
+                            trackingState == TrackingDisplayState.ACTIVE -> palette.outline
+                            trackingState == TrackingDisplayState.STALE -> palette.warning.copy(alpha = 0.35f)
+                            else -> palette.outline
+                        },
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                Column {
+                    when {
+                        // 1. ARRIVED AT FINAL DESTINATION
+                        routeEtaResult?.status == EtaStatus.ARRIVED_FINAL_STOP -> {
+                            Text(
+                                text = stringResource(R.string.status_label),
+                                fontFamily = FleetXMonoFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.onSuccessTint,
+                                letterSpacing = 0.8.sp
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = stringResource(R.string.arrived),
+                                fontSize = 30.sp,
+                                fontWeight = FontWeight.Black,
+                                color = if (palette.isDark) palette.onSuccessTint else palette.success
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = stringResource(R.string.at_final_destination),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = palette.onSuccessTint
+                            )
+                        }
+
+                        // 2. NO ROUTE / NO STOPS
+                        route == null || stops.isEmpty() || routeEtaResult?.status == EtaStatus.NO_ROUTE -> {
+                            Text(
+                                text = stringResource(R.string.estimated_arrival_caps),
+                                fontFamily = FleetXMonoFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textMuted,
+                                letterSpacing = 0.8.sp
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = stringResource(R.string.eta_unavailable),
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textMuted
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = stringResource(R.string.no_route_stops_configured),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = palette.textSubtle
+                            )
+                        }
+
+                        // 3. ACTIVE BUS WITH LIVE ETA
+                        trackingState == TrackingDisplayState.ACTIVE -> {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f, fill = false)) {
+                                    Text(
+                                        text = stringResource(R.string.eta_label),
+                                        fontFamily = FleetXMonoFamily,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = palette.textMuted,
+                                        letterSpacing = 0.8.sp
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = nextStopEta?.etaFormatted ?: "~5 min",
+                                        fontSize = 34.sp,
+                                        fontWeight = FontWeight.Black,
+                                        style = FleetXMotion.TabularTextStyle,
+                                        color = if (palette.isDark) palette.onSuccessTint else palette.success,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+
+                                val distFormatted = nextStopEta?.distanceFormatted ?: ""
+                                if (distFormatted.isNotBlank() && distFormatted != "—") {
+                                    SwissMonoPill(
+                                        text = stringResource(R.string.away_suffix, distFormatted),
+                                        containerColor = palette.successTint,
+                                        contentColor = palette.onSuccessTint
+                                    )
+                                }
+                            }
+
+                            val speedKmH = ((liveLoc?.speed ?: 0f) * 3.6).toInt()
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.Speed,
+                                    contentDescription = null,
+                                    tint = if (palette.isDark) palette.onSuccessTint else palette.success,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (speedKmH > 2) stringResource(R.string.in_motion, speedKmH) else stringResource(R.string.stationary_at_stop),
+                                    fontFamily = FleetXMonoFamily,
+                                    style = FleetXMotion.TabularTextStyle,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.textMuted
+                                )
+                            }
+
+                            if (selectedStop != null && nextStopEta != null && selectedStop.stopId != nextStopEta.stop.stopId) {
+                                val boardingEta = remember(upcomingStopsEta, selectedStop) {
+                                    upcomingStopsEta.find { it.stop.stopId == selectedStop.stopId }
+                                }
+                                if (boardingEta != null) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Default.LocationOn,
+                                            contentDescription = null,
+                                            tint = palette.primary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = stringResource(
+                                                R.string.your_stop_eta_format,
+                                                selectedStop.name,
+                                                boardingEta.etaFormatted,
+                                                boardingEta.distanceFormatted
+                                            ),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = palette.onSurfaceCard
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // 4. WAITING FOR GPS
+                        trackingState == TrackingDisplayState.WAITING_FOR_GPS -> {
+                            Text(
+                                text = stringResource(R.string.estimated_arrival_caps),
+                                fontFamily = FleetXMonoFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textMuted,
+                                letterSpacing = 0.8.sp
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = stringResource(R.string.eta_unavailable),
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textMuted
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = stringResource(R.string.waiting_for_location),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = palette.textSubtle
+                            )
+                        }
+
+                        // 5. STALE LOCATION
+                        trackingState == TrackingDisplayState.STALE -> {
+                            Text(
+                                text = stringResource(R.string.estimated_arrival_caps),
+                                fontFamily = FleetXMonoFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.onWarningTint,
+                                letterSpacing = 0.8.sp
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = stringResource(R.string.eta_unavailable),
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.onWarningTint
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = stringResource(R.string.location_stale_msg, lastUpdateText),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = palette.onWarningTint
+                            )
+                        }
+
+                        // 6. INACTIVE / BUS NOT STARTED
+                        else -> {
+                            Text(
+                                text = stringResource(R.string.estimated_arrival_caps),
+                                fontFamily = FleetXMonoFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textMuted,
+                                letterSpacing = 0.8.sp
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = stringResource(R.string.bus_not_started),
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.onSurfaceCard
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = stringResource(R.string.refer_to_scheduled_times),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = palette.textMuted
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // ETA Accuracy Disclaimer Dropdown
+            var isDisclaimerExpanded by rememberSaveable { mutableStateOf(false) }
+            val isKn = com.college.bustracker.util.LocaleHelper.isKannada(context)
+
+            Surface(
+                color = palette.surface,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, if (isDisclaimerExpanded) palette.outlineStrong else palette.outline),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateContentSize()
+                    .clickable { isDisclaimerExpanded = !isDisclaimerExpanded }
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                                tint = palette.primary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (isKn) "ETA ಅಂದಾಜು ಮಾಹಿತಿ (ಟ್ರಾಫಿಕ್/ವಿಳಂಬಗಳು)" else "ETA is estimated • Traffic conditions apply",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(
+                            imageVector = if (isDisclaimerExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            tint = palette.textMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    if (isDisclaimerExpanded) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = if (isKn) {
+                                "ಬಸ್ ಆಗಮನದ ಸಮಯವು ಅಂದಾಜು ಮಾತ್ರವಾಗಿದ್ದು, GPS ಸಿಗ್ನಲ್, ನೆಟ್ವರ್ಕ್, ಟ್ರಾಫಿಕ್ ಅಥವಾ ರಸ್ತೆ ವಿಳಂಬಗಳಿಂದಾಗಿ ಬದಲಾಗಬಹುದು. ಗರಿಷ್ಠ ನಿಖರತೆಗಾಗಿ, ದಯವಿಟ್ಟು ಮ್ಯಾಪ್ನಲ್ಲಿ ಬಸ್ನ ರಿಯಲ್-ಟೈಮ್ ಲೈವ್ ಸ್ಥಳವನ್ನು ಪರಿಶೀಲಿಸಿ."
+                            } else {
+                                "Bus arrival times are calculated from live GPS and route progress. Estimates may vary due to signals, traffic density, boarding stops, or network latency. For real-time precision, check the live bus position on the map."
+                            },
+                            fontSize = 11.sp,
+                            color = palette.textMuted,
+                            lineHeight = 16.sp
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Map Navigation Button: OPEN LIVE TRACK MAP ->
+            Button(
+                onClick = {
+                    com.college.bustracker.analytics.StudentAnalyticsManager.logEvent(
+                        context,
+                        com.college.bustracker.analytics.StudentAnalyticsManager.EVENT_LIVE_TRACKING_OPENED
+                    )
+                    onNavigateToMap()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (trackingState == TrackingDisplayState.ACTIVE) palette.primary else palette.graphite
+                ),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Map,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = Color.White
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.view_bus_map_action),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+            }
         }
     }
-}
 }
 
 @Composable
 private fun DriverInfoCard(
     driverInfo: DriverDisplayInfo?,
+    selectedStop: BusStop? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    Card(
+    val palette = FleetXTheme.colors
+
+    Row(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            SectionHeader(
-                title = stringResource(R.string.assigned_driver),
-                icon = Icons.Default.Badge,
-                action = {
-                    if (driverInfo != null && driverInfo.busTitle.isNotBlank() && driverInfo.busTitle != "—") {
-                        Card(
-                            shape = RoundedCornerShape(8.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (driverInfo.isReplacement) Color(0xFFFEF3C7) else Color(0xFFEFF6FF)
-                            )
-                        ) {
-                            Text(
-                                text = if (driverInfo.isReplacement) stringResource(R.string.replacement_driver_tag, driverInfo.busTitle) else stringResource(R.string.your_bus_tag, driverInfo.busTitle),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (driverInfo.isReplacement) Color(0xFF92400E) else CollegePrimary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            )
+        // Driver Card (Bento Left / Full if no stop selected)
+        SwissCard(
+            modifier = Modifier.weight(1f),
+            cornerRadius = 18.dp
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Text(
+                    text = stringResource(R.string.driver_caps),
+                    fontFamily = FleetXMonoFamily,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.textMuted,
+                    letterSpacing = 0.6.sp
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = driverInfo?.driverName?.ifBlank { stringResource(R.string.driver_unassigned) } ?: stringResource(R.string.driver_unassigned),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (driverInfo?.isAssigned == true) palette.onSurfaceCard else palette.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Driver Name & Calling Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f, fill = false)) {
+                val busTag = driverInfo?.busTitle?.takeIf { it.isNotBlank() && it != "—" }
+                if (busTag != null) {
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = stringResource(R.string.driver_caps),
-                        fontSize = 11.sp,
+                        text = if (driverInfo.isReplacement) "TEMP · $busTag" else busTag,
+                        fontFamily = FleetXMonoFamily,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color.Gray,
-                        letterSpacing = 0.5.sp
-                    )
-                    Text(
-                        text = driverInfo?.driverName?.ifBlank { stringResource(R.string.driver_unassigned) } ?: stringResource(R.string.driver_unassigned),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (driverInfo?.isAssigned == true) Color(0xFF1E293B) else Color.Gray,
+                        color = if (driverInfo.isReplacement) palette.warning else palette.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                // Phone / Call Driver Button
+                Spacer(modifier = Modifier.height(10.dp))
+
                 val phone = driverInfo?.phoneNumber
                 if (!phone.isNullOrBlank()) {
                     Button(
@@ -2924,31 +3062,80 @@ private fun DriverInfoCard(
                                 android.widget.Toast.makeText(context, "Could not open dialer: ${e.message}", android.widget.Toast.LENGTH_SHORT).show()
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        modifier = Modifier.fillMaxWidth().height(40.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.success),
+                        shape = RoundedCornerShape(999.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Phone,
                             contentDescription = "Call Driver",
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(15.dp),
                             tint = Color.White
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.call_driver),
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = Color.White,
+                            maxLines = 1
                         )
                     }
-                } else if (driverInfo?.isAssigned == true) {
+                } else {
                     Text(
-                        text = stringResource(R.string.phone_not_available),
-                        fontSize = 12.sp,
-                        color = Color.Gray,
-                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                        text = if (driverInfo?.isAssigned == true) stringResource(R.string.phone_not_available) else "No driver active",
+                        fontSize = 11.sp,
+                        color = palette.textSubtle
                     )
+                }
+            }
+        }
+
+        // My Boarding Stop Bento Card (Right) when selected
+        if (selectedStop != null) {
+            SwissCard(
+                modifier = Modifier.weight(1f),
+                cornerRadius = 18.dp,
+                containerColor = palette.primaryTint,
+                borderColor = palette.primary.copy(alpha = 0.28f)
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = "MY STOP",
+                        fontFamily = FleetXMonoFamily,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.onPrimaryTint.copy(alpha = 0.8f),
+                        letterSpacing = 0.6.sp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "${selectedStop.order.toString().padStart(2, '0')}. ${selectedStop.name}",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.onPrimaryTint,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        lineHeight = 19.sp
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .background(palette.primary, CircleShape)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Arrival alerts active",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = palette.onPrimaryTint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
@@ -2963,14 +3150,12 @@ private fun UpdateReminderBanner(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val isKn = com.college.bustracker.util.LocaleHelper.isKannada(context)
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onUpdateClick() },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFEFF6FF)),
-        border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF3B82F6)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    val palette = FleetXTheme.colors
+    SwissCard(
+        cornerRadius = 18.dp,
+        containerColor = palette.primaryTint,
+        borderColor = palette.primary.copy(alpha = 0.45f),
+        onClick = onUpdateClick
     ) {
         Row(
             modifier = Modifier.padding(14.dp),
@@ -2979,14 +3164,14 @@ private fun UpdateReminderBanner(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .background(Color(0xFFDBEAFE), CircleShape),
+                    .background(palette.primary, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.SystemUpdate,
                     contentDescription = null,
-                    tint = Color(0xFF1D4ED8),
-                    modifier = Modifier.size(22.dp)
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
@@ -2995,22 +3180,22 @@ private fun UpdateReminderBanner(
                     text = if (isKn) "ಹೊಸ ಅಪ್ಡೇಟ್ ಲಭ್ಯವಿದೆ: v${releaseInfo.versionName}" else "Update Available: FleetX v${releaseInfo.versionName}",
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
-                    color = Color(0xFF1E3A8A)
+                    color = palette.onPrimaryTint
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = if (isKn) "ಉತ್ತಮ ಕಾರ್ಯಕ್ಷಮತೆ ಮತ್ತು ಹೊಸ ವೈಶಿಷ್ಟ್ಯಗಳಿಗಾಗಿ ಅಪ್ಡೇಟ್ ಮಾಡಿ" else "Tap here to download and install the latest version",
                     fontSize = 11.sp,
-                    color = Color(0xFF2563EB),
+                    color = palette.primary,
                     lineHeight = 15.sp
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
             Button(
                 onClick = onUpdateClick,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                shape = RoundedCornerShape(999.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
             ) {
                 Text(
                     text = if (isKn) "ಅಪ್ಡೇಟ್" else "Update",

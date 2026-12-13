@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -68,12 +71,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
 import com.college.bustracker.R
 import com.college.bustracker.data.model.UserProfile
 import com.college.bustracker.data.model.UserRole
-import com.college.bustracker.ui.theme.CollegePrimary
-import com.college.bustracker.ui.theme.CollegeSurface
-import com.college.bustracker.ui.theme.StatusDangerRed
+import com.college.bustracker.ui.common.SwissCard
+import com.college.bustracker.ui.common.SwissLanguageChip
+import com.college.bustracker.ui.common.SwissThemeToggleButton
+import com.college.bustracker.ui.theme.FleetXMonoFamily
+import com.college.bustracker.ui.theme.FleetXTheme
 
 @Composable
 fun StaffLoginScreen(
@@ -107,14 +116,15 @@ fun StaffLoginScreen(
     val isResetLoading by authViewModel.isResetLoading.collectAsState()
 
     val currentRole = if (selectedTabIndex == 0) UserRole.DRIVER else UserRole.ADMIN
+    val palette = FleetXTheme.colors
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(CollegeSurface)
+            .background(palette.surface)
             .statusBarsPadding()
     ) {
-        // Pinned Header: Back arrow, Title, and Language Selector
+        // Swiss Top Back Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -122,44 +132,41 @@ fun StaffLoginScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = onNavigateBack,
-                    modifier = Modifier.size(40.dp)
+            androidx.compose.material3.Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = palette.surfaceCard,
+                border = BorderStroke(1.dp, palette.outlineStrong),
+                modifier = Modifier
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable(onClick = onNavigateBack)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.return_to_student_portal),
-                        tint = Color(0xFF1E293B)
+                        tint = palette.onSurface,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Student View",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.onSurface
                     )
                 }
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.staff_auth_title),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A)
-                )
             }
 
-            androidx.compose.material3.OutlinedButton(
-                onClick = { showLanguageDialog = true },
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF0F766E)),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Default.Language,
-                    contentDescription = "Language",
-                    modifier = Modifier.size(13.dp),
-                    tint = Color(0xFF0F766E)
-                )
-                Spacer(modifier = Modifier.width(3.dp))
-                Text(
-                    text = if (com.college.bustracker.util.LocaleHelper.isKannada()) "ಕನ್ನಡ" else "EN",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                SwissThemeToggleButton()
+                SwissLanguageChip(onClick = { showLanguageDialog = true })
             }
         }
 
@@ -170,308 +177,307 @@ fun StaffLoginScreen(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .imePadding()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(horizontal = 18.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Top
+            verticalArrangement = Arrangement.Center
         ) {
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // University Staff Badge Icon (Centered)
-            Box(
-                modifier = Modifier
-                    .size(68.dp)
-                    .background(CollegePrimary.copy(alpha = 0.1f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (selectedTabIndex == 0) Icons.Default.Badge else Icons.Default.Security,
-                    contentDescription = null,
-                    tint = CollegePrimary,
-                    modifier = Modifier.size(34.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Console Title (Centered)
-            Text(
-                text = if (selectedTabIndex == 0) stringResource(R.string.driver_access_console) else stringResource(R.string.transit_administrator),
-                fontSize = 21.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = Color(0xFF0F172A),
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // Console Subtitle (Centered)
-            Text(
-                text = if (selectedTabIndex == 0)
-                    stringResource(R.string.driver_login_desc)
-                else
-                    stringResource(R.string.admin_login_desc),
-                fontSize = 13.sp,
-                color = Color(0xFF64748B),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Login Card (Centered with equal width elements)
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    // Equal-width Tab Selector
-                    TabRow(
-                        selectedTabIndex = selectedTabIndex,
-                        containerColor = Color(0xFFF1F5F9),
-                        indicator = { tabPositions ->
-                            TabRowDefaults.SecondaryIndicator(
-                                Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex]),
-                                color = CollegePrimary,
-                                height = 3.dp
-                            )
-                        },
+            SwissCard(cornerRadius = 22.dp) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Deep Navy Swiss Header inside Auth Card
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .background(palette.graphite)
+                            .padding(horizontal = 20.dp, vertical = 18.dp)
                     ) {
-                        Tab(
-                            selected = selectedTabIndex == 0,
-                            onClick = {
-                                selectedTabIndex = 0
-                                authViewModel.clearError()
-                            },
-                            text = {
-                                Text(
-                                    text = stringResource(R.string.role_bus_driver),
-                                    fontSize = 14.sp,
-                                    fontWeight = if (selectedTabIndex == 0) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selectedTabIndex == 0) CollegePrimary else Color(0xFF64748B),
-                                    textAlign = TextAlign.Center
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .background(palette.primary, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (selectedTabIndex == 0) Icons.Default.Badge else Icons.Default.Security,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
-                        )
-                        Tab(
-                            selected = selectedTabIndex == 1,
-                            onClick = {
-                                selectedTabIndex = 1
-                                authViewModel.clearError()
-                            },
-                            text = {
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
                                 Text(
-                                    text = stringResource(R.string.role_administrator),
-                                    fontSize = 14.sp,
-                                    fontWeight = if (selectedTabIndex == 1) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selectedTabIndex == 1) CollegePrimary else Color(0xFF64748B),
-                                    textAlign = TextAlign.Center
+                                    text = stringResource(R.string.staff_auth_title),
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.onGraphite
+                                )
+                                Text(
+                                    text = "DRIVER & ADMIN ACCESS",
+                                    fontFamily = FleetXMonoFamily,
+                                    fontSize = 10.sp,
+                                    color = palette.onGraphite.copy(alpha = 0.75f),
+                                    letterSpacing = 0.6.sp
                                 )
                             }
-                        )
+                        }
                     }
 
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    // Error Banner
-                    if (errorMessage != null) {
-                        Card(
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        // Pill Segmented Role Tabs
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 16.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFEE2E2))
+                                .background(palette.surface, RoundedCornerShape(999.dp))
+                                .border(1.dp, palette.outline, RoundedCornerShape(999.dp))
+                                .padding(4.dp)
+                                .selectableGroup(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text(
-                                text = errorMessage ?: "",
-                                color = StatusDangerRed,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(12.dp)
-                            )
-                        }
-                    }
-
-                    // ID Field
-                    Text(
-                        text = if (selectedTabIndex == 0) stringResource(R.string.driver_staff_id) else stringResource(R.string.admin_id),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF475569),
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Start
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    OutlinedTextField(
-                        value = userIdInput,
-                        onValueChange = {
-                            userIdInput = it
-                            authViewModel.clearError()
-                        },
-                        placeholder = {
-                            Text(
-                                if (selectedTabIndex == 0) stringResource(R.string.enter_driver_id) else stringResource(R.string.enter_admin_username),
-                                color = Color(0xFF94A3B8),
-                                fontSize = 14.sp
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Default.Person, contentDescription = null, tint = CollegePrimary)
-                        },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Text,
-                            imeAction = ImeAction.Next
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = CollegePrimary,
-                            unfocusedBorderColor = Color(0xFFCBD5E1)
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Password Field
-                    Text(
-                        text = stringResource(R.string.password_label),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF475569),
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Start
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    OutlinedTextField(
-                        value = passwordInput,
-                        onValueChange = {
-                            passwordInput = it
-                            authViewModel.clearError()
-                        },
-                        placeholder = {
-                            Text(stringResource(R.string.enter_password), color = Color(0xFF94A3B8), fontSize = 14.sp)
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFF94A3B8))
-                        },
-                        trailingIcon = {
-                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                Icon(
-                                    imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                    contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                                    tint = Color(0xFF94A3B8)
-                                )
-                            }
-                        },
-                        singleLine = true,
-                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Password,
-                            imeAction = ImeAction.Done
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onDone = {
-                                focusManager.clearFocus()
-                                authViewModel.loginWithId(userIdInput, passwordInput, currentRole, onLoginSuccess)
-                            }
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = CollegePrimary,
-                            unfocusedBorderColor = Color(0xFFCBD5E1)
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    // Forgot Password option (Admin only)
-                    if (selectedTabIndex == 1) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            TextButton(
-                                onClick = {
-                                    forgotPasswordInput = userIdInput.trim()
-                                    resetFeedbackMessage = null
-                                    resetFeedbackIsError = false
-                                    showForgotPasswordDialog = true
+                            listOf(
+                                0 to stringResource(R.string.role_bus_driver),
+                                1 to stringResource(R.string.role_administrator)
+                            ).forEach { (tabIdx, title) ->
+                                val selected = selectedTabIndex == tabIdx
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(if (selected) palette.primary else Color.Transparent)
+                                        .selectable(
+                                            selected = selected,
+                                            role = Role.Tab,
+                                            onClick = {
+                                                selectedTabIndex = tabIdx
+                                                authViewModel.clearError()
+                                            }
+                                        )
+                                        .padding(vertical = 10.dp, horizontal = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = title,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = if (selected) Color.White else palette.textMuted,
+                                        maxLines = 1,
+                                        textAlign = TextAlign.Center
+                                    )
                                 }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        Text(
+                            text = if (selectedTabIndex == 0) {
+                                stringResource(R.string.driver_login_desc)
+                            } else {
+                                stringResource(R.string.admin_login_desc)
+                            },
+                            fontSize = 12.sp,
+                            color = palette.textMuted,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 17.sp
+                        )
+
+                        Spacer(modifier = Modifier.height(18.dp))
+
+                        // Error Banner
+                        if (errorMessage != null) {
+                            androidx.compose.material3.Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 14.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                color = palette.errorTint,
+                                border = BorderStroke(1.dp, palette.error.copy(alpha = 0.4f))
                             ) {
                                 Text(
-                                    text = stringResource(R.string.forgot_password_q),
+                                    text = errorMessage ?: "",
+                                    color = palette.onErrorTint,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = CollegePrimary
+                                    modifier = Modifier.padding(12.dp)
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(10.dp))
-                    } else {
-                        Spacer(modifier = Modifier.height(24.dp))
-                    }
 
-                    // Login Submit Button: Identical width to text fields
-                    Button(
-                        onClick = {
-                            focusManager.clearFocus()
-                            authViewModel.loginWithId(userIdInput, passwordInput, currentRole, onLoginSuccess)
-                        },
-                        enabled = !isLoading && userIdInput.isNotBlank() && passwordInput.isNotBlank(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = CollegePrimary
+                        // ID Field
+                        Text(
+                            text = if (selectedTabIndex == 0) stringResource(R.string.driver_staff_id) else stringResource(R.string.admin_id),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.onSurfaceCard,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Start
                         )
-                    ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(
-                                color = Color.White,
-                                modifier = Modifier.size(22.dp),
-                                strokeWidth = 2.5.dp
-                            )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        OutlinedTextField(
+                            value = userIdInput,
+                            onValueChange = {
+                                userIdInput = it
+                                authViewModel.clearError()
+                            },
+                            placeholder = {
+                                Text(
+                                    if (selectedTabIndex == 0) stringResource(R.string.enter_driver_id) else stringResource(R.string.enter_admin_username),
+                                    color = palette.textSubtle,
+                                    fontSize = 13.sp
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Default.Person, contentDescription = null, tint = palette.primary)
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Text,
+                                imeAction = ImeAction.Next
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = palette.primary,
+                                unfocusedBorderColor = palette.outlineStrong,
+                                focusedTextColor = palette.onSurfaceCard,
+                                unfocusedTextColor = palette.onSurfaceCard,
+                                focusedContainerColor = palette.surface,
+                                unfocusedContainerColor = palette.surface
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Password Field
+                        Text(
+                            text = stringResource(R.string.password_label),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.onSurfaceCard,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Start
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        OutlinedTextField(
+                            value = passwordInput,
+                            onValueChange = {
+                                passwordInput = it
+                                authViewModel.clearError()
+                            },
+                            placeholder = {
+                                Text(stringResource(R.string.enter_password), color = palette.textSubtle, fontSize = 13.sp)
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Default.Lock, contentDescription = null, tint = palette.textMuted)
+                            },
+                            trailingIcon = {
+                                IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                    Icon(
+                                        imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                        contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                                        tint = palette.textMuted
+                                    )
+                                }
+                            },
+                            singleLine = true,
+                            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Done
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onDone = {
+                                    focusManager.clearFocus()
+                                    authViewModel.loginWithId(userIdInput, passwordInput, currentRole, onLoginSuccess)
+                                }
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = palette.primary,
+                                unfocusedBorderColor = palette.outlineStrong,
+                                focusedTextColor = palette.onSurfaceCard,
+                                unfocusedTextColor = palette.onSurfaceCard,
+                                focusedContainerColor = palette.surface,
+                                unfocusedContainerColor = palette.surface
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        // Forgot Password option (Admin only)
+                        if (selectedTabIndex == 1) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        forgotPasswordInput = userIdInput.trim()
+                                        resetFeedbackMessage = null
+                                        resetFeedbackIsError = false
+                                        showForgotPasswordDialog = true
+                                    }
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.forgot_password_q),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = palette.primary
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
                         } else {
-                            Text(
-                                text = if (selectedTabIndex == 0) stringResource(R.string.sign_in_as_driver) else stringResource(R.string.sign_in_as_admin),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp,
-                                textAlign = TextAlign.Center
-                            )
+                            Spacer(modifier = Modifier.height(20.dp))
+                        }
+
+                        // Pill Sign In Submit Button
+                        Button(
+                            onClick = {
+                                focusManager.clearFocus()
+                                authViewModel.loginWithId(userIdInput, passwordInput, currentRole, onLoginSuccess)
+                            },
+                            enabled = !isLoading && userIdInput.isNotBlank() && passwordInput.isNotBlank(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp),
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                        ) {
+                            if (isLoading) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    modifier = Modifier.size(22.dp),
+                                    strokeWidth = 2.5.dp
+                                )
+                            } else {
+                                Text(
+                                    text = if (selectedTabIndex == 0) stringResource(R.string.sign_in_as_driver) else stringResource(R.string.sign_in_as_admin),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-            // Return to Public Student Portal Button (Centered)
-            TextButton(
-                onClick = onNavigateBack,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = stringResource(R.string.return_to_student_portal),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color(0xFF475569),
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = "FLEETX CAMPUS TRANSIT",
+                fontFamily = FleetXMonoFamily,
+                fontSize = 11.sp,
+                color = palette.textMuted,
+                letterSpacing = 0.8.sp
+            )
         }
 
         // Admin Password Recovery Dialog
@@ -488,7 +494,7 @@ fun StaffLoginScreen(
                         text = stringResource(R.string.reset_admin_password),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0F172A)
+                        color = palette.onSurfaceCard
                     )
                 },
                 text = {
@@ -496,7 +502,7 @@ fun StaffLoginScreen(
                         Text(
                             text = stringResource(R.string.reset_admin_password_desc),
                             fontSize = 13.sp,
-                            color = Color(0xFF475569),
+                            color = palette.textMuted,
                             lineHeight = 18.sp
                         )
                         Spacer(modifier = Modifier.height(14.dp))
@@ -507,15 +513,13 @@ fun StaffLoginScreen(
                                 resetFeedbackMessage = null
                             },
                             placeholder = {
-                                // Enter your Admin ID
-                                Text(stringResource(R.string.enter_admin_id_placeholder), fontSize = 13.sp, color = Color(0xFF94A3B8))
+                                Text(stringResource(R.string.enter_admin_id_placeholder), fontSize = 13.sp, color = palette.textSubtle)
                             },
                             label = {
-                                // Enter Admin ID
                                 Text(stringResource(R.string.enter_admin_id_label), fontSize = 12.sp)
                             },
                             singleLine = true,
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
                         if (resetFeedbackMessage != null) {
@@ -523,7 +527,7 @@ fun StaffLoginScreen(
                             Text(
                                 text = resetFeedbackMessage ?: "",
                                 fontSize = 12.sp,
-                                color = if (resetFeedbackIsError) StatusDangerRed else Color(0xFF15803D),
+                                color = if (resetFeedbackIsError) palette.error else palette.success,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -547,8 +551,8 @@ fun StaffLoginScreen(
                             }
                         },
                         enabled = !isResetLoading && forgotPasswordInput.isNotBlank(),
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                     ) {
                         if (isResetLoading) {
                             CircularProgressIndicator(
@@ -569,11 +573,11 @@ fun StaffLoginScreen(
                         },
                         enabled = !isResetLoading
                     ) {
-                        Text(stringResource(R.string.close), fontSize = 13.sp, color = Color(0xFF64748B))
+                        Text(stringResource(R.string.close), fontSize = 13.sp, color = palette.textMuted)
                     }
                 },
-                shape = RoundedCornerShape(16.dp),
-                containerColor = Color.White
+                shape = RoundedCornerShape(20.dp),
+                containerColor = palette.surfaceCard
             )
         }
 

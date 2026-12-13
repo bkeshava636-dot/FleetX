@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -82,11 +85,15 @@ import androidx.compose.ui.unit.sp
 import com.college.bustracker.R
 import com.college.bustracker.pass.model.BusPass
 import com.college.bustracker.pass.storage.BusPassStorage
+import com.college.bustracker.ui.common.PerforatedTicketDivider
+import com.college.bustracker.ui.common.SwissCard
+import com.college.bustracker.ui.common.SwissMonoPill
+import com.college.bustracker.ui.common.SwissThemeToggleButton
 import com.college.bustracker.ui.theme.CollegePrimary
-import com.college.bustracker.ui.theme.CollegeSurface
+import com.college.bustracker.ui.theme.FleetXMonoFamily
+import com.college.bustracker.ui.theme.FleetXTheme
 import com.college.bustracker.ui.theme.StatusActiveGreen
 import com.college.bustracker.ui.theme.StatusDangerRed
-import com.college.bustracker.ui.theme.StatusWarningOrange
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -286,6 +293,7 @@ private fun BusPassIdleContent(
     val savedPass = uiState.savedPass
     val context = LocalContext.current
     val storage = remember { BusPassStorage(context) }
+    val palette = FleetXTheme.colors
 
     var selectedSideTab by remember { mutableIntStateOf(0) } // 0 = Front, 1 = Back, 2 = Receipt
     var inspectBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -301,52 +309,113 @@ private fun BusPassIdleContent(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.my_bus_pass), fontWeight = FontWeight.Bold, fontSize = 20.sp) },
-                navigationIcon = {
-                    if (showBackButton) {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+            Surface(
+                color = palette.surface,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (showBackButton) {
+                                IconButton(
+                                    onClick = onNavigateBack,
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .background(palette.surfaceCard, CircleShape)
+                                        .border(1.dp, palette.outline, CircleShape)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = stringResource(R.string.back),
+                                        tint = palette.onSurface,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .background(palette.primary, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Badge,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.my_bus_pass),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 18.sp,
+                                    color = palette.onSurface
+                                )
+                                Text(
+                                    text = stringResource(R.string.digital_pass_subtitle),
+                                    fontFamily = FleetXMonoFamily,
+                                    fontSize = 10.sp,
+                                    color = palette.textMuted
+                                )
+                            }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            SwissMonoPill(
+                                text = stringResource(R.string.offline_ready_badge),
+                                containerColor = palette.successTint,
+                                contentColor = palette.onSuccessTint
+                            )
+                            if (showBackButton) {
+                                SwissThemeToggleButton()
+                            }
                         }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = CollegeSurface,
-                    titleContentColor = Color(0xFF0F172A)
-                )
-            )
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(palette.outline))
+                }
+            }
         },
-        containerColor = CollegeSurface
+        containerColor = palette.surface
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Draft In-Progress Prompt (if previously interrupted)
             if (uiState.hasDraftFront && savedPass == null) {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFEFF6FF)),
-                    border = CardDefaults.outlinedCardBorder()
+                SwissCard(
+                    modifier = Modifier.padding(bottom = 16.dp),
+                    cornerRadius = 18.dp,
+                    containerColor = palette.primaryTint,
+                    borderColor = palette.primary.copy(alpha = 0.35f)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Info, contentDescription = null, tint = CollegePrimary)
+                            Icon(Icons.Default.Info, contentDescription = null, tint = palette.primary)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.unfinished_scan_detected), fontWeight = FontWeight.Bold, color = CollegePrimary)
+                            Text(stringResource(R.string.unfinished_scan_detected), fontWeight = FontWeight.Bold, color = palette.onPrimaryTint)
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             stringResource(R.string.unfinished_scan_desc),
                             fontSize = 13.sp,
-                            color = Color(0xFF334155)
+                            color = palette.onPrimaryTint.copy(alpha = 0.85f)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Row(
@@ -354,14 +423,15 @@ private fun BusPassIdleContent(
                             horizontalArrangement = Arrangement.End
                         ) {
                             TextButton(onClick = onDiscardDraft) {
-                                Text(stringResource(R.string.discard_draft), color = Color(0xFF64748B))
+                                Text(stringResource(R.string.discard_draft), color = palette.textMuted)
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Button(
                                 onClick = onResumeDraft,
-                                colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                             ) {
-                                Text(stringResource(R.string.continue_action))
+                                Text(stringResource(R.string.continue_action), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -369,7 +439,7 @@ private fun BusPassIdleContent(
             }
 
             if (savedPass != null) {
-                // SAVED PASS VIEWER - Modern College Card Wallet Experience
+                // SAVED PASS VIEWER - Swiss Ticket-Stub Digital Wallet
                 val frontBmp = remember(savedPass.frontImagePath) {
                     storage.loadBitmap(savedPass.frontImagePath)
                 }
@@ -380,7 +450,6 @@ private fun BusPassIdleContent(
                     savedPass.receiptImagePath?.let { storage.loadBitmap(it) }
                 }
 
-                // If receipt was deleted while selected, fallback to front
                 if (selectedSideTab == 2 && receiptBmp == null) {
                     selectedSideTab = 0
                 }
@@ -392,157 +461,216 @@ private fun BusPassIdleContent(
                     else -> frontBmp
                 }
 
-                // Modern Side Pill Selector & Quick Flip
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Segmented pill tab
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = Color(0xFFE2E8F0),
-                        modifier = Modifier.height(40.dp)
-                    ) {
-                        Row(modifier = Modifier.padding(3.dp)) {
-                            Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = if (selectedSideTab == 0) CollegePrimary else Color.Transparent,
-                                modifier = Modifier.clickable { selectedSideTab = 0 }
+                SwissCard(cornerRadius = 22.dp) {
+                    Column {
+                        // Deep Navy Ticket Header
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(palette.graphite)
+                                .padding(horizontal = 18.dp, vertical = 16.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = stringResource(R.string.pass_front_side),
-                                    color = if (selectedSideTab == 0) Color.White else Color(0xFF475569),
-                                    fontWeight = if (selectedSideTab == 0) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 13.sp,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                                )
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = if (selectedSideTab == 1) CollegePrimary else Color.Transparent,
-                                modifier = Modifier.clickable { selectedSideTab = 1 }
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.pass_back_side),
-                                    color = if (selectedSideTab == 1) Color.White else Color(0xFF475569),
-                                    fontWeight = if (selectedSideTab == 1) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 13.sp,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                                )
-                            }
-                            if (receiptBmp != null) {
-                                Surface(
-                                    shape = RoundedCornerShape(20.dp),
-                                    color = if (selectedSideTab == 2) CollegePrimary else Color.Transparent,
-                                    modifier = Modifier.clickable { selectedSideTab = 2 }
-                                ) {
+                                Column {
                                     Text(
-                                        text = stringResource(R.string.pass_fee_receipt),
-                                        color = if (selectedSideTab == 2) Color.White else Color(0xFF475569),
-                                        fontWeight = if (selectedSideTab == 2) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 13.sp,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                        text = "BITM CAMPUS TRANSIT",
+                                        fontFamily = FleetXMonoFamily,
+                                        fontSize = 10.sp,
+                                        color = palette.onGraphite.copy(alpha = 0.72f),
+                                        letterSpacing = 0.7.sp
+                                    )
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Text(
+                                        text = stringResource(R.string.my_bus_pass),
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = palette.onGraphite
                                     )
                                 }
+                                SwissMonoPill(
+                                    text = stringResource(R.string.pass_status_verified),
+                                    containerColor = palette.success,
+                                    contentColor = Color.White,
+                                    leadingDotColor = Color.White
+                                )
                             }
                         }
-                    }
 
-                    // Quick Flip Button (only flips front/back)
-                    IconButton(
-                        onClick = { selectedSideTab = if (selectedSideTab == 0) 1 else 0 },
-                        modifier = Modifier
-                            .size(40.dp)
-                            .background(Color(0xFFE2E8F0), CircleShape)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.FlipCameraAndroid,
-                            contentDescription = stringResource(R.string.pass_flip_card),
-                            tint = Color(0xFF1E293B),
-                            modifier = Modifier.size(20.dp)
+                        // Perforated Swiss Ticket-Stub Divider with side cutouts
+                        PerforatedTicketDivider(
+                            notchBackgroundColor = palette.surface,
+                            borderColor = palette.outline,
+                            dashColor = palette.outlineStrong
                         )
-                    }
-                }
 
-                // Premium Card Display with subtle gradient framing & shadow
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0A0F1D)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                    border = BorderStroke(1.5.dp, Color(0xFF334155)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(265.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clickable { inspectBitmap = currentBmp },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (currentBmp != null) {
-                            Image(
-                                bitmap = currentBmp.asImageBitmap(),
-                                contentDescription = when (selectedSideTab) {
-                                    0 -> stringResource(R.string.front_pass)
-                                    1 -> stringResource(R.string.back_pass)
-                                    else -> stringResource(R.string.pass_fee_receipt)
-                                },
-                                contentScale = ContentScale.Fit,
+                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                            // Side Pill Selector & Quick Flip
+                            Row(
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(10.dp)
-                            )
-
-                            // Tap to Zoom & Fullscreen Pill Badge
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = Color.Black.copy(alpha = 0.70f),
-                                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.25f)),
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(12.dp)
+                                    .fillMaxWidth()
+                                    .padding(bottom = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = palette.surface,
+                                    border = BorderStroke(1.dp, palette.outline),
+                                    modifier = Modifier.height(40.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .padding(3.dp)
+                                            .selectableGroup()
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = if (selectedSideTab == 0) palette.primary else Color.Transparent,
+                                            modifier = Modifier.selectable(
+                                                selected = selectedSideTab == 0,
+                                                role = Role.Tab,
+                                                onClick = { selectedSideTab = 0 }
+                                            )
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.pass_front_side),
+                                                color = if (selectedSideTab == 0) Color.White else palette.textMuted,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 12.sp,
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                            )
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = if (selectedSideTab == 1) palette.primary else Color.Transparent,
+                                            modifier = Modifier.selectable(
+                                                selected = selectedSideTab == 1,
+                                                role = Role.Tab,
+                                                onClick = { selectedSideTab = 1 }
+                                            )
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.pass_back_side),
+                                                color = if (selectedSideTab == 1) Color.White else palette.textMuted,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 12.sp,
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                            )
+                                        }
+                                        if (receiptBmp != null) {
+                                            Surface(
+                                                shape = RoundedCornerShape(999.dp),
+                                                color = if (selectedSideTab == 2) palette.primary else Color.Transparent,
+                                                modifier = Modifier.selectable(
+                                                    selected = selectedSideTab == 2,
+                                                    role = Role.Tab,
+                                                    onClick = { selectedSideTab = 2 }
+                                                )
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.pass_fee_receipt),
+                                                    color = if (selectedSideTab == 2) Color.White else palette.textMuted,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 12.sp,
+                                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                IconButton(
+                                    onClick = { selectedSideTab = if (selectedSideTab == 0) 1 else 0 },
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .background(palette.primaryTint, CircleShape)
+                                        .border(1.dp, palette.primary.copy(alpha = 0.25f), CircleShape)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.ZoomIn,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(15.dp),
-                                        tint = Color.White
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        stringResource(R.string.pass_tap_to_zoom),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = Color.White
+                                        imageVector = Icons.Default.FlipCameraAndroid,
+                                        contentDescription = stringResource(R.string.pass_flip_card),
+                                        tint = palette.primary,
+                                        modifier = Modifier.size(19.dp)
                                     )
                                 }
                             }
-                        } else {
-                            Text(stringResource(R.string.image_unavailable), color = Color(0xFF94A3B8))
+
+                            // Framed Card Display
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color(0xFF0A0F1D),
+                                border = BorderStroke(1.dp, palette.outlineStrong),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(255.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clickable { inspectBitmap = currentBmp },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (currentBmp != null) {
+                                        Image(
+                                            bitmap = currentBmp.asImageBitmap(),
+                                            contentDescription = when (selectedSideTab) {
+                                                0 -> stringResource(R.string.front_pass)
+                                                1 -> stringResource(R.string.back_pass)
+                                                else -> stringResource(R.string.pass_fee_receipt)
+                                            },
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(8.dp)
+                                        )
+
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = Color.Black.copy(alpha = 0.72f),
+                                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+                                            modifier = Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .padding(10.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.ZoomIn,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(14.dp),
+                                                    tint = Color.White
+                                                )
+                                                Spacer(modifier = Modifier.width(5.dp))
+                                                Text(
+                                                    stringResource(R.string.pass_tap_to_zoom),
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = Color.White
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        Text(stringResource(R.string.image_unavailable), color = Color(0xFF94A3B8))
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(6.dp))
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 // OPTIONAL FEE RECEIPT SECTION
                 if (receiptBmp != null) {
-                    // Receipt attached summary card
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
-                    ) {
+                    SwissCard(cornerRadius = 18.dp) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -559,28 +687,28 @@ private fun BusPassIdleContent(
                                 Box(
                                     modifier = Modifier
                                         .size(38.dp)
-                                        .background(CollegePrimary.copy(alpha = 0.12f), RoundedCornerShape(10.dp)),
+                                        .background(palette.primaryTint, CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.ReceiptLong,
                                         contentDescription = null,
-                                        tint = CollegePrimary,
-                                        modifier = Modifier.size(20.dp)
+                                        tint = palette.primary,
+                                        modifier = Modifier.size(19.dp)
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
                                     Text(
                                         text = stringResource(R.string.fee_receipt_attached),
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontWeight = FontWeight.Bold,
                                         fontSize = 14.sp,
-                                        color = Color(0xFF0F172A)
+                                        color = palette.onSurfaceCard
                                     )
                                     Text(
                                         text = stringResource(R.string.fee_receipt_subtext),
                                         fontSize = 12.sp,
-                                        color = Color(0xFF64748B)
+                                        color = palette.textMuted
                                     )
                                 }
                             }
@@ -593,7 +721,7 @@ private fun BusPassIdleContent(
                                     Icon(
                                         imageVector = Icons.Default.Refresh,
                                         contentDescription = stringResource(R.string.replace_receipt),
-                                        tint = CollegePrimary,
+                                        tint = palette.primary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -604,7 +732,7 @@ private fun BusPassIdleContent(
                                     Icon(
                                         imageVector = Icons.Default.Delete,
                                         contentDescription = stringResource(R.string.delete_receipt),
-                                        tint = StatusDangerRed,
+                                        tint = palette.error,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -612,72 +740,80 @@ private fun BusPassIdleContent(
                         }
                     }
                 } else {
-                    // Option to add fee receipt (Clean dashed or outlined card)
                     OutlinedButton(
                         onClick = { receiptPickerLauncher.launch("image/*") },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.2.dp, CollegePrimary.copy(alpha = 0.5f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = CollegePrimary)
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.45f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = palette.surfaceCard,
+                            contentColor = palette.primary
+                        )
                     ) {
                         Icon(
                             imageVector = Icons.Default.ReceiptLong,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
-                            tint = CollegePrimary
+                            tint = palette.primary
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             stringResource(R.string.attach_fee_receipt),
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = CollegePrimary
+                            fontWeight = FontWeight.Bold,
+                            color = palette.primary
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                // Actions: Replace or Delete (Clean modern outline buttons)
+                // Actions: Replace or Delete
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     OutlinedButton(
                         onClick = onRequestReplace,
                         modifier = Modifier
                             .weight(1f)
-                            .height(46.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.2.dp, CollegePrimary.copy(alpha = 0.4f))
+                            .height(48.dp),
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, palette.outlineStrong),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = palette.surfaceCard,
+                            contentColor = palette.primary
+                        )
                     ) {
-                        Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(17.dp), tint = CollegePrimary)
+                        Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(17.dp), tint = palette.primary)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.rescan_pass), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = CollegePrimary)
+                        Text(stringResource(R.string.rescan_pass), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.primary)
                     }
 
                     OutlinedButton(
                         onClick = onRequestDelete,
                         modifier = Modifier
                             .weight(1f)
-                            .height(46.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.2.dp, StatusDangerRed.copy(alpha = 0.4f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusDangerRed)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, palette.error.copy(alpha = 0.4f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = palette.errorTint.copy(alpha = 0.5f),
+                            contentColor = palette.error
+                        )
                     ) {
-                        Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(17.dp), tint = StatusDangerRed)
+                        Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(17.dp), tint = palette.error)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.delete_pass), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = StatusDangerRed)
+                        Text(stringResource(R.string.delete_pass), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.error)
                     }
                 }
 
-                // Delete Receipt Confirmation Dialog
                 if (showDeleteReceiptDialog) {
                     AlertDialog(
                         onDismissRequest = { showDeleteReceiptDialog = false },
-                        icon = { Icon(Icons.Default.Delete, contentDescription = null, tint = StatusDangerRed) },
+                        icon = { Icon(Icons.Default.Delete, contentDescription = null, tint = palette.error) },
                         title = { Text(stringResource(R.string.remove_fee_receipt_title), fontWeight = FontWeight.Bold) },
                         text = {
                             Text(stringResource(R.string.remove_fee_receipt_desc), fontSize = 14.sp)
@@ -688,7 +824,8 @@ private fun BusPassIdleContent(
                                     showDeleteReceiptDialog = false
                                     onDeleteReceipt()
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = StatusDangerRed)
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.error)
                             ) {
                                 Text(stringResource(R.string.remove_action))
                             }
@@ -702,58 +839,106 @@ private fun BusPassIdleContent(
                 }
 
             } else {
-                // PREMIUM EMPTY STATE
-                Spacer(modifier = Modifier.height(24.dp))
+                // SWISS TICKET-STUB EMPTY STATE
+                Spacer(modifier = Modifier.height(10.dp))
+                SwissCard(cornerRadius = 22.dp) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(palette.graphite)
+                                .padding(horizontal = 18.dp, vertical = 16.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "BITM CAMPUS TRANSIT",
+                                        fontFamily = FleetXMonoFamily,
+                                        fontSize = 10.sp,
+                                        color = palette.onGraphite.copy(alpha = 0.7f),
+                                        letterSpacing = 0.7.sp
+                                    )
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Text(
+                                        text = stringResource(R.string.my_bus_pass),
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = palette.onGraphite
+                                    )
+                                }
+                                SwissMonoPill(
+                                    text = stringResource(R.string.pass_status_not_scanned),
+                                    containerColor = palette.onGraphite.copy(alpha = 0.14f),
+                                    contentColor = palette.onGraphite
+                                )
+                            }
+                        }
 
-                // Illustrated Card graphic
-                Box(
-                    modifier = Modifier
-                        .size(96.dp)
-                        .background(CollegePrimary.copy(alpha = 0.10f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Badge,
-                        contentDescription = null,
-                        tint = CollegePrimary,
-                        modifier = Modifier.size(52.dp)
-                    )
-                }
+                        PerforatedTicketDivider(
+                            notchBackgroundColor = palette.surface,
+                            borderColor = palette.outline,
+                            dashColor = palette.outlineStrong
+                        )
 
-                Spacer(modifier = Modifier.height(20.dp))
+                        Column(
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(76.dp)
+                                    .background(palette.primaryTint, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Badge,
+                                    contentDescription = null,
+                                    tint = palette.primary,
+                                    modifier = Modifier.size(38.dp)
+                                )
+                            }
 
-                Text(
-                    text = stringResource(R.string.add_pass_title),
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A)
-                )
+                            Spacer(modifier = Modifier.height(16.dp))
 
-                Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.add_pass_title),
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.onSurfaceCard,
+                                textAlign = TextAlign.Center
+                            )
 
-                Text(
-                    text = stringResource(R.string.add_pass_desc),
-                    fontSize = 14.sp,
-                    color = Color(0xFF64748B),
-                    textAlign = TextAlign.Center,
-                    lineHeight = 21.sp,
-                    modifier = Modifier.padding(horizontal = 20.dp)
-                )
+                            Spacer(modifier = Modifier.height(8.dp))
 
-                Spacer(modifier = Modifier.height(28.dp))
+                            Text(
+                                text = stringResource(R.string.add_pass_desc),
+                                fontSize = 13.sp,
+                                color = palette.textMuted,
+                                textAlign = TextAlign.Center,
+                                lineHeight = 20.sp
+                            )
 
-                Button(
-                    onClick = onStartScan,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp)
-                ) {
-                    Icon(imageVector = Icons.Default.AddAPhoto, contentDescription = null, tint = Color.White)
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(stringResource(R.string.scan_pass_now), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Spacer(modifier = Modifier.height(22.dp))
+
+                            Button(
+                                onClick = onStartScan,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp),
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
+                            ) {
+                                Icon(imageVector = Icons.Default.AddAPhoto, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(stringResource(R.string.scan_pass_now), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            }
+                        }
+                    }
                 }
             }
         }

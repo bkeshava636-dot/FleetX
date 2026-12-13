@@ -34,8 +34,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
 import com.college.bustracker.ui.theme.CollegeBusTrackerTheme
-import com.college.bustracker.ui.theme.CollegeSurface
+import com.college.bustracker.ui.theme.FleetXTheme
+import com.college.bustracker.ui.theme.FleetXThemeController
 
 class MainActivity : ComponentActivity() {
 
@@ -84,9 +89,12 @@ class MainActivity : ComponentActivity() {
         }
 
         com.college.bustracker.util.LocaleHelper.init(this)
+        FleetXThemeController.init(this)
 
         setContent {
             val currentLang by com.college.bustracker.util.LocaleHelper.currentLanguage.collectAsState()
+            val darkOverride by FleetXThemeController.darkOverride.collectAsState()
+            val isDarkTheme = darkOverride ?: isSystemInDarkTheme()
             val localizedContext = androidx.compose.runtime.remember(currentLang) {
                 com.college.bustracker.util.LocaleHelper.getLocalizedContext(this@MainActivity, currentLang)
             }
@@ -103,10 +111,18 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.ui.platform.LocalConfiguration provides localizedConfiguration,
                 androidx.activity.compose.LocalActivityResultRegistryOwner provides this@MainActivity
             ) {
-                CollegeBusTrackerTheme {
+                CollegeBusTrackerTheme(darkTheme = isDarkTheme) {
+                    val palette = FleetXTheme.colors
+                    SideEffect {
+                        window.statusBarColor = palette.surface.toArgb()
+                        window.navigationBarColor = palette.surface.toArgb()
+                        val controller = WindowCompat.getInsetsController(window, window.decorView)
+                        controller.isAppearanceLightStatusBars = !isDarkTheme
+                        controller.isAppearanceLightNavigationBars = !isDarkTheme
+                    }
                     Surface(
                         modifier = Modifier.fillMaxSize(),
-                        color = CollegeSurface
+                        color = palette.surface
                     ) {
                         AppNavHost(studentViewModel = studentViewModel)
 

@@ -72,17 +72,6 @@ object RoadRoutingEngine {
             return@withContext RoadRouteResult(listOf(pt), 0.0, false)
         }
 
-        // 1. If this bus has a recorded travel path (from how the bus actually drives), prioritize it
-        if (!busId.isNullOrBlank()) {
-            try {
-                val realPath = CollegeBusApp.instance.trackingRepository.getCachedTravelPath(busId)
-                if (!realPath.isNullOrEmpty()) {
-                    val roadDist = computeDirectPolylineDistance(realPath)
-                    return@withContext RoadRouteResult(realPath, roadDist, true)
-                }
-            } catch (ignored: Exception) {}
-        }
-
         // Cache key based on stops IDs and coordinates (v2: continue_straight=true)
         val cacheKey = "v2_" + physicalStops.joinToString(";") { "${it.stopId}_${"%.4f".format(it.latitude)}_${"%.4f".format(it.longitude)}" }
         routePathCache[cacheKey]?.let {

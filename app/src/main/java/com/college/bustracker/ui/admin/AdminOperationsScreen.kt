@@ -1,9 +1,11 @@
 package com.college.bustracker.ui.admin
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,14 +26,10 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,11 +51,8 @@ import com.college.bustracker.data.model.Route
 import com.college.bustracker.data.model.TemporaryAssignment
 import com.college.bustracker.data.model.UserProfile
 import com.college.bustracker.data.model.UserRole
-import com.college.bustracker.ui.theme.CollegePrimary
-import com.college.bustracker.ui.theme.CollegeSurface
-import com.college.bustracker.ui.theme.StatusActiveGreen
-import com.college.bustracker.ui.theme.StatusDangerRed
-import com.college.bustracker.ui.theme.StatusWarningOrange
+import com.college.bustracker.ui.common.SwissMonoPill
+import com.college.bustracker.ui.theme.FleetXTheme
 import com.college.bustracker.util.TemporaryDurationHelper
 
 @Composable
@@ -143,9 +139,6 @@ fun AdminOperationsScreen(
     }
 }
 
-/**
- * Operations Hub main screen.
- */
 @Composable
 private fun OperationsHubScreen(
     busesCount: Int,
@@ -154,13 +147,14 @@ private fun OperationsHubScreen(
     activeSwapsCount: Int,
     onNavigate: (String) -> Unit
 ) {
+    val palette = FleetXTheme.colors
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(CollegeSurface)
+            .background(palette.surface)
             .padding(16.dp)
     ) {
-        AdminSectionTitle(title = "OPERATIONS")
+        AdminSectionTitle(title = "FLEET & STAFF OPERATIONS")
 
         AdminMenuRow(
             icon = Icons.Default.DirectionsBus,
@@ -181,7 +175,7 @@ private fun OperationsHubScreen(
             title = "Replacements",
             subtitle = "Temporary driver replacements ($activeReplacementsCount active)",
             badgeCount = activeReplacementsCount,
-            badgeColor = Color(0xFF2563EB),
+            badgeColor = palette.primary,
             onClick = { onNavigate("replacements") }
         )
 
@@ -190,15 +184,12 @@ private fun OperationsHubScreen(
             title = "Bus Swaps",
             subtitle = "Manage temporary bus swaps ($activeSwapsCount active)",
             badgeCount = activeSwapsCount,
-            badgeColor = StatusWarningOrange,
+            badgeColor = palette.warning,
             onClick = { onNavigate("swaps") }
         )
     }
 }
 
-/**
- * Buses Sub-screen: Search, filters, and compact rows with overflow menu.
- */
 @Composable
 private fun BusesSubScreen(
     buses: List<Bus>,
@@ -212,15 +203,22 @@ private fun BusesSubScreen(
     onChangeRouteClick: (Bus) -> Unit,
     onDeleteBusClick: (Bus) -> Unit
 ) {
+    val palette = FleetXTheme.colors
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("All") }
+    val routeNameById = remember(routes) {
+        routes.associateBy({ it.routeId }, { it.name })
+    }
 
-    val filteredBuses = remember(buses, searchQuery, selectedFilter) {
+    val filteredBuses = remember(buses, routes, searchQuery, selectedFilter) {
         buses.filter { bus ->
+            val resolvedRouteName = routeNameById[bus.routeId] ?: ""
             val matchesSearch = searchQuery.isBlank() ||
-                    bus.busNumber.contains(searchQuery, ignoreCase = true) ||
-                    bus.busId.contains(searchQuery, ignoreCase = true) ||
-                    (bus.driverName ?: "").contains(searchQuery, ignoreCase = true)
+                bus.busNumber.contains(searchQuery, ignoreCase = true) ||
+                bus.busId.contains(searchQuery, ignoreCase = true) ||
+                bus.routeId.contains(searchQuery, ignoreCase = true) ||
+                resolvedRouteName.contains(searchQuery, ignoreCase = true) ||
+                (bus.driverName ?: "").contains(searchQuery, ignoreCase = true)
             val matchesFilter = when (selectedFilter) {
                 "Active" -> bus.active
                 "Unassigned" -> bus.driverId.isNullOrBlank()
@@ -233,31 +231,32 @@ private fun BusesSubScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(CollegeSurface)
+            .background(palette.surface)
     ) {
         AdminSubScreenHeader(
             title = "Buses",
-            subtitle = "${filteredBuses.size} of ${buses.size} buses",
+            subtitle = "${filteredBuses.size} OF ${buses.size} BUSES",
             onBack = onBack,
             actions = {
                 Button(
                     onClick = onAddBusClick,
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     modifier = Modifier.padding(end = 4.dp)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.White)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Add Bus", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Add Bus", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         )
 
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
             AdminSearchField(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
-                placeholder = "Search buses by number, route, or driver..."
+                placeholder = "Search buses, routes, drivers..."
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -280,7 +279,8 @@ private fun BusesSubScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 24.dp)
             ) {
                 items(filteredBuses, key = { it.busId }) { bus ->
                     val routeName = routes.find { it.routeId.equals(bus.routeId, ignoreCase = true) }?.name ?: bus.routeId
@@ -297,7 +297,6 @@ private fun BusesSubScreen(
                         onDelete = { onDeleteBusClick(bus) }
                     )
                 }
-                item { Spacer(modifier = Modifier.height(16.dp)) }
             }
         }
     }
@@ -314,18 +313,19 @@ private fun BusCompactRow(
     onChangeRoute: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val palette = FleetXTheme.colors
     var showMenu by remember { mutableStateOf(false) }
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        shape = RoundedCornerShape(14.dp),
+        color = palette.surfaceCard,
+        border = BorderStroke(1.dp, palette.outline),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -336,29 +336,30 @@ private fun BusCompactRow(
                     Text(
                         text = bus.busNumber,
                         fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
                         fontSize = 15.sp,
-                        color = Color(0xFF0F172A)
+                        color = palette.onSurfaceCard
                     )
                     AdminStatusBadge(
-                        text = if (bus.active) "Active" else "Inactive",
+                        text = if (bus.active) "ACTIVE" else "INACTIVE",
                         isActive = bus.active
                     )
                 }
 
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = "Route: $routeName",
-                    fontSize = 12.sp,
-                    color = Color(0xFF475569),
+                    text = routeName,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = palette.onSurfaceCard,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "Driver: $driverName",
                     fontSize = 12.sp,
-                    color = if (driverName != "Unassigned") Color(0xFF0F172A) else Color(0xFF94A3B8),
-                    fontWeight = if (driverName != "Unassigned") FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (driverName != "Unassigned") palette.textMuted else palette.textSubtle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -372,16 +373,17 @@ private fun BusCompactRow(
                     Icon(
                         Icons.Default.MoreVert,
                         contentDescription = "Bus Actions",
-                        tint = Color(0xFF64748B)
+                        tint = palette.textMuted
                     )
                 }
 
                 DropdownMenu(
                     expanded = showMenu,
-                    onDismissRequest = { showMenu = false }
+                    onDismissRequest = { showMenu = false },
+                    containerColor = palette.surfaceCard
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Assign Driver") },
+                        text = { Text("Assign Driver", color = palette.onSurfaceCard) },
                         onClick = {
                             showMenu = false
                             onAssignDriver()
@@ -389,7 +391,7 @@ private fun BusCompactRow(
                     )
                     if (!bus.driverId.isNullOrBlank()) {
                         DropdownMenuItem(
-                            text = { Text("Unassign Driver") },
+                            text = { Text("Unassign Driver", color = palette.onSurfaceCard) },
                             onClick = {
                                 showMenu = false
                                 onUnassignDriver()
@@ -397,21 +399,21 @@ private fun BusCompactRow(
                         )
                     }
                     DropdownMenuItem(
-                        text = { Text("Change Route") },
+                        text = { Text("Change Route", color = palette.onSurfaceCard) },
                         onClick = {
                             showMenu = false
                             onChangeRoute()
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text(if (bus.active) "Set Inactive" else "Set Active") },
+                        text = { Text(if (bus.active) "Set Inactive" else "Set Active", color = palette.onSurfaceCard) },
                         onClick = {
                             showMenu = false
                             onToggleActive()
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Delete Bus", color = StatusDangerRed) },
+                        text = { Text("Delete Bus", color = palette.error) },
                         onClick = {
                             showMenu = false
                             onDelete()
@@ -423,9 +425,6 @@ private fun BusCompactRow(
     }
 }
 
-/**
- * Drivers Sub-screen: Search, filters, and compact rows with overflow menu.
- */
 @Composable
 private fun DriversSubScreen(
     drivers: List<UserProfile>,
@@ -438,15 +437,16 @@ private fun DriversSubScreen(
     onResetPasswordClick: (UserProfile) -> Unit,
     onAssignBusClick: (UserProfile) -> Unit
 ) {
+    val palette = FleetXTheme.colors
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("All") }
 
     val filteredDrivers = remember(drivers, buses, searchQuery, selectedFilter) {
         drivers.filter { it.role == UserRole.DRIVER }.filter { driver ->
             val matchesSearch = searchQuery.isBlank() ||
-                    driver.name.contains(searchQuery, ignoreCase = true) ||
-                    driver.customId.contains(searchQuery, ignoreCase = true) ||
-                    (driver.phoneNumber ?: "").contains(searchQuery)
+                driver.name.contains(searchQuery, ignoreCase = true) ||
+                driver.customId.contains(searchQuery, ignoreCase = true) ||
+                (driver.phoneNumber ?: "").contains(searchQuery)
             val assignedBus = buses.find { it.driverId == driver.uid }
             val matchesFilter = when (selectedFilter) {
                 "Assigned" -> assignedBus != null
@@ -461,31 +461,32 @@ private fun DriversSubScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(CollegeSurface)
+            .background(palette.surface)
     ) {
         AdminSubScreenHeader(
             title = "Drivers",
-            subtitle = "${filteredDrivers.size} of ${drivers.count { it.role == UserRole.DRIVER }} drivers",
+            subtitle = "${filteredDrivers.size} OF ${drivers.count { it.role == UserRole.DRIVER }} DRIVERS",
             onBack = onBack,
             actions = {
                 Button(
                     onClick = onAddDriverClick,
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     modifier = Modifier.padding(end = 4.dp)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.White)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Add Driver", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Add Driver", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         )
 
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
             AdminSearchField(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
-                placeholder = "Search drivers by name, staff ID, or phone..."
+                placeholder = "Search drivers by name, ID, or phone..."
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -508,11 +509,12 @@ private fun DriversSubScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 24.dp)
             ) {
                 items(filteredDrivers, key = { it.uid }) { driver ->
                     val assignedBus = buses.find { it.driverId == driver.uid }
-                    val busLabel = assignedBus?.busNumber ?: "No assigned bus"
+                    val busLabel = assignedBus?.busNumber ?: "UNASSIGNED"
 
                     DriverCompactRow(
                         driver = driver,
@@ -524,7 +526,6 @@ private fun DriversSubScreen(
                         onDelete = { onDeleteDriverClick(driver) }
                     )
                 }
-                item { Spacer(modifier = Modifier.height(16.dp)) }
             }
         }
     }
@@ -540,18 +541,19 @@ private fun DriverCompactRow(
     onResetPassword: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val palette = FleetXTheme.colors
     var showMenu by remember { mutableStateOf(false) }
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        shape = RoundedCornerShape(14.dp),
+        color = palette.surfaceCard,
+        border = BorderStroke(1.dp, palette.outline),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -563,30 +565,25 @@ private fun DriverCompactRow(
                         text = driver.name,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
-                        color = Color(0xFF0F172A)
+                        color = palette.onSurfaceCard
                     )
                     AdminStatusBadge(
-                        text = if (driver.active) "Active" else "Inactive",
+                        text = if (driver.active) "ACTIVE" else "INACTIVE",
                         isActive = driver.active
                     )
                 }
 
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
+                val phoneSuffix = if (!driver.phoneNumber.isNullOrBlank()) " · ${driver.phoneNumber}" else ""
                 Text(
-                    text = "ID: ${driver.customId.ifBlank { "N/A" }} • $assignedBusLabel",
-                    fontSize = 12.sp,
-                    color = Color(0xFF475569),
+                    text = "${driver.customId.ifBlank { "DRV" }} · $assignedBusLabel$phoneSuffix",
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = palette.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (!driver.phoneNumber.isNullOrBlank()) {
-                    Text(
-                        text = "Phone: ${driver.phoneNumber}",
-                        fontSize = 11.sp,
-                        color = Color(0xFF64748B)
-                    )
-                }
             }
 
             Box {
@@ -597,44 +594,45 @@ private fun DriverCompactRow(
                     Icon(
                         Icons.Default.MoreVert,
                         contentDescription = "Driver Actions",
-                        tint = Color(0xFF64748B)
+                        tint = palette.textMuted
                     )
                 }
 
                 DropdownMenu(
                     expanded = showMenu,
-                    onDismissRequest = { showMenu = false }
+                    onDismissRequest = { showMenu = false },
+                    containerColor = palette.surfaceCard
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Edit Details") },
+                        text = { Text("Edit Details", color = palette.onSurfaceCard) },
                         onClick = {
                             showMenu = false
                             onEdit()
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Assign / Change Bus") },
+                        text = { Text("Assign / Change Bus", color = palette.onSurfaceCard) },
                         onClick = {
                             showMenu = false
                             onAssignBus()
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Reset Password") },
+                        text = { Text("Reset Password", color = palette.onSurfaceCard) },
                         onClick = {
                             showMenu = false
                             onResetPassword()
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text(if (driver.active) "Deactivate Driver" else "Activate Driver") },
+                        text = { Text(if (driver.active) "Deactivate Driver" else "Activate Driver", color = palette.onSurfaceCard) },
                         onClick = {
                             showMenu = false
                             onToggleActive()
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Delete Driver", color = StatusDangerRed) },
+                        text = { Text("Delete Driver", color = palette.error) },
                         onClick = {
                             showMenu = false
                             onDelete()
@@ -646,9 +644,6 @@ private fun DriverCompactRow(
     }
 }
 
-/**
- * Replacements Sub-screen: Clean list of temporary replacements with status badges & overflow menu.
- */
 @Composable
 private fun ReplacementsSubScreen(
     replacements: List<TemporaryAssignment>,
@@ -656,6 +651,7 @@ private fun ReplacementsSubScreen(
     onAddReplacementClick: () -> Unit,
     onCancelReplacementClick: (TemporaryAssignment) -> Unit
 ) {
+    val palette = FleetXTheme.colors
     var selectedFilter by remember { mutableStateOf("All") }
     val now = System.currentTimeMillis()
 
@@ -673,22 +669,23 @@ private fun ReplacementsSubScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(CollegeSurface)
+            .background(palette.surface)
     ) {
         AdminSubScreenHeader(
             title = "Temporary Replacements",
-            subtitle = "${filteredReplacements.size} replacements",
+            subtitle = "${filteredReplacements.size} REPLACEMENTS",
             onBack = onBack,
             actions = {
                 Button(
                     onClick = onAddReplacementClick,
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     modifier = Modifier.padding(end = 4.dp)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.White)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("New", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("New", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         )
@@ -712,7 +709,8 @@ private fun ReplacementsSubScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 24.dp)
             ) {
                 items(filteredReplacements, key = { it.assignmentId }) { assignment ->
                     ReplacementCompactRow(
@@ -721,7 +719,6 @@ private fun ReplacementsSubScreen(
                         onCancel = { onCancelReplacementClick(assignment) }
                     )
                 }
-                item { Spacer(modifier = Modifier.height(16.dp)) }
             }
         }
     }
@@ -733,27 +730,28 @@ private fun ReplacementCompactRow(
     now: Long,
     onCancel: () -> Unit
 ) {
+    val palette = FleetXTheme.colors
     var showMenu by remember { mutableStateOf(false) }
     val status = assignment.getStatus()
     val isCancelled = assignment.isCancelled()
     val isActive = assignment.isActive(now)
 
-    val badgeColor = when {
-        isCancelled -> Color(0xFF64748B)
-        isActive -> StatusActiveGreen
-        else -> Color(0xFF2563EB)
+    val (badgeBg, badgeFg) = when {
+        isCancelled -> palette.errorTint to palette.onErrorTint
+        isActive -> palette.successTint to palette.onSuccessTint
+        else -> palette.primaryTint to palette.onPrimaryTint
     }
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        shape = RoundedCornerShape(14.dp),
+        color = palette.surfaceCard,
+        border = BorderStroke(1.dp, palette.outline),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -764,37 +762,32 @@ private fun ReplacementCompactRow(
                     Text(
                         text = assignment.busId,
                         fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
                         fontSize = 15.sp,
-                        color = Color(0xFF0F172A)
+                        color = palette.onSurfaceCard
                     )
-                    Box(
-                        modifier = Modifier
-                            .background(badgeColor.copy(alpha = 0.12f), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = "● $status",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = badgeColor
-                        )
-                    }
+                    SwissMonoPill(
+                        text = status.uppercase(),
+                        containerColor = badgeBg,
+                        contentColor = badgeFg
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
                     text = "${assignment.permanentDriverName} → ${assignment.replacementDriverName}",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF0F172A)
+                    color = palette.onSurfaceCard
                 )
 
                 val windowStr = TemporaryDurationHelper.formatCancelWindow(assignment.startAt, assignment.endAt)
                 Text(
                     text = windowStr,
                     fontSize = 11.sp,
-                    color = Color(0xFF64748B)
+                    fontFamily = FontFamily.Monospace,
+                    color = palette.textMuted
                 )
             }
 
@@ -807,16 +800,17 @@ private fun ReplacementCompactRow(
                         Icon(
                             Icons.Default.MoreVert,
                             contentDescription = "Replacement Actions",
-                            tint = Color(0xFF64748B)
+                            tint = palette.textMuted
                         )
                     }
 
                     DropdownMenu(
                         expanded = showMenu,
-                        onDismissRequest = { showMenu = false }
+                        onDismissRequest = { showMenu = false },
+                        containerColor = palette.surfaceCard
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Cancel Replacement", color = StatusDangerRed) },
+                            text = { Text("Cancel Replacement", color = palette.error) },
                             onClick = {
                                 showMenu = false
                                 onCancel()
@@ -829,9 +823,6 @@ private fun ReplacementCompactRow(
     }
 }
 
-/**
- * Bus Swaps Sub-screen.
- */
 @Composable
 private fun BusSwapsSubScreen(
     swaps: List<BusSwap>,
@@ -839,25 +830,27 @@ private fun BusSwapsSubScreen(
     onAddSwapClick: () -> Unit,
     onCancelSwapClick: (BusSwap) -> Unit
 ) {
+    val palette = FleetXTheme.colors
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(CollegeSurface)
+            .background(palette.surface)
     ) {
         AdminSubScreenHeader(
             title = "Bus Swaps",
-            subtitle = "${swaps.size} total swaps",
+            subtitle = "${swaps.size} TOTAL SWAPS",
             onBack = onBack,
             actions = {
                 Button(
                     onClick = onAddSwapClick,
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     modifier = Modifier.padding(end = 4.dp)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.White)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("New Swap", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("New Swap", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         )
@@ -872,8 +865,9 @@ private fun BusSwapsSubScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(vertical = 10.dp)
             ) {
                 items(swaps, key = { it.swapId }) { swap ->
                     BusSwapCompactRow(
@@ -881,7 +875,6 @@ private fun BusSwapsSubScreen(
                         onCancel = { onCancelSwapClick(swap) }
                     )
                 }
-                item { Spacer(modifier = Modifier.height(16.dp)) }
             }
         }
     }
@@ -892,19 +885,20 @@ private fun BusSwapCompactRow(
     swap: BusSwap,
     onCancel: () -> Unit
 ) {
+    val palette = FleetXTheme.colors
     var showMenu by remember { mutableStateOf(false) }
     val isActive = swap.status == "ACTIVE"
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        shape = RoundedCornerShape(14.dp),
+        color = palette.surfaceCard,
+        border = BorderStroke(1.dp, palette.outline),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -915,8 +909,9 @@ private fun BusSwapCompactRow(
                     Text(
                         text = "${swap.originalBusId} → ${swap.replacementBusId}",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        color = Color(0xFF0F172A)
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 14.sp,
+                        color = palette.onSurfaceCard
                     )
                     AdminStatusBadge(
                         text = swap.status,
@@ -924,12 +919,12 @@ private fun BusSwapCompactRow(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = "Reason: ${swap.message.ifBlank { "Maintenance / operational swap" }}",
+                    text = swap.message.ifBlank { "Maintenance / operational swap" },
                     fontSize = 12.sp,
-                    color = Color(0xFF475569),
+                    color = palette.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -944,16 +939,17 @@ private fun BusSwapCompactRow(
                         Icon(
                             Icons.Default.MoreVert,
                             contentDescription = "Swap Actions",
-                            tint = Color(0xFF64748B)
+                            tint = palette.textMuted
                         )
                     }
 
                     DropdownMenu(
                         expanded = showMenu,
-                        onDismissRequest = { showMenu = false }
+                        onDismissRequest = { showMenu = false },
+                        containerColor = palette.surfaceCard
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Cancel Swap", color = StatusDangerRed) },
+                            text = { Text("Cancel Swap", color = palette.error) },
                             onClick = {
                                 showMenu = false
                                 onCancel()

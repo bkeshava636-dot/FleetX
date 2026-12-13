@@ -56,9 +56,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.college.bustracker.data.model.Bus
 import com.college.bustracker.data.model.BusSwap
 import com.college.bustracker.data.model.Route
-import com.college.bustracker.ui.theme.CollegePrimary
-import com.college.bustracker.ui.theme.StatusActiveGreen
-import com.college.bustracker.ui.theme.StatusDangerRed
+import com.college.bustracker.ui.theme.FleetXTheme
 import com.college.bustracker.util.KolkataTimeFormatter
 
 @Composable
@@ -78,6 +76,7 @@ fun AdminCreateBusSwapDialog(
         onComplete: (Boolean, String?) -> Unit
     ) -> Unit
 ) {
+    val palette = FleetXTheme.colors
     var selectedOriginalBus by remember { mutableStateOf<Bus?>(null) }
     var selectedReplacementBus by remember { mutableStateOf<Bus?>(null) }
     var originalDropdownOpen by remember { mutableStateOf(false) }
@@ -137,8 +136,8 @@ fun AdminCreateBusSwapDialog(
     ) {
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = Color.White,
-            tonalElevation = 6.dp,
+            color = palette.surfaceCard,
+            border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline),
             modifier = Modifier
                 .fillMaxWidth(0.94f)
                 .heightIn(max = 700.dp)
@@ -158,19 +157,19 @@ fun AdminCreateBusSwapDialog(
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
-                                .background(CollegePrimary.copy(alpha = 0.12f), RoundedCornerShape(10.dp)),
+                                .background(palette.primaryTint, RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = CollegePrimary)
+                            Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = palette.primary)
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
-                            Text("New Bus Swap", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B))
-                            Text("Authorize temporary bus substitution", fontSize = 12.sp, color = Color(0xFF64748B))
+                            Text("New Bus Swap", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = palette.onSurfaceCard)
+                            Text("Authorize temporary bus substitution", fontSize = 12.sp, color = palette.textMuted)
                         }
                     }
                     IconButton(onClick = onDismiss, enabled = !isSubmitting) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Color(0xFF64748B))
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = palette.textMuted)
                     }
                 }
 
@@ -178,28 +177,30 @@ fun AdminCreateBusSwapDialog(
 
                 if (errorMessage != null) {
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF2F2)),
-                        shape = RoundedCornerShape(10.dp),
+                        colors = CardDefaults.cardColors(containerColor = palette.errorTint),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, palette.error.copy(alpha = 0.35f)),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 14.dp)
                     ) {
                         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Warning, contentDescription = null, tint = StatusDangerRed, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Warning, contentDescription = null, tint = palette.error, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(errorMessage ?: "", color = StatusDangerRed, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            Text(errorMessage ?: "", color = palette.onErrorTint, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
 
                 // Step 1: Select Original Bus
-                Text("1. Original Bus (To Be Replaced)", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B))
+                Text("1. Original Bus (To Be Replaced)", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.onSurfaceCard)
                 Spacer(modifier = Modifier.height(6.dp))
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = { originalDropdownOpen = true },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -208,11 +209,11 @@ fun AdminCreateBusSwapDialog(
                         ) {
                             Text(
                                 text = selectedOriginalBus?.let { "${it.busNumber} (${it.busId})" } ?: "Select Original Bus",
-                                color = if (selectedOriginalBus != null) Color(0xFF1E293B) else Color(0xFF94A3B8),
+                                color = if (selectedOriginalBus != null) palette.onSurfaceCard else palette.textSubtle,
                                 fontSize = 13.sp,
                                 fontWeight = if (selectedOriginalBus != null) FontWeight.SemiBold else FontWeight.Normal
                             )
-                            Icon(Icons.Default.DirectionsBus, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFF64748B))
+                            Icon(Icons.Default.DirectionsBus, contentDescription = null, modifier = Modifier.size(16.dp), tint = palette.textMuted)
                         }
                     }
                     DropdownMenu(
@@ -244,20 +245,21 @@ fun AdminCreateBusSwapDialog(
 
                 if (matchedRoute != null) {
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text("Assigned Route: ${matchedRoute.name} (${matchedRoute.routeId})", fontSize = 11.sp, color = CollegePrimary, fontWeight = FontWeight.Medium)
+                    Text("Assigned Route: ${matchedRoute.name} (${matchedRoute.routeId})", fontSize = 11.sp, color = palette.primary, fontWeight = FontWeight.Medium)
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Step 2: Select Replacement Bus
-                Text("2. Replacement Bus", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B))
+                Text("2. Replacement Bus", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.onSurfaceCard)
                 Spacer(modifier = Modifier.height(6.dp))
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = { replacementDropdownOpen = true },
                         enabled = selectedOriginalBus != null,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -267,11 +269,11 @@ fun AdminCreateBusSwapDialog(
                             Text(
                                 text = selectedReplacementBus?.let { "${it.busNumber} (${it.busId})" }
                                     ?: if (selectedOriginalBus == null) "Select original bus first" else "Select Replacement Bus",
-                                color = if (selectedReplacementBus != null) Color(0xFF1E293B) else Color(0xFF94A3B8),
+                                color = if (selectedReplacementBus != null) palette.onSurfaceCard else palette.textSubtle,
                                 fontSize = 13.sp,
                                 fontWeight = if (selectedReplacementBus != null) FontWeight.SemiBold else FontWeight.Normal
                             )
-                            Icon(Icons.Default.DirectionsBus, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFF64748B))
+                            Icon(Icons.Default.DirectionsBus, contentDescription = null, modifier = Modifier.size(16.dp), tint = palette.textMuted)
                         }
                     }
                     DropdownMenu(
@@ -300,24 +302,34 @@ fun AdminCreateBusSwapDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Step 3: Scope Selection
-                Text("3. Swap Scope", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B))
+                Text("3. Swap Scope", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.onSurfaceCard)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = scopeType == BusSwap.SCOPE_ALL_STOPS,
                         onClick = { scopeType = BusSwap.SCOPE_ALL_STOPS },
-                        label = { Text("All Stops on Route", fontSize = 12.sp) }
+                        label = { Text("All Stops on Route", fontSize = 12.sp) },
+                        shape = RoundedCornerShape(999.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = palette.primaryTint,
+                            selectedLabelColor = palette.onPrimaryTint
+                        )
                     )
                     FilterChip(
                         selected = scopeType == BusSwap.SCOPE_SELECTED_STOPS,
                         onClick = { scopeType = BusSwap.SCOPE_SELECTED_STOPS },
-                        label = { Text("Selected Stops Only", fontSize = 12.sp) }
+                        label = { Text("Selected Stops Only", fontSize = 12.sp) },
+                        shape = RoundedCornerShape(999.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = palette.primaryTint,
+                            selectedLabelColor = palette.onPrimaryTint
+                        )
                     )
                 }
 
                 if (scopeType == BusSwap.SCOPE_SELECTED_STOPS && matchedRoute != null) {
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Select affected stops:", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF475569))
+                    Text("Select affected stops:", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = palette.textMuted)
                     Spacer(modifier = Modifier.height(4.dp))
                     matchedRoute.stops.forEach { stop ->
                         Row(
@@ -340,7 +352,7 @@ fun AdminCreateBusSwapDialog(
                                 }
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(stop.name, fontSize = 12.sp, color = Color(0xFF1E293B))
+                            Text(stop.name, fontSize = 12.sp, color = palette.onSurfaceCard)
                         }
                     }
                 }
@@ -348,7 +360,7 @@ fun AdminCreateBusSwapDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Step 4: Reason for Swap
-                Text("4. Reason for Swap", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B))
+                Text("4. Reason for Swap", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = palette.onSurfaceCard)
                 Spacer(modifier = Modifier.height(6.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
@@ -359,7 +371,12 @@ fun AdminCreateBusSwapDialog(
                             FilterChip(
                                 selected = selectedReasonPreset == preset,
                                 onClick = { selectedReasonPreset = preset },
-                                label = { Text(preset, fontSize = 11.sp) }
+                                label = { Text(preset, fontSize = 11.sp) },
+                                shape = RoundedCornerShape(999.dp),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = palette.primaryTint,
+                                    selectedLabelColor = palette.onPrimaryTint
+                                )
                             )
                         }
                     }
@@ -371,7 +388,12 @@ fun AdminCreateBusSwapDialog(
                             FilterChip(
                                 selected = selectedReasonPreset == preset,
                                 onClick = { selectedReasonPreset = preset },
-                                label = { Text(preset, fontSize = 11.sp) }
+                                label = { Text(preset, fontSize = 11.sp) },
+                                shape = RoundedCornerShape(999.dp),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = palette.primaryTint,
+                                    selectedLabelColor = palette.onPrimaryTint
+                                )
                             )
                         }
                     }
@@ -384,10 +406,10 @@ fun AdminCreateBusSwapDialog(
                     label = { Text("Additional notes (Optional)", fontSize = 12.sp) },
                     placeholder = { Text("e.g. Bus 12 operating in place of Bus 25 for morning run", fontSize = 12.sp) },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = CollegePrimary,
-                        unfocusedBorderColor = Color(0xFFCBD5E1)
+                        focusedBorderColor = palette.primary,
+                        unfocusedBorderColor = palette.outline
                     )
                 )
 
@@ -396,26 +418,24 @@ fun AdminCreateBusSwapDialog(
                 // Step 5: Summary Review Card
                 if (selectedOriginalBus != null && selectedReplacementBus != null) {
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC)),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(12.dp))
-                            .padding(1.dp)
+                        colors = CardDefaults.cardColors(containerColor = palette.surfaceSubtle),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Info, contentDescription = null, tint = CollegePrimary, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Info, contentDescription = null, tint = palette.primary, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Swap Review Summary", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B))
+                                Text("Swap Review Summary", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.onSurfaceCard)
                             }
                             Spacer(modifier = Modifier.height(8.dp))
-                            Text("• Original Bus: ${selectedOriginalBus?.busNumber} (${selectedOriginalBus?.busId})", fontSize = 12.sp, color = Color(0xFF334155))
-                            Text("• Replacement Bus: ${selectedReplacementBus?.busNumber} (${selectedReplacementBus?.busId})", fontSize = 12.sp, color = StatusActiveGreen, fontWeight = FontWeight.Bold)
-                            Text("• Route: ${matchedRoute?.name ?: "Current route"}", fontSize = 12.sp, color = Color(0xFF334155))
+                            Text("• Original Bus: ${selectedOriginalBus?.busNumber} (${selectedOriginalBus?.busId})", fontSize = 12.sp, color = palette.textMuted)
+                            Text("• Replacement Bus: ${selectedReplacementBus?.busNumber} (${selectedReplacementBus?.busId})", fontSize = 12.sp, color = palette.success, fontWeight = FontWeight.Bold)
+                            Text("• Route: ${matchedRoute?.name ?: "Current route"}", fontSize = 12.sp, color = palette.textMuted)
                             val finalReason = if (customReason.isNotBlank()) "$selectedReasonPreset - $customReason" else selectedReasonPreset
-                            Text("• Reason: $finalReason", fontSize = 12.sp, color = Color(0xFF334155))
-                            Text("• Live GPS: Automatically mapped to replacement bus", fontSize = 12.sp, color = CollegePrimary, fontWeight = FontWeight.Medium)
+                            Text("• Reason: $finalReason", fontSize = 12.sp, color = palette.textMuted)
+                            Text("• Live GPS: Automatically mapped to replacement bus", fontSize = 12.sp, color = palette.primary, fontWeight = FontWeight.Medium)
                         }
                     }
                     Spacer(modifier = Modifier.height(16.dp))
@@ -430,7 +450,7 @@ fun AdminCreateBusSwapDialog(
                         onClick = onDismiss,
                         enabled = !isSubmitting,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(999.dp)
                     ) {
                         Text("Cancel", fontSize = 13.sp)
                     }
@@ -481,8 +501,8 @@ fun AdminCreateBusSwapDialog(
                         },
                         enabled = !isSubmitting && selectedOriginalBus != null && selectedReplacementBus != null,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                     ) {
                         if (isSubmitting) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)

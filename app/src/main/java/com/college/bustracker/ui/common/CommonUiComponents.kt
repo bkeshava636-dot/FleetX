@@ -1,24 +1,38 @@
 package com.college.bustracker.ui.common
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.Button
@@ -27,28 +41,475 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.college.bustracker.R
 import com.college.bustracker.data.model.TrackingDisplayState
-import com.college.bustracker.ui.theme.CollegePrimary
-import com.college.bustracker.ui.theme.StatusActiveGreen
-import com.college.bustracker.ui.theme.StatusDangerRed
-import com.college.bustracker.ui.theme.StatusGreenContainer
-import com.college.bustracker.ui.theme.StatusNeutralGray
-import com.college.bustracker.ui.theme.StatusWarningContainer
-import com.college.bustracker.ui.theme.StatusWarningOrange
+import com.college.bustracker.ui.theme.FleetXMonoFamily
+import com.college.bustracker.ui.theme.FleetXTheme
+import com.college.bustracker.ui.theme.FleetXThemeController
+
+/**
+ * Swiss Transit elevated card with crisp 1.dp outline and zero noisy shadows.
+ */
+@Composable
+fun SwissCard(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 20.dp,
+    containerColor: Color = FleetXTheme.colors.surfaceCard,
+    borderColor: Color = FleetXTheme.colors.outline,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    if (onClick != null) {
+        Card(
+            onClick = onClick,
+            modifier = modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(cornerRadius),
+            colors = CardDefaults.cardColors(containerColor = containerColor),
+            border = BorderStroke(1.dp, borderColor),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            content = content
+        )
+    } else {
+        Card(
+            modifier = modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(cornerRadius),
+            colors = CardDefaults.cardColors(containerColor = containerColor),
+            border = BorderStroke(1.dp, borderColor),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            content = content
+        )
+    }
+}
+
+/**
+ * Monospace pill tag with tabular numerals matching Swiss Transit departure-board styling.
+ */
+@Composable
+fun SwissMonoPill(
+    text: String,
+    containerColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+    borderColor: Color? = null,
+    leadingDotColor: Color? = null
+) {
+    Row(
+        modifier = modifier
+            .background(containerColor, RoundedCornerShape(999.dp))
+            .then(
+                if (borderColor != null) Modifier.border(1.dp, borderColor, RoundedCornerShape(999.dp)) else Modifier
+            )
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        if (leadingDotColor != null) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .background(leadingDotColor, CircleShape)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+        }
+        Text(
+            text = text,
+            color = contentColor,
+            fontFamily = FleetXMonoFamily,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            style = FleetXMotion.TabularTextStyle,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+
+/**
+ * Quick Swiss Theme toggle button for Light/Dark switching.
+ */
+@Composable
+fun SwissThemeToggleButton(
+    modifier: Modifier = Modifier,
+    containerColor: Color = FleetXTheme.colors.surfaceCard,
+    contentColor: Color = if (FleetXTheme.colors.isDark) Color(0xFFFBBF24) else FleetXTheme.colors.graphite,
+    borderColor: Color = FleetXTheme.colors.outlineStrong
+) {
+    val context = LocalContext.current
+    val palette = FleetXTheme.colors
+    val icon = if (palette.isDark) Icons.Default.LightMode else Icons.Default.DarkMode
+    val desc = if (palette.isDark) "Switch to light theme" else "Switch to dark theme"
+    Box(
+        modifier = modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(containerColor, CircleShape)
+            .border(1.dp, borderColor, CircleShape)
+            .clickable { FleetXThemeController.toggle(context, palette.isDark) },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = desc,
+            tint = contentColor,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+/**
+ * Compact Language pill button (`EN` / `ಕನ್ನಡ`).
+ */
+@Composable
+fun SwissLanguageChip(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    containerColor: Color = FleetXTheme.colors.surfaceCard,
+    contentColor: Color = FleetXTheme.colors.primary,
+    borderColor: Color = FleetXTheme.colors.outlineStrong
+) {
+    val isKn = com.college.bustracker.util.LocaleHelper.isKannada()
+    Row(
+        modifier = modifier
+            .height(38.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(containerColor, RoundedCornerShape(999.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Default.Language,
+            contentDescription = "Language",
+            tint = contentColor,
+            modifier = Modifier.size(15.dp)
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = if (isKn) "ಕನ್ನಡ" else "EN",
+            color = contentColor,
+            fontFamily = FleetXMonoFamily,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+/**
+ * Perforated ticket-stub horizontal divider with semicircular side cutouts.
+ */
+@Composable
+fun PerforatedTicketDivider(
+    modifier: Modifier = Modifier,
+    notchBackgroundColor: Color = FleetXTheme.colors.surface,
+    borderColor: Color = FleetXTheme.colors.outline,
+    dashColor: Color = FleetXTheme.colors.outlineStrong
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(26.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxWidth().height(26.dp)) {
+            val midY = size.height / 2f
+            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f)
+            drawLine(
+                color = dashColor,
+                start = Offset(24.dp.toPx(), midY),
+                end = Offset(size.width - 24.dp.toPx(), midY),
+                strokeWidth = 1.5.dp.toPx(),
+                pathEffect = dashEffect
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 13.dp, height = 24.dp)
+                    .background(
+                        notchBackgroundColor,
+                        RoundedCornerShape(topEnd = 999.dp, bottomEnd = 999.dp)
+                    )
+                    .border(
+                        1.dp,
+                        borderColor,
+                        RoundedCornerShape(topEnd = 999.dp, bottomEnd = 999.dp)
+                    )
+            )
+            Box(
+                modifier = Modifier
+                    .size(width = 13.dp, height = 24.dp)
+                    .background(
+                        notchBackgroundColor,
+                        RoundedCornerShape(topStart = 999.dp, bottomStart = 999.dp)
+                    )
+                    .border(
+                        1.dp,
+                        borderColor,
+                        RoundedCornerShape(topStart = 999.dp, bottomStart = 999.dp)
+                    )
+            )
+        }
+    }
+}
+
+/**
+ * Compact 4-stop horizontal live route progress strip matching Swiss Transit reference.
+ */
+data class RouteStripNode(
+    val orderLabel: String,
+    val shortName: String,
+    val isActive: Boolean = false,
+    val isPassed: Boolean = false
+)
+
+@Composable
+fun HorizontalRouteStrip(
+    routeTitle: String,
+    progressFraction: Float,
+    nodes: List<RouteStripNode>,
+    modifier: Modifier = Modifier
+) {
+    if (nodes.isEmpty()) return
+    val palette = FleetXTheme.colors
+    val clamped = progressFraction.coerceIn(0f, 1f)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(palette.surfaceCard, RoundedCornerShape(16.dp))
+            .border(1.dp, palette.outline, RoundedCornerShape(16.dp))
+            .padding(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "LIVE ROUTE STRIP",
+                fontFamily = FleetXMonoFamily,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                color = palette.textMuted,
+                letterSpacing = 0.6.sp
+            )
+            Text(
+                text = routeTitle,
+                fontFamily = FleetXMonoFamily,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.primary,
+                style = FleetXMotion.TabularTextStyle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 8.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Box(modifier = Modifier.fillMaxWidth()) {
+            // Track line running horizontally behind the node dots
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 28.dp)
+                    .padding(top = 4.dp)
+                    .height(4.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .background(palette.outline, RoundedCornerShape(999.dp))
+                )
+                if (clamped > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(clamped)
+                            .height(4.dp)
+                            .background(palette.primary, RoundedCornerShape(999.dp))
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                nodes.forEach { node ->
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        val dotColor = when {
+                            node.isActive -> palette.primary
+                            node.isPassed -> palette.primary.copy(alpha = 0.7f)
+                            else -> palette.outlineStrong
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .background(
+                                    if (node.isActive) palette.primary.copy(alpha = 0.24f) else palette.surfaceCard,
+                                    CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(if (node.isActive) 8.dp else 7.dp)
+                                    .background(dotColor, CircleShape)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "${node.orderLabel} ${node.shortName}",
+                            fontFamily = FleetXMonoFamily,
+                            fontSize = 10.sp,
+                            fontWeight = if (node.isActive) FontWeight.Bold else FontWeight.Medium,
+                            color = if (node.isActive) palette.primary else palette.textSubtle,
+                            style = FleetXMotion.TabularTextStyle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Floating pill commuter dock matching the Swiss Transit 4-tab layout.
+ */
+data class DockTabItem(
+    val label: String,
+    val icon: ImageVector,
+    val badgeCount: Int = 0
+)
+
+@Composable
+fun FloatingCommuterDock(
+    tabs: List<DockTabItem>,
+    selectedIndex: Int,
+    onSelectTab: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = FleetXTheme.colors
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(999.dp),
+            color = if (palette.isDark) palette.surfaceCard.copy(alpha = 0.96f) else Color.White.copy(alpha = 0.96f),
+            border = BorderStroke(1.dp, palette.outline),
+            shadowElevation = 10.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(4.dp)
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tabs.forEachIndexed { index, item ->
+                    val isSelected = selectedIndex == index
+                    val bgColor by animateColorAsState(
+                        targetValue = if (isSelected) palette.primary else Color.Transparent,
+                        animationSpec = tween(durationMillis = 150),
+                        label = "dockBg"
+                    )
+                    val contentColor by animateColorAsState(
+                        targetValue = if (isSelected) Color.White else palette.textMuted,
+                        animationSpec = tween(durationMillis = 150),
+                        label = "dockFg"
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(bgColor, RoundedCornerShape(999.dp))
+                            .selectable(
+                                selected = isSelected,
+                                role = Role.Tab,
+                                onClick = { onSelectTab(index) }
+                            )
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Box(contentAlignment = Alignment.TopEnd) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = item.label,
+                                    tint = contentColor,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                if (item.badgeCount > 0 && !isSelected) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .background(palette.error, CircleShape)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = item.label,
+                                color = contentColor,
+                                fontSize = 11.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 /**
  * Reusable accessible status badge pairing color, icon, and text.
@@ -59,28 +520,29 @@ fun StatusBadge(
     modifier: Modifier = Modifier,
     customText: String? = null
 ) {
+    val palette = FleetXTheme.colors
     val (bgColor, textColor, icon, defaultText) = when (state) {
         TrackingDisplayState.ACTIVE -> Quad(
-            StatusGreenContainer,
-            StatusActiveGreen,
+            palette.successTint,
+            if (palette.isDark) palette.onSuccessTint else palette.success,
             Icons.Default.CheckCircle,
             stringResource(R.string.status_live_now)
         )
         TrackingDisplayState.WAITING_FOR_GPS -> Quad(
-            StatusWarningContainer,
-            StatusWarningOrange,
+            palette.warningTint,
+            if (palette.isDark) palette.onWarningTint else palette.warning,
             Icons.Default.GpsFixed,
             stringResource(R.string.status_waiting_for_gps)
         )
         TrackingDisplayState.STALE -> Quad(
-            Color(0xFFFFEDD5),
-            Color(0xFFC2410C),
+            palette.warningTint,
+            if (palette.isDark) palette.onWarningTint else palette.warning,
             Icons.Default.History,
             stringResource(R.string.status_location_outdated)
         )
         TrackingDisplayState.INACTIVE -> Quad(
-            Color(0xFFF1F5F9),
-            StatusNeutralGray,
+            palette.surfaceSubtle,
+            palette.textMuted,
             Icons.Default.DirectionsBus,
             stringResource(R.string.status_not_tracking)
         )
@@ -88,7 +550,7 @@ fun StatusBadge(
 
     Row(
         modifier = modifier
-            .background(bgColor, RoundedCornerShape(20.dp))
+            .background(bgColor, RoundedCornerShape(999.dp))
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
@@ -97,14 +559,16 @@ fun StatusBadge(
             imageVector = icon,
             contentDescription = null,
             tint = textColor,
-            modifier = Modifier.size(14.dp)
+            modifier = Modifier.size(13.dp)
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(5.dp))
         Text(
             text = customText ?: defaultText,
             color = textColor,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
+            fontFamily = FleetXMonoFamily,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            style = FleetXMotion.TabularTextStyle,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis
@@ -122,14 +586,19 @@ fun NetworkBadge(
     isOnline: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val bgColor = if (isOnline) StatusGreenContainer else Color(0xFFFEE2E2)
-    val textColor = if (isOnline) StatusActiveGreen else StatusDangerRed
+    val palette = FleetXTheme.colors
+    val bgColor = if (isOnline) palette.successTint else palette.errorTint
+    val textColor = if (isOnline) {
+        if (palette.isDark) palette.onSuccessTint else palette.success
+    } else {
+        if (palette.isDark) palette.onErrorTint else palette.error
+    }
     val icon = if (isOnline) Icons.Default.Wifi else Icons.Default.WifiOff
     val text = if (isOnline) stringResource(R.string.network_online) else stringResource(R.string.network_offline)
 
     Row(
         modifier = modifier
-            .background(bgColor, RoundedCornerShape(20.dp))
+            .background(bgColor, RoundedCornerShape(999.dp))
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -143,7 +612,8 @@ fun NetworkBadge(
         Text(
             text = text,
             color = textColor,
-            fontSize = 12.sp,
+            fontFamily = FleetXMonoFamily,
+            fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             softWrap = false,
@@ -160,11 +630,10 @@ fun LoadingCard(
     message: String,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    val palette = FleetXTheme.colors
+    SwissCard(
+        modifier = modifier,
+        cornerRadius = 18.dp
     ) {
         Row(
             modifier = Modifier
@@ -176,14 +645,14 @@ fun LoadingCard(
             CircularProgressIndicator(
                 modifier = Modifier.size(22.dp),
                 strokeWidth = 2.5.dp,
-                color = CollegePrimary
+                color = palette.primary
             )
             Spacer(modifier = Modifier.width(14.dp))
             Text(
                 text = message,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
-                color = Color(0xFF475569)
+                color = palette.textMuted
             )
         }
     }
@@ -201,11 +670,10 @@ fun EmptyStateCard(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    val palette = FleetXTheme.colors
+    SwissCard(
+        modifier = modifier,
+        cornerRadius = 20.dp
     ) {
         Column(
             modifier = Modifier
@@ -216,13 +684,13 @@ fun EmptyStateCard(
             Box(
                 modifier = Modifier
                     .size(56.dp)
-                    .background(Color(0xFFF1F5F9), CircleShape),
+                    .background(palette.primaryTint, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = Color(0xFF94A3B8),
+                    tint = palette.primary,
                     modifier = Modifier.size(28.dp)
                 )
             }
@@ -231,14 +699,14 @@ fun EmptyStateCard(
                 text = title,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF1E293B),
+                color = palette.onSurfaceCard,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = description,
                 fontSize = 13.sp,
-                color = Color(0xFF64748B),
+                color = palette.textMuted,
                 textAlign = TextAlign.Center,
                 lineHeight = 18.sp
             )
@@ -246,8 +714,9 @@ fun EmptyStateCard(
                 Spacer(modifier = Modifier.height(16.dp))
                 Button(
                     onClick = onAction,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
                 ) {
                     Text(text = actionLabel, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
@@ -266,6 +735,7 @@ fun SectionHeader(
     modifier: Modifier = Modifier,
     action: (@Composable () -> Unit)? = null
 ) {
+    val palette = FleetXTheme.colors
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -279,14 +749,14 @@ fun SectionHeader(
         ) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
-                    .background(CollegePrimary.copy(alpha = 0.1f), RoundedCornerShape(8.dp)),
+                    .size(30.dp)
+                    .background(palette.primaryTint, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = CollegePrimary,
+                    tint = palette.primary,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -295,7 +765,7 @@ fun SectionHeader(
                 text = title,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF0F172A),
+                color = palette.onSurfaceCard,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

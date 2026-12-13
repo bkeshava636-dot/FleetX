@@ -90,10 +90,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import com.college.bustracker.ui.common.NetworkBadge
 import com.college.bustracker.ui.common.SectionHeader
+import com.college.bustracker.ui.common.SwissCard
+import com.college.bustracker.ui.common.SwissLanguageChip
+import com.college.bustracker.ui.common.SwissMonoPill
+import com.college.bustracker.ui.common.SwissThemeToggleButton
 import com.college.bustracker.ui.theme.CollegePrimary
 import com.college.bustracker.ui.theme.CollegeSurface
+import com.college.bustracker.ui.theme.FleetXMonoFamily
+import com.college.bustracker.ui.theme.FleetXTheme
 import com.college.bustracker.ui.theme.StatusActiveGreen
 import com.college.bustracker.ui.theme.StatusDangerRed
 import com.college.bustracker.ui.theme.StatusWarningOrange
@@ -343,81 +352,168 @@ fun DriverHomeScreen(
     val nextSessionText = remember(operatingSchedule) {
         ScheduleHelper.getNextSessionDescription(operatingSchedule)
     }
+    val palette = FleetXTheme.colors
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(CollegeSurface)
+            .background(palette.surface)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 18.dp)
+            .navigationBarsPadding()
     ) {
-        // Driver Header
-        Row(
+        // Dark Navy Swiss Driver Cockpit Header with Embedded Assigned Bus Strip
+        Surface(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            color = palette.graphite,
+            shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.driver_console_title),
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF0F172A),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = stringResource(R.string.driver_console_subtitle) +
-                        (publicationMarker?.academicYear?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
-                    fontSize = 12.sp,
-                    color = Color(0xFF64748B),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
             ) {
-                OutlinedButton(
-                    onClick = { showLanguageDialog = true },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF0F766E)),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Language,
-                        contentDescription = "Language",
-                        modifier = Modifier.size(13.dp),
-                        tint = Color(0xFF0F766E)
-                    )
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Text(
-                        text = if (com.college.bustracker.util.LocaleHelper.isKannada()) "ಕನ್ನಡ" else "EN",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.driver_console_title),
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = palette.onGraphite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = stringResource(R.string.driver_console_subtitle) +
+                                (publicationMarker?.academicYear?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
+                            fontFamily = FleetXMonoFamily,
+                            fontSize = 10.sp,
+                            color = palette.onGraphite.copy(alpha = 0.72f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SwissThemeToggleButton(
+                            containerColor = palette.onGraphite.copy(alpha = 0.12f),
+                            contentColor = palette.onGraphite,
+                            borderColor = palette.onGraphite.copy(alpha = 0.22f)
+                        )
+                        SwissLanguageChip(
+                            onClick = { showLanguageDialog = true },
+                            containerColor = palette.onGraphite.copy(alpha = 0.12f),
+                            contentColor = palette.onGraphite,
+                            borderColor = palette.onGraphite.copy(alpha = 0.22f)
+                        )
+                        Button(
+                            onClick = onLogout,
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.onGraphite.copy(alpha = 0.12f),
+                                contentColor = palette.onGraphite
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.height(38.dp)
+                        ) {
+                            Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(13.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.logout),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
                 }
 
-                OutlinedButton(
-                    onClick = onLogout,
-                    shape = RoundedCornerShape(10.dp)
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Embedded Assigned Bus & Route Cockpit Strip
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = palette.onGraphite.copy(alpha = 0.10f),
+                    border = BorderStroke(1.dp, palette.onGraphite.copy(alpha = 0.14f))
                 ) {
-                    Text(
-                        text = stringResource(R.string.logout),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF334155),
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .background(palette.primary, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DirectionsBus,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = bus?.busNumber ?: stringResource(R.string.no_bus_assigned),
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = palette.onGraphite,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.route_prefix,
+                                        route?.name ?: if (bus != null) "Route ${bus?.routeId}" else stringResource(R.string.unassigned_route)
+                                    ),
+                                    fontSize = 12.sp,
+                                    color = palette.onGraphite.copy(alpha = 0.78f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        SwissMonoPill(
+                            text = when {
+                                isTrackingLive -> "LIVE"
+                                assignmentStatus == com.college.bustracker.data.model.DriverAssignmentStatus.TEMPORARY_ASSIGNMENT -> "TEMP"
+                                assignmentStatus == com.college.bustracker.data.model.DriverAssignmentStatus.ACTIVE -> "ASSIGNED"
+                                else -> assignmentStatus.name.take(8)
+                            },
+                            containerColor = if (isTrackingLive) palette.success else palette.onGraphite.copy(alpha = 0.14f),
+                            contentColor = Color.White,
+                            leadingDotColor = if (isTrackingLive) Color.White else null
+                        )
+                    }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
 
         if (assignmentStatus != com.college.bustracker.data.model.DriverAssignmentStatus.ACTIVE) {
             val statusMessage = when (assignmentStatus) {
@@ -810,61 +906,14 @@ fun DriverHomeScreen(
             Spacer(modifier = Modifier.height(14.dp))
         }
 
-        // Assigned Bus & Route Summary Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-        ) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .background(CollegePrimary.copy(alpha = 0.1f), RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DirectionsBus,
-                            contentDescription = null,
-                            tint = CollegePrimary,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column {
-                        Text(
-                            text = bus?.busNumber ?: stringResource(R.string.no_bus_assigned),
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0F172A)
-                        )
-                        Text(
-                            text = stringResource(
-                                R.string.route_prefix,
-                                route?.name ?: if (bus != null) "Route ${bus?.routeId}" else stringResource(R.string.unassigned_route)
-                            ),
-                            fontSize = 13.sp,
-                            color = Color(0xFF64748B),
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
         // Live Tracking HUD (when active)
         if (isTrackingLive) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFECFDF5)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            SwissCard(
+                cornerRadius = 20.dp,
+                containerColor = palette.successTint,
+                borderColor = palette.success.copy(alpha = 0.4f)
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
+                Column(modifier = Modifier.padding(18.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -876,80 +925,80 @@ fun DriverHomeScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(12.dp)
-                                    .background(StatusActiveGreen, CircleShape)
+                                    .size(10.dp)
+                                    .background(palette.success, CircleShape)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = stringResource(R.string.live_tracking_in_progress),
                                 fontWeight = FontWeight.ExtraBold,
-                                color = StatusActiveGreen,
+                                color = palette.onSuccessTint,
                                 fontSize = 14.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
+                        SwissMonoPill(
                             text = bus?.busNumber ?: "",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                            color = Color(0xFF065F46),
-                            maxLines = 1,
-                            softWrap = false
+                            containerColor = palette.success,
+                            contentColor = Color.White
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Default.GpsFixed,
                                 contentDescription = null,
-                                tint = if (gpsStatus == "Locked") StatusActiveGreen else StatusWarningOrange,
+                                tint = if (gpsStatus == "Locked") palette.success else palette.warning,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = stringResource(R.string.gps_label, gpsStatus),
-                                fontSize = 13.sp,
+                                fontFamily = FleetXMonoFamily,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF1E293B)
+                                color = palette.onSuccessTint
                             )
                         }
 
                         NetworkBadge(isOnline = isInternet)
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
                         text = stringResource(R.string.last_gps_broadcast, lastUpdateText),
-                        fontSize = 12.sp,
-                        color = Color(0xFF065F46)
+                        fontFamily = FleetXMonoFamily,
+                        style = FleetXMotion.TabularTextStyle,
+                        fontSize = 11.sp,
+                        color = palette.onSuccessTint
                     )
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
                     Button(
                         onClick = { showStopConfirmationDialog = true },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = StatusDangerRed)
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.error)
                     ) {
                         Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.stop_tracking_off),
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.5.sp
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -958,12 +1007,7 @@ fun DriverHomeScreen(
         }
 
         // AUTO TRACKING Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-        ) {
+        SwissCard(cornerRadius = 18.dp) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -975,12 +1019,12 @@ fun DriverHomeScreen(
                             text = stringResource(R.string.auto_scheduled_tracking),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0F172A)
+                            color = palette.onSurfaceCard
                         )
                         Text(
                             text = if (isAutoTracking) stringResource(R.string.auto_tracking_arming) else stringResource(R.string.auto_tracking_inactive),
                             fontSize = 12.sp,
-                            color = if (isAutoTracking) StatusActiveGreen else Color(0xFF64748B),
+                            color = if (isAutoTracking) palette.success else palette.textMuted,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -1013,7 +1057,7 @@ fun DriverHomeScreen(
                         },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
-                            checkedTrackColor = StatusActiveGreen
+                            checkedTrackColor = palette.success
                         )
                     )
                 }
@@ -1024,21 +1068,21 @@ fun DriverHomeScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Color(0xFFFEF3C7), RoundedCornerShape(10.dp))
+                                .background(palette.warningTint, RoundedCornerShape(12.dp))
                                 .padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Warning,
                                 contentDescription = null,
-                                tint = Color(0xFFB45309),
+                                tint = palette.onWarningTint,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = stringResource(R.string.requires_bg_location),
                                 fontSize = 11.sp,
-                                color = Color(0xFF92400E),
+                                color = palette.onWarningTint,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.weight(1f)
                             )
@@ -1046,7 +1090,7 @@ fun DriverHomeScreen(
                                 onClick = { showBackgroundLocationDialog = true },
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) {
-                                Text(stringResource(R.string.fix_button), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB45309))
+                                Text(stringResource(R.string.fix_button), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = palette.onWarningTint)
                             }
                         }
                     }
@@ -1057,21 +1101,24 @@ fun DriverHomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFFF8FAFC), RoundedCornerShape(10.dp))
+                        .background(palette.surface, RoundedCornerShape(12.dp))
+                        .border(1.dp, palette.outline, RoundedCornerShape(12.dp))
                         .padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Schedule,
                         contentDescription = null,
-                        tint = Color(0xFF64748B),
+                        tint = palette.textMuted,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = nextSessionText,
+                        fontFamily = FleetXMonoFamily,
+                        style = FleetXMotion.TabularTextStyle,
                         fontSize = 12.sp,
-                        color = Color(0xFF334155),
+                        color = palette.onSurfaceCard,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -1096,14 +1143,10 @@ fun DriverHomeScreen(
 
         // MANUAL TRACKING / OVERRIDE Card (when not currently live)
         if (!isTrackingLive) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (isWindowOverriddenOff) Color(0xFFFFFBEB) else Color.White
-                ),
-                border = if (isWindowOverriddenOff) BorderStroke(1.dp, Color(0xFFFDE68A)) else null,
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            SwissCard(
+                cornerRadius = 18.dp,
+                containerColor = if (isWindowOverriddenOff) palette.warningTint else palette.surfaceCard,
+                borderColor = if (isWindowOverriddenOff) palette.warning.copy(alpha = 0.4f) else palette.outline
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     SectionHeader(
@@ -1121,7 +1164,7 @@ fun DriverHomeScreen(
                             stringResource(R.string.manual_dispatch_desc)
                         },
                         fontSize = 12.sp,
-                        color = if (isWindowOverriddenOff) Color(0xFF92400E) else Color(0xFF64748B),
+                        color = if (isWindowOverriddenOff) palette.onWarningTint else palette.textMuted,
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
 
@@ -1145,14 +1188,14 @@ fun DriverHomeScreen(
                         enabled = !isReplacedNow,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp),
-                        shape = RoundedCornerShape(12.dp),
+                            .height(50.dp),
+                        shape = RoundedCornerShape(999.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isReplacedNow) Color(0xFF94A3B8) else if (isWindowOverriddenOff) Color(0xFFD97706) else CollegePrimary,
-                            disabledContainerColor = Color(0xFFE2E8F0)
+                            containerColor = if (isReplacedNow) palette.textSubtle else if (isWindowOverriddenOff) palette.warning else palette.primary,
+                            disabledContainerColor = palette.outline
                         )
                     ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = when {
@@ -1163,7 +1206,7 @@ fun DriverHomeScreen(
                             },
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.5.sp
+                            color = Color.White
                         )
                     }
                 }
@@ -1172,12 +1215,7 @@ fun DriverHomeScreen(
         }
 
         // BUS SWAP Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-        ) {
+        SwissCard(cornerRadius = 18.dp) {
             Column(modifier = Modifier.padding(18.dp)) {
                 SectionHeader(
                     title = stringResource(R.string.vehicle_substitution),
@@ -1186,20 +1224,23 @@ fun DriverHomeScreen(
                 Text(
                     text = stringResource(R.string.vehicle_substitution_desc),
                     fontSize = 12.sp,
-                    color = Color(0xFF64748B),
+                    color = palette.textMuted,
                     modifier = Modifier.padding(vertical = 8.dp)
                 )
 
                 if (activeSwaps.isNotEmpty()) {
+                    val yesterdayIso = remember(todayIso) {
+                        runCatching { java.time.LocalDate.parse(todayIso).minusDays(1).toString() }.getOrNull()
+                    }
                     activeSwaps.forEach { s ->
                         val isOld = s.date.isNotBlank() && s.date != todayIso
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 8.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF3C7)),
-                            border = if (isOld) BorderStroke(1.dp, Color(0xFFF59E0B)) else null
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = palette.warningTint),
+                            border = BorderStroke(1.dp, if (isOld) palette.error else palette.warning.copy(alpha = 0.4f))
                         ) {
                             Row(
                                 modifier = Modifier.padding(12.dp),
@@ -1208,7 +1249,7 @@ fun DriverHomeScreen(
                                 Icon(
                                     imageVector = Icons.Default.Warning,
                                     contentDescription = null,
-                                    tint = StatusWarningOrange,
+                                    tint = palette.warning,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
@@ -1218,24 +1259,23 @@ fun DriverHomeScreen(
                                             text = "${bus?.busNumber ?: s.originalBusId}  ➔  ${s.replacementBusId}",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.sp,
-                                            color = Color(0xFF92400E)
+                                            color = palette.onWarningTint
                                         )
                                         if (isOld) {
                                             Spacer(Modifier.width(6.dp))
-                                            Box(
-                                                modifier = Modifier
-                                                    .background(Color(0xFFDC2626), RoundedCornerShape(4.dp))
-                                                    .padding(horizontal = 4.dp, vertical = 1.dp)
-                                            ) {
-                                                Text("From Yesterday", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                            }
+                                            val oldDateBadge = if (s.date == yesterdayIso) "YESTERDAY" else "FROM ${s.date}"
+                                            SwissMonoPill(
+                                                text = oldDateBadge,
+                                                containerColor = palette.error,
+                                                contentColor = Color.White
+                                            )
                                         }
                                     }
                                     val scopeSummary = if (s.scopeType == BusSwap.SCOPE_ALL_STOPS || s.affectedStopIds.isEmpty()) "All route stops" else "${s.affectedStopIds.size} stop(s)"
                                     Text(
                                         text = "Scope: $scopeSummary",
                                         fontSize = 11.sp,
-                                        color = Color(0xFF78350F)
+                                        color = palette.onWarningTint
                                     )
                                 }
                             }
@@ -1245,19 +1285,21 @@ fun DriverHomeScreen(
 
                 OutlinedButton(
                     onClick = onNavigateToSwap,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, palette.outlineStrong),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = palette.surface)
                 ) {
-                    Icon(Icons.Default.Cached, contentDescription = null, tint = CollegePrimary)
+                    Icon(Icons.Default.Cached, contentDescription = null, tint = palette.primary)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = if (activeSwaps.isNotEmpty()) "${activeSwaps.size} Active Swap(s) • Manage or Add" else stringResource(R.string.report_bus_swap),
                         fontWeight = FontWeight.Bold,
-                        color = CollegePrimary,
+                        color = palette.primary,
                         fontSize = 13.sp
                     )
                     Spacer(modifier = Modifier.weight(1f))
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = CollegePrimary)
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = palette.primary)
                 }
             }
         }
@@ -1283,13 +1325,9 @@ fun DriverHomeScreen(
         Spacer(modifier = Modifier.height(14.dp))
 
         // PROPOSE NEW STOP / SAVE STOP Card
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fleetXCardMotion(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        SwissCard(
+            modifier = Modifier.fleetXCardMotion(),
+            cornerRadius = 18.dp
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 SectionHeader(
@@ -1299,7 +1337,7 @@ fun DriverHomeScreen(
                 Text(
                     text = stringResource(R.string.propose_stop_desc),
                     fontSize = 12.sp,
-                    color = Color(0xFF64748B),
+                    color = palette.textMuted,
                     modifier = Modifier.padding(vertical = 8.dp)
                 )
 
@@ -1320,8 +1358,8 @@ fun DriverHomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488))
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.success)
                 ) {
                     if (isCapturingLocation) {
                         CircularProgressIndicator(
@@ -1332,31 +1370,32 @@ fun DriverHomeScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(stringResource(R.string.acquiring_gps_fix), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     } else {
-                        Icon(Icons.Default.Place, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Place, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.save_stop_current_location),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.5.sp
+                            color = Color.White
                         )
                     }
                 }
 
                 if ((route?.stops?.isNotEmpty() == true)) {
                     Spacer(modifier = Modifier.height(10.dp))
-                    androidx.compose.material3.OutlinedButton(
+                    OutlinedButton(
                         onClick = { showVerifyStopDialog = true },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(44.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color(0xFF0D9488))
+                            .height(46.dp),
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, palette.outlineStrong),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = palette.surface)
                     ) {
                         Icon(
                             Icons.Default.LocationOn,
                             contentDescription = null,
-                            tint = Color(0xFF0D9488),
+                            tint = palette.primary,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -1364,7 +1403,7 @@ fun DriverHomeScreen(
                             text = "Verify Existing Stop on Map",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0D9488)
+                            color = palette.onSurface
                         )
                     }
                 }
@@ -1374,12 +1413,7 @@ fun DriverHomeScreen(
         Spacer(modifier = Modifier.height(14.dp))
 
         // GPS DIAGNOSTICS Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-        ) {
+        SwissCard(cornerRadius = 18.dp) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1390,13 +1424,13 @@ fun DriverHomeScreen(
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
-                                .background(CollegePrimary.copy(alpha = 0.1f), RoundedCornerShape(10.dp)),
+                                .background(palette.primaryTint, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Schedule,
                                 contentDescription = null,
-                                tint = CollegePrimary,
+                                tint = palette.primary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -1406,12 +1440,12 @@ fun DriverHomeScreen(
                                 text = stringResource(R.string.gps_diagnostics),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,
-                                color = Color(0xFF0F172A)
+                                color = palette.onSurfaceCard
                             )
                             Text(
                                 text = stringResource(R.string.gps_diagnostics_subtitle),
                                 fontSize = 12.sp,
-                                color = Color(0xFF64748B)
+                                color = palette.textMuted
                             )
                         }
                     }
@@ -1421,15 +1455,17 @@ fun DriverHomeScreen(
 
                 OutlinedButton(
                     onClick = onNavigateToDiagnostics,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.2.dp, CollegePrimary.copy(alpha = 0.5f))
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, palette.outlineStrong),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = palette.surface)
                 ) {
                     Text(
                         text = stringResource(R.string.gps_diagnostics).uppercase(),
+                        fontFamily = FleetXMonoFamily,
                         fontWeight = FontWeight.Bold,
-                        color = CollegePrimary,
-                        fontSize = 13.sp
+                        color = palette.primary,
+                        fontSize = 12.sp
                     )
                 }
             }
@@ -1439,6 +1475,7 @@ fun DriverHomeScreen(
 
         // FleetX Updates & About Section
         com.college.bustracker.update.ui.UpdateCard()
+        }
     }
 
     // Stop Confirmation Dialog
@@ -1660,62 +1697,59 @@ private fun MasterSchedulePdfDriverCard(
     pdfName: String?,
     onViewPdf: (url: String, name: String?) -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    val palette = FleetXTheme.colors
+    SwissCard(
+        cornerRadius = 18.dp,
+        containerColor = palette.graphite,
+        borderColor = palette.graphite,
+        onClick = { onViewPdf(pdfUrl, pdfName) }
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            SectionHeader(
-                title = stringResource(R.string.master_timetable_title),
-                icon = Icons.Default.Description,
-                action = {
-                    Surface(
-                        color = StatusActiveGreen.copy(alpha = 0.12f),
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.active_for_all_users),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = StatusActiveGreen,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(palette.primary, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Description,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(19.dp)
+                    )
                 }
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = stringResource(R.string.master_timetable_desc),
-                fontSize = 12.sp,
-                color = Color(0xFF64748B)
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Button(
-                onClick = { onViewPdf(pdfUrl, pdfName) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Description,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = pdfName ?: stringResource(R.string.view_master_timetable_action),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = stringResource(R.string.master_timetable_title),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.onGraphite,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = pdfName ?: "ALL ROUTES · ACTIVE PDF",
+                        fontFamily = FleetXMonoFamily,
+                        fontSize = 11.sp,
+                        color = palette.onGraphite.copy(alpha = 0.75f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
+            SwissMonoPill(
+                text = "OPEN PDF",
+                containerColor = palette.onGraphite.copy(alpha = 0.14f),
+                contentColor = palette.onGraphite
+            )
         }
     }
 }
@@ -1726,6 +1760,7 @@ private fun DriverVerifyStopMapDialog(
     viewModel: DriverViewModel,
     onDismiss: () -> Unit
 ) {
+    val palette = FleetXTheme.colors
     val stops = route.stops
     var selectedStopId by remember(route.routeId) { mutableStateOf(stops.first().stopId) }
     val selectedStop = stops.find { it.stopId == selectedStopId } ?: stops.first()
@@ -1760,26 +1795,42 @@ private fun DriverVerifyStopMapDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
+        shape = RoundedCornerShape(22.dp),
+        containerColor = palette.surfaceCard,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.LocationOn, contentDescription = null, tint = Color(0xFF0D9488), modifier = Modifier.size(22.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Verify Stop on Map", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .background(palette.primaryTint, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.LocationOn, contentDescription = null, tint = palette.primary, modifier = Modifier.size(20.dp))
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text("Verify Stop on Map", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = palette.onSurfaceCard)
+                    Text("Tap map to place verified GPS pin", fontSize = 11.sp, color = palette.textMuted)
+                }
             }
         },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    androidx.compose.material3.OutlinedButton(
+                    OutlinedButton(
                         onClick = { stopMenuExpanded = true },
                         enabled = !isSubmitting,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, palette.outlineStrong),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = palette.surface)
                     ) {
                         Text(
-                            text = "${selectedStop.order}. ${selectedStop.name}",
+                            text = "${selectedStop.order.toString().padStart(2, '0')}. ${selectedStop.name}",
                             maxLines = 1,
-                            color = Color(0xFF0F172A)
+                            overflow = TextOverflow.Ellipsis,
+                            color = palette.onSurfaceCard,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                     androidx.compose.material3.DropdownMenu(
@@ -1812,32 +1863,54 @@ private fun DriverVerifyStopMapDialog(
                     } else {
                         "No coordinates saved yet — tap map or use GPS to set."
                     },
-                    fontSize = 11.sp,
-                    color = Color(0xFF64748B)
+                    fontFamily = FleetXMonoFamily,
+                    fontSize = 10.sp,
+                    color = palette.textMuted
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Box(
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, palette.outline),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(240.dp)
                 ) {
+                    val savedMarkerState = remember {
+                        com.google.maps.android.compose.MarkerState(
+                            position = com.google.android.gms.maps.model.LatLng(selectedStop.latitude, selectedStop.longitude)
+                        )
+                    }
+                    val verifiedMarkerState = remember {
+                        com.google.maps.android.compose.MarkerState(position = pinPosition)
+                    }
+                    LaunchedEffect(selectedStop.stopId, selectedStop.latitude, selectedStop.longitude) {
+                        if (selectedStop.hasCoordinates) {
+                            savedMarkerState.position = com.google.android.gms.maps.model.LatLng(
+                                selectedStop.latitude,
+                                selectedStop.longitude
+                            )
+                        }
+                    }
+                    LaunchedEffect(pinPosition) {
+                        verifiedMarkerState.position = pinPosition
+                    }
+
                     com.google.maps.android.compose.GoogleMap(
                         modifier = Modifier.fillMaxSize(),
                         cameraPositionState = cameraPositionState,
                         onMapClick = { latLng ->
-                            pinPosition = latLng
-                            hasUserSelectedPin = true
-                            statusMessage = null
+                            if (!isSubmitting) {
+                                pinPosition = latLng
+                                hasUserSelectedPin = true
+                                statusMessage = null
+                            }
                         }
                     ) {
                         if (selectedStop.hasCoordinates) {
                             com.google.maps.android.compose.Marker(
-                                state = com.google.maps.android.compose.rememberMarkerState(
-                                    key = "saved_${selectedStop.stopId}",
-                                    position = com.google.android.gms.maps.model.LatLng(selectedStop.latitude, selectedStop.longitude)
-                                ),
+                                state = savedMarkerState,
                                 title = "Saved: ${selectedStop.name}",
                                 icon = com.google.android.gms.maps.model.BitmapDescriptorFactory.defaultMarker(
                                     com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_GREEN
@@ -1845,10 +1918,7 @@ private fun DriverVerifyStopMapDialog(
                             )
                         }
                         com.google.maps.android.compose.Marker(
-                            state = com.google.maps.android.compose.rememberMarkerState(
-                                key = "pin_${pinPosition.latitude}_${pinPosition.longitude}",
-                                position = pinPosition
-                            ),
+                            state = verifiedMarkerState,
                             title = "Verified Position",
                             icon = com.google.android.gms.maps.model.BitmapDescriptorFactory.defaultMarker(
                                 com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_AZURE
@@ -1857,49 +1927,80 @@ private fun DriverVerifyStopMapDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = palette.surface,
+                    border = BorderStroke(1.dp, palette.outline),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = "Pin: %.5f, %.5f".format(pinPosition.latitude, pinPosition.longitude),
-                        fontSize = 11.sp,
-                        color = Color(0xFF0F172A),
-                        fontWeight = FontWeight.Medium,
-                        style = FleetXMotion.TabularTextStyle
-                    )
-                    TextButton(
-                        onClick = {
-                            isCapturingGps = true
-                            viewModel.captureCurrentStopLocation { ok, err ->
-                                isCapturingGps = false
-                                val loc = viewModel.capturedStopLocation.value
-                                if (ok && loc != null) {
-                                    val gpsLatLng = com.google.android.gms.maps.model.LatLng(loc.latitude, loc.longitude)
-                                    pinPosition = gpsLatLng
-                                    hasUserSelectedPin = true
-                                    cameraPositionState.position = com.google.android.gms.maps.model.CameraPosition.fromLatLngZoom(gpsLatLng, 17f)
-                                    viewModel.clearCapturedStopLocation()
-                                } else {
-                                    isError = true
-                                    statusMessage = err ?: "Could not capture GPS"
-                                }
-                            }
-                        },
-                        enabled = !isCapturingGps
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(if (isCapturingGps) "Getting GPS..." else "Use Current GPS", fontSize = 11.sp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "VERIFIED COORDS",
+                                fontFamily = FleetXMonoFamily,
+                                fontSize = 9.sp,
+                                color = palette.textMuted
+                            )
+                            Text(
+                                text = "Pin: %.5f, %.5f".format(pinPosition.latitude, pinPosition.longitude),
+                                fontFamily = FleetXMonoFamily,
+                                fontSize = 11.sp,
+                                color = palette.onSurfaceCard,
+                                fontWeight = FontWeight.SemiBold,
+                                style = FleetXMotion.TabularTextStyle
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = palette.primaryTint,
+                            modifier = Modifier.fillMaxWidth(0.48f)
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    isCapturingGps = true
+                                    viewModel.captureCurrentStopLocation { ok, err ->
+                                        isCapturingGps = false
+                                        val loc = viewModel.capturedStopLocation.value
+                                        if (ok && loc != null) {
+                                            val gpsLatLng = com.google.android.gms.maps.model.LatLng(loc.latitude, loc.longitude)
+                                            pinPosition = gpsLatLng
+                                            hasUserSelectedPin = true
+                                            cameraPositionState.position = com.google.android.gms.maps.model.CameraPosition.fromLatLngZoom(gpsLatLng, 17f)
+                                            viewModel.clearCapturedStopLocation()
+                                        } else {
+                                            isError = true
+                                            statusMessage = err ?: "Could not capture GPS"
+                                        }
+                                    }
+                                },
+                                enabled = !isCapturingGps && !isSubmitting,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = if (isCapturingGps) "Getting GPS..." else "Use Current GPS",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.onPrimaryTint
+                                )
+                            }
+                        }
                     }
                 }
 
                 if (!statusMessage.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = statusMessage!!,
                         fontSize = 12.sp,
-                        color = if (isError) Color(0xFFDC2626) else Color(0xFF0D9488),
+                        color = if (isError) palette.error else palette.success,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -1924,14 +2025,15 @@ private fun DriverVerifyStopMapDialog(
                     }
                 },
                 enabled = !isSubmitting && hasUserSelectedPin,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488))
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
             ) {
-                Text(if (isSubmitting) "Submitting..." else "Submit Verified Pin")
+                Text(if (isSubmitting) "Submitting..." else "Submit Verified Pin", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isSubmitting) {
-                Text(stringResource(R.string.cancel_action))
+                Text(stringResource(R.string.cancel_action), color = palette.textMuted)
             }
         }
     )

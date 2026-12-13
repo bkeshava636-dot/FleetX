@@ -686,4 +686,22 @@
 
     <!-- ETA Accuracy Disclaimer -->
     <string name="eta_accuracy_disclaimer">ಬಸ್ ಆಗಮನದ ಸಮಯವು ಅಂದಾಜು ಮಾತ್ರವಾಗಿದ್ದು, GPS, ನೆಟ್ವರ್ಕ್ ಸಮಸ್ಯೆಗಳು, ಟ್ರಾಫಿಕ್ ಅಥವಾ ಇತರ ವಿಳಂಬಗಳಿಂದಾಗಿ ನಿಖರವಾಗಿರದೇ ಇರಬಹುದು. ಹೆಚ್ಚಿನ ನಿಖರತೆಗಾಗಿ, ದಯವಿಟ್ಟು ಮ್ಯಾಪ್ನಲ್ಲಿ ಬಸ್ನ ಲೈವ್ ಸ್ಥಳವನ್ನು ವೀಕ್ಷಿಸಿ.</string>
+
+    <!-- Wallet & Notices UI Labels -->
+    <string name="digital_pass_subtitle">ಡಿಜಿಟಲ್ ಪಾಸ್</string>
+    <string name="offline_ready_badge">ಆಫ್‌ಲೈನ್ ಸಿದ್ಧ</string>
+    <string name="pass_status_verified">ಪರಿಶೀಲಿತ</string>
+    <string name="pass_status_not_scanned">ಸ್ಕ್ಯಾನ್ ಆಗಿಲ್ಲ</string>
+    <string name="filter_all_count">ಎಲ್ಲಾ (%1$d)</string>
+    <string name="filter_emergency_count">ತುರ್ತು (%1$d)</string>
+    <string name="filter_important_count">ಮುಖ್ಯ (%1$d)</string>
+    <string name="filter_general_count">ಸಾಮಾನ್ಯ (%1$d)</string>
+    <string name="no_notices_found">ಯಾವುದೇ ಸೂಚನೆಗಳಿಲ್ಲ</string>
+    <string name="no_notices_filter_desc">ಈ ಫಿಲ್ಟರ್‌ನಲ್ಲಿ ಪ್ರಸ್ತುತ ಯಾವುದೇ ಸಕ್ರಿಯ ಸೂಚನೆಗಳಿಲ್ಲ.</string>
+    <string name="show_less">ಕಡಿಮೆ ತೋರಿಸಿ</string>
+    <string name="show_all_count">ಎಲ್ಲಾ ತೋರಿಸಿ (%1$d)</string>
+    <string name="badge_emergency">ತುರ್ತು</string>
+    <string name="badge_important">ಮುಖ್ಯ</string>
+    <string name="badge_general">ಸಾಮಾನ್ಯ</string>
+    <string name="badge_driver">ಚಾಲಕರು</string>
 </resources>

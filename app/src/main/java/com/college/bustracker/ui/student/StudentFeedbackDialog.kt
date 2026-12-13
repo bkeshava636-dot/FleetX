@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,9 +61,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.college.bustracker.R
 import com.college.bustracker.data.model.Bus
 import com.college.bustracker.data.model.StudentFeedback
-import com.college.bustracker.ui.theme.CollegePrimary
-import com.college.bustracker.ui.theme.StatusActiveGreen
-import com.college.bustracker.ui.theme.StatusDangerRed
+import com.college.bustracker.ui.theme.FleetXTheme
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -104,6 +103,7 @@ fun StudentFeedbackDialog(
         else StudentFeedback.BUS_CATEGORIES
     }
 
+    val palette = FleetXTheme.colors
     Dialog(
         onDismissRequest = {
             if (!isSubmitting) onDismiss()
@@ -114,9 +114,10 @@ fun StudentFeedbackDialog(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
                 .padding(vertical = 24.dp),
-            shape = RoundedCornerShape(20.dp),
-            color = Color.White,
-            tonalElevation = 6.dp
+            shape = RoundedCornerShape(22.dp),
+            color = palette.surfaceCard,
+            border = BorderStroke(1.dp, palette.outline),
+            tonalElevation = 0.dp
         ) {
             if (isSubmittedSuccess) {
                 // Success View
@@ -130,14 +131,14 @@ fun StudentFeedbackDialog(
                     Box(
                         modifier = Modifier
                             .size(64.dp)
-                            .background(Color(0xFFDCFCE7), CircleShape),
+                            .background(palette.successTint, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = StatusActiveGreen,
-                            modifier = Modifier.size(40.dp)
+                            tint = if (palette.isDark) palette.onSuccessTint else palette.success,
+                            modifier = Modifier.size(38.dp)
                         )
                     }
 
@@ -147,7 +148,7 @@ fun StudentFeedbackDialog(
                         text = stringResource(R.string.feedback_submitted_success_title),
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0F172A),
+                        color = palette.onSurfaceCard,
                         textAlign = TextAlign.Center
                     )
 
@@ -156,7 +157,7 @@ fun StudentFeedbackDialog(
                     Text(
                         text = stringResource(R.string.feedback_submitted_success_desc),
                         fontSize = 13.sp,
-                        color = Color(0xFF475569),
+                        color = palette.textMuted,
                         textAlign = TextAlign.Center,
                         lineHeight = 18.sp
                     )
@@ -167,9 +168,9 @@ fun StudentFeedbackDialog(
                         onClick = onDismiss,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(46.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                     ) {
                         Text(
                             text = stringResource(R.string.close),
@@ -198,56 +199,61 @@ fun StudentFeedbackDialog(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(40.dp)
                                     .background(
-                                        if (feedbackType == StudentFeedback.TYPE_APP) Color(0xFFEEF2FF) else Color(0xFFFEF3C7),
-                                        RoundedCornerShape(10.dp)
+                                        if (feedbackType == StudentFeedback.TYPE_APP) palette.primaryTint else palette.warningTint,
+                                        CircleShape
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = if (feedbackType == StudentFeedback.TYPE_APP) Icons.Default.BugReport else Icons.Default.DirectionsBus,
                                     contentDescription = null,
-                                    tint = if (feedbackType == StudentFeedback.TYPE_APP) Color(0xFF4F46E5) else Color(0xFFD97706),
+                                    tint = if (feedbackType == StudentFeedback.TYPE_APP) palette.primary else palette.warning,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(
                                     text = stringResource(R.string.student_feedback_title),
-                                    fontSize = 16.sp,
+                                    fontSize = 17.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF0F172A)
+                                    color = palette.onSurfaceCard
                                 )
                                 Text(
                                     text = stringResource(R.string.student_feedback_subtitle),
-                                    fontSize = 11.sp,
-                                    color = Color(0xFF64748B),
-                                    lineHeight = 14.sp
+                                    fontSize = 12.sp,
+                                    color = palette.textMuted,
+                                    lineHeight = 15.sp
                                 )
                             }
                         }
 
                         IconButton(
                             onClick = onDismiss,
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier
+                                .size(36.dp)
+                                .background(palette.surface, CircleShape)
+                                .border(1.dp, palette.outline, CircleShape)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Close",
-                                tint = Color(0xFF94A3B8)
+                                tint = palette.textMuted,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Type Selector Tabs (App Feedback vs Bus Issue)
+                    // Type Selector Pills (App Feedback vs Bus Issue)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFFF1F5F9), RoundedCornerShape(12.dp))
+                            .background(palette.surface, RoundedCornerShape(999.dp))
+                            .border(1.dp, palette.outline, RoundedCornerShape(999.dp))
                             .padding(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -255,11 +261,11 @@ fun StudentFeedbackDialog(
                             modifier = Modifier
                                 .weight(1f)
                                 .background(
-                                    color = if (feedbackType == StudentFeedback.TYPE_APP) Color.White else Color.Transparent,
-                                    shape = RoundedCornerShape(10.dp)
+                                    color = if (feedbackType == StudentFeedback.TYPE_APP) palette.primary else Color.Transparent,
+                                    shape = RoundedCornerShape(999.dp)
                                 )
                                 .clickable { feedbackType = StudentFeedback.TYPE_APP }
-                                .padding(vertical = 8.dp),
+                                .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -267,14 +273,14 @@ fun StudentFeedbackDialog(
                                     imageVector = Icons.Default.BugReport,
                                     contentDescription = null,
                                     modifier = Modifier.size(15.dp),
-                                    tint = if (feedbackType == StudentFeedback.TYPE_APP) Color(0xFF4F46E5) else Color(0xFF64748B)
+                                    tint = if (feedbackType == StudentFeedback.TYPE_APP) Color.White else palette.textMuted
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = stringResource(R.string.feedback_type_app),
                                     fontSize = 12.sp,
-                                    fontWeight = if (feedbackType == StudentFeedback.TYPE_APP) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (feedbackType == StudentFeedback.TYPE_APP) Color(0xFF1E1B4B) else Color(0xFF64748B)
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (feedbackType == StudentFeedback.TYPE_APP) Color.White else palette.textMuted
                                 )
                             }
                         }
@@ -283,11 +289,11 @@ fun StudentFeedbackDialog(
                             modifier = Modifier
                                 .weight(1f)
                                 .background(
-                                    color = if (feedbackType == StudentFeedback.TYPE_BUS) Color.White else Color.Transparent,
-                                    shape = RoundedCornerShape(10.dp)
+                                    color = if (feedbackType == StudentFeedback.TYPE_BUS) palette.primary else Color.Transparent,
+                                    shape = RoundedCornerShape(999.dp)
                                 )
                                 .clickable { feedbackType = StudentFeedback.TYPE_BUS }
-                                .padding(vertical = 8.dp),
+                                .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -295,14 +301,14 @@ fun StudentFeedbackDialog(
                                     imageVector = Icons.Default.DirectionsBus,
                                     contentDescription = null,
                                     modifier = Modifier.size(15.dp),
-                                    tint = if (feedbackType == StudentFeedback.TYPE_BUS) Color(0xFFD97706) else Color(0xFF64748B)
+                                    tint = if (feedbackType == StudentFeedback.TYPE_BUS) Color.White else palette.textMuted
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = stringResource(R.string.feedback_type_bus),
                                     fontSize = 12.sp,
-                                    fontWeight = if (feedbackType == StudentFeedback.TYPE_BUS) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (feedbackType == StudentFeedback.TYPE_BUS) Color(0xFF78350F) else Color(0xFF64748B)
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (feedbackType == StudentFeedback.TYPE_BUS) Color.White else palette.textMuted
                                 )
                             }
                         }
@@ -315,7 +321,7 @@ fun StudentFeedbackDialog(
                         text = stringResource(R.string.select_category_label),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF334155)
+                        color = palette.onSurfaceCard
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -330,19 +336,22 @@ fun StudentFeedbackDialog(
                             Box(
                                 modifier = Modifier
                                     .background(
-                                        color = if (isSelected) {
-                                            if (feedbackType == StudentFeedback.TYPE_APP) Color(0xFF4F46E5) else CollegePrimary
-                                        } else Color(0xFFF1F5F9),
-                                        shape = RoundedCornerShape(16.dp)
+                                        color = if (isSelected) palette.primary else palette.surface,
+                                        shape = RoundedCornerShape(999.dp)
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (isSelected) palette.primary else palette.outline,
+                                        RoundedCornerShape(999.dp)
                                     )
                                     .clickable { selectedCategory = category }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .padding(horizontal = 12.dp, vertical = 7.dp)
                             ) {
                                 Text(
                                     text = category,
                                     fontSize = 11.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) Color.White else Color(0xFF334155)
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isSelected) Color.White else palette.onSurfaceCard
                                 )
                             }
                         }
@@ -356,7 +365,7 @@ fun StudentFeedbackDialog(
                             text = stringResource(R.string.select_bus_label),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF334155)
+                            color = palette.onSurfaceCard
                         )
 
                         Spacer(modifier = Modifier.height(6.dp))
@@ -365,8 +374,10 @@ fun StudentFeedbackDialog(
                             OutlinedButton(
                                 onClick = { busDropdownOpen = true },
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, palette.outlineStrong),
+                                colors = ButtonDefaults.outlinedButtonColors(containerColor = palette.surface),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -381,7 +392,7 @@ fun StudentFeedbackDialog(
                                             imageVector = Icons.Default.DirectionsBus,
                                             contentDescription = null,
                                             modifier = Modifier.size(16.dp),
-                                            tint = CollegePrimary
+                                            tint = palette.primary
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
@@ -391,13 +402,13 @@ fun StudentFeedbackDialog(
                                                 stringResource(R.string.general_no_bus)
                                             },
                                             fontSize = 13.sp,
-                                            color = Color(0xFF0F172A)
+                                            color = palette.onSurfaceCard
                                         )
                                     }
                                     Icon(
                                         imageVector = Icons.Default.ArrowDropDown,
                                         contentDescription = null,
-                                        tint = Color(0xFF64748B)
+                                        tint = palette.textMuted
                                     )
                                 }
                             }
@@ -438,7 +449,7 @@ fun StudentFeedbackDialog(
                         text = stringResource(R.string.subject_label),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF334155)
+                        color = palette.onSurfaceCard
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     OutlinedTextField(
@@ -446,17 +457,21 @@ fun StudentFeedbackDialog(
                         onValueChange = { subject = it },
                         placeholder = {
                             Text(
-                                text = if (feedbackType == StudentFeedback.TYPE_APP) "e.g. Map is freezing / Suggestion for dark mode" else stringResource(R.string.subject_hint),
+                                text = if (feedbackType == StudentFeedback.TYPE_APP) "e.g. Map is freezing / Suggestion" else stringResource(R.string.subject_hint),
                                 fontSize = 12.sp,
-                                color = Color(0xFF94A3B8)
+                                color = palette.textSubtle
                             )
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = if (feedbackType == StudentFeedback.TYPE_APP) Color(0xFF4F46E5) else CollegePrimary,
-                            unfocusedBorderColor = Color(0xFFCBD5E1)
+                            focusedBorderColor = palette.primary,
+                            unfocusedBorderColor = palette.outlineStrong,
+                            focusedTextColor = palette.onSurfaceCard,
+                            unfocusedTextColor = palette.onSurfaceCard,
+                            focusedContainerColor = palette.surface,
+                            unfocusedContainerColor = palette.surface
                         )
                     )
 
@@ -467,22 +482,26 @@ fun StudentFeedbackDialog(
                         text = stringResource(R.string.description_label) + " *",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF334155)
+                        color = palette.onSurfaceCard
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     OutlinedTextField(
                         value = description,
                         onValueChange = { description = it },
-                        placeholder = { Text(stringResource(R.string.description_hint), fontSize = 12.sp, color = Color(0xFF94A3B8)) },
+                        placeholder = { Text(stringResource(R.string.description_hint), fontSize = 12.sp, color = palette.textSubtle) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(100.dp),
-                        shape = RoundedCornerShape(10.dp),
+                            .height(104.dp),
+                        shape = RoundedCornerShape(12.dp),
                         minLines = 3,
                         maxLines = 5,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = if (feedbackType == StudentFeedback.TYPE_APP) Color(0xFF4F46E5) else CollegePrimary,
-                            unfocusedBorderColor = Color(0xFFCBD5E1)
+                            focusedBorderColor = palette.primary,
+                            unfocusedBorderColor = palette.outlineStrong,
+                            focusedTextColor = palette.onSurfaceCard,
+                            unfocusedTextColor = palette.onSurfaceCard,
+                            focusedContainerColor = palette.surface,
+                            unfocusedContainerColor = palette.surface
                         )
                     )
 
@@ -498,7 +517,7 @@ fun StudentFeedbackDialog(
                                 text = stringResource(R.string.student_name_label),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF64748B)
+                                color = palette.textMuted
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             OutlinedTextField(
@@ -506,10 +525,14 @@ fun StudentFeedbackDialog(
                                 onValueChange = { studentName = it },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = CollegePrimary,
-                                    unfocusedBorderColor = Color(0xFFCBD5E1)
+                                    focusedBorderColor = palette.primary,
+                                    unfocusedBorderColor = palette.outlineStrong,
+                                    focusedTextColor = palette.onSurfaceCard,
+                                    unfocusedTextColor = palette.onSurfaceCard,
+                                    focusedContainerColor = palette.surface,
+                                    unfocusedContainerColor = palette.surface
                                 )
                             )
                         }
@@ -519,7 +542,7 @@ fun StudentFeedbackDialog(
                                 text = stringResource(R.string.student_contact_label),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF64748B)
+                                color = palette.textMuted
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             OutlinedTextField(
@@ -527,10 +550,14 @@ fun StudentFeedbackDialog(
                                 onValueChange = { studentContact = it },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = CollegePrimary,
-                                    unfocusedBorderColor = Color(0xFFCBD5E1)
+                                    focusedBorderColor = palette.primary,
+                                    unfocusedBorderColor = palette.outlineStrong,
+                                    focusedTextColor = palette.onSurfaceCard,
+                                    unfocusedTextColor = palette.onSurfaceCard,
+                                    focusedContainerColor = palette.surface,
+                                    unfocusedContainerColor = palette.surface
                                 )
                             )
                         }
@@ -543,7 +570,7 @@ fun StudentFeedbackDialog(
                         Text(
                             text = err,
                             fontSize = 12.sp,
-                            color = StatusDangerRed,
+                            color = palette.error,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -556,12 +583,23 @@ fun StudentFeedbackDialog(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TextButton(
+                        OutlinedButton(
                             onClick = onDismiss,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(0.8f)
+                                .heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(999.dp),
+                            border = BorderStroke(1.dp, palette.outline),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             enabled = !isSubmitting
                         ) {
-                            Text(stringResource(R.string.cancel), color = Color(0xFF64748B))
+                            Text(
+                                text = stringResource(R.string.cancel),
+                                color = palette.onSurfaceCard,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
                         }
 
                         Button(
@@ -594,12 +632,11 @@ fun StudentFeedbackDialog(
                                 }
                             },
                             modifier = Modifier
-                                .weight(2f)
-                                .height(46.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (feedbackType == StudentFeedback.TYPE_APP) Color(0xFF4F46E5) else CollegePrimary
-                            ),
+                                .weight(1.5f)
+                                .heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             enabled = !isSubmitting
                         ) {
                             if (isSubmitting) {
@@ -618,7 +655,7 @@ fun StudentFeedbackDialog(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = stringResource(R.string.submit_feedback_action),
-                                    fontSize = 13.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White
                                 )

@@ -2,6 +2,9 @@ package com.college.bustracker.data.repository
 
 import android.content.Context
 import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Tracks read announcement IDs locally on the device.
@@ -13,6 +16,9 @@ object AnnouncementPreferences {
     private const val KEY_READ_IDS = "read_announcement_ids"
 
     private const val KEY_NOTIFIED_IDS = "notified_announcement_ids"
+
+    private val _readRevision = MutableStateFlow(0)
+    val readRevision: StateFlow<Int> = _readRevision.asStateFlow()
 
     private fun getPrefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -32,14 +38,17 @@ object AnnouncementPreferences {
         val currentSet = getReadAnnouncementIds(context).toMutableSet()
         if (currentSet.add(announcementId)) {
             getPrefs(context).edit().putStringSet(KEY_READ_IDS, currentSet).apply()
+            _readRevision.value += 1
         }
     }
 
     fun markAllAsRead(context: Context, announcementIds: Collection<String>) {
         if (announcementIds.isEmpty()) return
         val currentSet = getReadAnnouncementIds(context).toMutableSet()
-        currentSet.addAll(announcementIds)
-        getPrefs(context).edit().putStringSet(KEY_READ_IDS, currentSet).apply()
+        if (currentSet.addAll(announcementIds)) {
+            getPrefs(context).edit().putStringSet(KEY_READ_IDS, currentSet).apply()
+            _readRevision.value += 1
+        }
     }
 
     fun hasAnnouncementBeenNotified(context: Context, announcementId: String): Boolean {
@@ -58,5 +67,6 @@ object AnnouncementPreferences {
 
     fun clear(context: Context) {
         getPrefs(context).edit().clear().apply()
+        _readRevision.value += 1
     }
 }

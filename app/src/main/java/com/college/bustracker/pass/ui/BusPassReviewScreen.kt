@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.college.bustracker.ui.theme.FleetXTheme
 import com.college.bustracker.R
 import com.college.bustracker.ui.theme.CollegePrimary
 import com.college.bustracker.ui.theme.StatusWarningOrange
@@ -85,6 +86,7 @@ fun BusPassReviewScreen(
     onConfirmSave: () -> Unit,
     onCancel: () -> Unit
 ) {
+    val palette = FleetXTheme.colors
     var selectedSideTab by remember { mutableIntStateOf(0) } // 0 = Front, 1 = Back
     var isInspectZoomOpen by remember { mutableStateOf(false) }
     var showDuplicateOverrideDialog by remember { mutableStateOf(false) }
@@ -94,7 +96,7 @@ fun BusPassReviewScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0F172A))
+            .background(Color(0xFF080F1D))
     ) {
         Column(
             modifier = Modifier
@@ -138,14 +140,15 @@ fun BusPassReviewScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Front / Back tab selector
+            // Front / Back pill tab selector
             TabRow(
                 selectedTabIndex = selectedSideTab,
-                containerColor = Color(0xFF1E293B),
+                containerColor = Color(0xFF111C30),
                 contentColor = Color.White,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(999.dp))
+                    .border(1.dp, Color(0xFF26334B), RoundedCornerShape(999.dp))
             ) {
                 Tab(
                     selected = selectedSideTab == 0,
@@ -154,7 +157,7 @@ fun BusPassReviewScreen(
                         Text(
                             text = stringResource(R.string.pass_front_side),
                             fontWeight = if (selectedSideTab == 0) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selectedSideTab == 0) CollegePrimary else Color(0xFF94A3B8)
+                            color = if (selectedSideTab == 0) palette.primary else Color(0xFF94A3B8)
                         )
                     }
                 )
@@ -165,7 +168,7 @@ fun BusPassReviewScreen(
                         Text(
                             text = stringResource(R.string.pass_back_side),
                             fontWeight = if (selectedSideTab == 1) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selectedSideTab == 1) CollegePrimary else Color(0xFF94A3B8)
+                            color = if (selectedSideTab == 1) palette.primary else Color(0xFF94A3B8)
                         )
                     }
                 )
@@ -292,8 +295,9 @@ fun BusPassReviewScreen(
                         onClick = onRetakeFront,
                         enabled = !isSaving,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE2E8F0))
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, Color(0xFF26334B)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFF1F5FF))
                     ) {
                         Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
@@ -304,8 +308,9 @@ fun BusPassReviewScreen(
                         onClick = onRetakeBack,
                         enabled = !isSaving,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE2E8F0))
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, Color(0xFF26334B)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFF1F5FF))
                     ) {
                         Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
@@ -325,8 +330,8 @@ fun BusPassReviewScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                 ) {
                     if (isSaving) {
                         CircularProgressIndicator(
@@ -359,11 +364,14 @@ fun BusPassReviewScreen(
     if (showDuplicateOverrideDialog) {
         AlertDialog(
             onDismissRequest = { showDuplicateOverrideDialog = false },
-            title = { Text(stringResource(R.string.save_matching_sides_title), fontWeight = FontWeight.Bold) },
+            containerColor = palette.surfaceCard,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text(stringResource(R.string.save_matching_sides_title), fontWeight = FontWeight.Bold, color = palette.onSurfaceCard) },
             text = {
                 Text(
                     stringResource(R.string.save_matching_sides_desc),
-                    fontSize = 14.sp
+                    fontSize = 14.sp,
+                    color = palette.textMuted
                 )
             },
             confirmButton = {
@@ -372,14 +380,18 @@ fun BusPassReviewScreen(
                         showDuplicateOverrideDialog = false
                         onConfirmSave()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                 ) {
                     Text(stringResource(R.string.yes_save_both))
                 }
             },
             dismissButton = {
-                OutlinedButton(onClick = { showDuplicateOverrideDialog = false }) {
-                    Text(stringResource(R.string.check_again))
+                OutlinedButton(
+                    onClick = { showDuplicateOverrideDialog = false },
+                    shape = RoundedCornerShape(999.dp)
+                ) {
+                    Text(stringResource(R.string.check_again), color = palette.onSurfaceCard)
                 }
             }
         )

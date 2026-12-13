@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.sp
 import com.college.bustracker.R
 import com.college.bustracker.pass.model.CardQuad
 import com.college.bustracker.pass.model.Point2D
-import com.college.bustracker.ui.theme.CollegePrimary
+import com.college.bustracker.ui.theme.FleetXTheme
 
 @Composable
 fun CornerAdjustmentScreen(
@@ -59,6 +59,9 @@ fun CornerAdjustmentScreen(
     onReset: () -> Unit,
     onCancel: () -> Unit
 ) {
+    val palette = FleetXTheme.colors
+    val cropCanvasBg = if (palette.isDark) palette.surface else Color(0xFF080F1D)
+    val cropSurfaceBar = if (palette.isDark) palette.surfaceCard else Color(0xFF111C30)
     var corners by remember { mutableStateOf(initialCorners) }
     val cornersState = rememberUpdatedState(corners)
     var activeCornerIndex by remember { mutableStateOf<Int?>(null) }
@@ -85,7 +88,7 @@ fun CornerAdjustmentScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0F172A))
+            .background(cropCanvasBg)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Header
@@ -117,8 +120,8 @@ fun CornerAdjustmentScreen(
                 }
 
                 Surface(
-                    color = if (isValid) Color(0xFF065F46) else Color(0xFF7F1D1D),
-                    shape = RoundedCornerShape(12.dp)
+                    color = if (isValid) palette.success else palette.error,
+                    shape = RoundedCornerShape(999.dp)
                 ) {
                     Text(
                         text = if (isValid) stringResource(R.string.valid_shape) else stringResource(R.string.invalid_shape),
@@ -308,7 +311,7 @@ fun CornerAdjustmentScreen(
 
             // Bottom Buttons
             Surface(
-                color = Color(0xFF1E293B),
+                color = cropSurfaceBar,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -320,7 +323,7 @@ fun CornerAdjustmentScreen(
                     OutlinedButton(
                         onClick = onCancel,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(999.dp)
                     ) {
                         Text(stringResource(R.string.retry), color = Color.White)
                     }
@@ -331,7 +334,7 @@ fun CornerAdjustmentScreen(
                             onReset()
                         },
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(999.dp)
                     ) {
                         Text(stringResource(R.string.refresh), color = Color.White)
                     }
@@ -344,8 +347,8 @@ fun CornerAdjustmentScreen(
                         },
                         enabled = isValid,
                         modifier = Modifier.weight(1.3f),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                     ) {
                         Text(stringResource(R.string.confirm_crop))
                     }

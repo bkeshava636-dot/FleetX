@@ -570,20 +570,31 @@ class DriverPasswordResetTest {
     fun test26_forgotPasswordUiContainsNoRealAdminIdExamples() {
         val loginFile = File("app/src/main/java/com/college/bustracker/ui/auth/LoginScreen.kt").takeIf { it.exists() }
             ?: File("C:/Users/bhrao/college_bus_tracker/app/src/main/java/com/college/bustracker/ui/auth/LoginScreen.kt")
+        val stringsFile = File("app/src/main/res/values/strings.xml").takeIf { it.exists() }
+            ?: File("C:/Users/bhrao/college_bus_tracker/app/src/main/res/values/strings.xml")
         assertTrue("LoginScreen.kt must exist", loginFile.exists())
+        assertTrue("strings.xml must exist", stringsFile.exists())
         val content = loginFile.readText()
+        val stringsContent = stringsFile.readText()
 
         // Extract Password Recovery dialog section
-        val recoverySection = content.substringAfter("showPasswordResetDialog")
-            .substringBefore("if (showRoleSelector)")
+        val recoverySection = content.substringAfter("showForgotPasswordDialog")
 
         assertFalse("Must not mention real admin ID 'admin26'", recoverySection.contains("admin26"))
         assertFalse("Must not mention real admin ID 'admin01'", recoverySection.contains("admin01"))
         assertFalse("Must not mention real email 'bkeshava636@gmail.com'", recoverySection.contains("bkeshava636"))
+        assertFalse("strings.xml must not mention real admin ID 'admin26'", stringsContent.contains("admin26"))
+        assertFalse("strings.xml must not mention real admin ID 'admin01'", stringsContent.contains("admin01"))
+        assertFalse("strings.xml must not mention real email 'bkeshava636@gmail.com'", stringsContent.contains("bkeshava636"))
 
-        // Must have neutral label and placeholder
-        assertTrue("Label must be 'Enter Admin ID'", recoverySection.contains("Enter Admin ID"))
-        assertTrue("Placeholder must be 'Enter your Admin ID'", recoverySection.contains("Enter your Admin ID"))
+        // Verify LoginScreen uses the localized resources and strings.xml has the neutral copy
+        val usesResourceStrings = recoverySection.contains("enter_admin_id_label") &&
+            recoverySection.contains("enter_admin_id_placeholder")
+        val hasNeutralStrings = (recoverySection.contains("Enter Admin ID") ||
+            (usesResourceStrings && stringsContent.contains("""<string name="enter_admin_id_label">Enter Admin ID</string>"""))) &&
+            (recoverySection.contains("Enter your Admin ID") ||
+                (usesResourceStrings && stringsContent.contains("""<string name="enter_admin_id_placeholder">Enter your Admin ID</string>""")))
+        assertTrue("Password recovery UI must use neutral 'Enter Admin ID' / 'Enter your Admin ID' copy", hasNeutralStrings)
     }
 
     // =========================================================================

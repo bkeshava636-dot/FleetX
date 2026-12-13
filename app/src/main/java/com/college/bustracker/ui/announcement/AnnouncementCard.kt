@@ -38,10 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.college.bustracker.R
 import com.college.bustracker.data.model.Announcement
-import com.college.bustracker.ui.theme.CollegePrimary
-import com.college.bustracker.ui.theme.StatusActiveGreen
-import com.college.bustracker.ui.theme.StatusDangerRed
-import com.college.bustracker.ui.theme.StatusWarningOrange
+import com.college.bustracker.ui.common.FleetXMotion
+import com.college.bustracker.ui.theme.FleetXMonoFamily
+import com.college.bustracker.ui.theme.FleetXTheme
 import com.college.bustracker.util.LocaleHelper
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -60,44 +59,54 @@ fun AnnouncementCard(
     val isKn = LocaleHelper.isKannada()
     val displayTitle = announcement.getDisplayTitle(isKn)
     val displayMessage = announcement.getDisplayMessage(isKn)
+    val palette = FleetXTheme.colors
 
     val priorityColor = when (announcement.priority) {
-        Announcement.PRIORITY_URGENT -> StatusDangerRed
-        Announcement.PRIORITY_IMPORTANT -> StatusWarningOrange
-        else -> CollegePrimary
+        Announcement.PRIORITY_URGENT -> if (palette.isDark) palette.onErrorTint else palette.error
+        Announcement.PRIORITY_IMPORTANT -> if (palette.isDark) palette.onWarningTint else palette.warning
+        else -> palette.primary
     }
 
     val priorityBg = when (announcement.priority) {
-        Announcement.PRIORITY_URGENT -> Color(0xFFFEE2E2)
-        Announcement.PRIORITY_IMPORTANT -> Color(0xFFFEF3C7)
-        else -> Color(0xFFEFF6FF)
+        Announcement.PRIORITY_URGENT -> palette.errorTint
+        Announcement.PRIORITY_IMPORTANT -> palette.warningTint
+        else -> palette.primaryTint
     }
 
     val categoryLabel = getCategoryLabel(announcement.category, isKn)
     val priorityLabel = getPriorityLabel(announcement.priority, isKn)
     val formattedTime = formatTimestamp(announcement.createdAt)
 
+    val cardBg = when {
+        announcement.priority == Announcement.PRIORITY_URGENT -> palette.errorTint.copy(alpha = if (palette.isDark) 0.55f else 0.7f)
+        isUnread -> palette.surfaceCard
+        else -> palette.surfaceCard
+    }
+    val cardBorder = when {
+        announcement.priority == Announcement.PRIORITY_URGENT -> palette.error.copy(alpha = 0.45f)
+        isUnread -> palette.primary.copy(alpha = 0.5f)
+        else -> palette.outline
+    }
+
     Card(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isUnread) Color(0xFFF8FAFC) else Color.White
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isUnread) 2.dp else 1.dp)
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = cardBg),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .border(
-                    width = if (isUnread) 1.5.dp else 1.dp,
-                    color = if (isUnread) CollegePrimary.copy(alpha = 0.4f) else Color(0xFFE2E8F0),
-                    shape = RoundedCornerShape(14.dp)
+                    width = if (isUnread || announcement.priority == Announcement.PRIORITY_URGENT) 1.5.dp else 1.dp,
+                    color = cardBorder,
+                    shape = RoundedCornerShape(18.dp)
                 )
                 .padding(14.dp)
         ) {
-            // Category, Priority, and Unread Dot Header
+            // Category, Priority, and Unread Pill Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -107,57 +116,60 @@ fun AnnouncementCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    // Category chip
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = Color(0xFFF1F5F9)
-                    ) {
-                        Text(
-                            text = categoryLabel,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF475569),
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                        )
-                    }
-
-                    // Priority badge (if Important or Urgent)
                     if (announcement.priority != Announcement.PRIORITY_NORMAL) {
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = priorityBg
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (announcement.priority == Announcement.PRIORITY_URGENT) palette.error else priorityBg
                         ) {
                             Text(
-                                text = priorityLabel,
+                                text = priorityLabel.uppercase(),
+                                fontFamily = FleetXMonoFamily,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = priorityColor,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                color = if (announcement.priority == Announcement.PRIORITY_URGENT) Color.White else priorityColor,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.surfaceSubtle
+                    ) {
+                        Text(
+                            text = categoryLabel.uppercase(),
+                            fontFamily = FleetXMonoFamily,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.onSurfaceSubtle,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
                     }
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (isUnread) {
                         Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = CollegePrimary
+                            shape = RoundedCornerShape(999.dp),
+                            color = palette.primary
                         ) {
                             Text(
                                 text = stringResource(R.string.unread_badge),
+                                fontFamily = FleetXMonoFamily,
                                 fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Bold,
                                 color = Color.White,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(6.dp))
                     }
                     Text(
                         text = formattedTime,
-                        fontSize = 11.sp,
-                        color = Color(0xFF94A3B8)
+                        fontFamily = FleetXMonoFamily,
+                        fontSize = 10.sp,
+                        style = FleetXMotion.TabularTextStyle,
+                        color = palette.textMuted
                     )
                 }
             }
@@ -169,7 +181,7 @@ fun AnnouncementCard(
                 text = displayTitle,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF0F172A),
+                color = if (announcement.priority == Announcement.PRIORITY_URGENT) palette.onErrorTint else palette.onSurfaceCard,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -180,7 +192,7 @@ fun AnnouncementCard(
             Text(
                 text = displayMessage,
                 fontSize = 13.sp,
-                color = Color(0xFF475569),
+                color = if (announcement.priority == Announcement.PRIORITY_URGENT) palette.onErrorTint.copy(alpha = 0.9f) else palette.textMuted,
                 lineHeight = 18.sp,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
@@ -204,15 +216,16 @@ fun AnnouncementCard(
                     }
                     if (targetText.isNotBlank()) {
                         Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = Color(0xFFE2E8F0).copy(alpha = 0.6f)
+                            shape = RoundedCornerShape(999.dp),
+                            color = palette.surfaceSubtle
                         ) {
                             Text(
                                 text = targetText,
+                                fontFamily = FleetXMonoFamily,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Color(0xFF334155),
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                color = palette.onSurfaceSubtle,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
                     }
@@ -220,8 +233,9 @@ fun AnnouncementCard(
                     if (announcement.expiresAt != null && announcement.expiresAt > 0) {
                         Text(
                             text = "${if (isKn) "ಮುಕ್ತಾಯ" else "Expires"}: ${formatDateShort(announcement.expiresAt)}",
+                            fontFamily = FleetXMonoFamily,
                             fontSize = 10.sp,
-                            color = Color(0xFF94A3B8)
+                            color = palette.textSubtle
                         )
                     }
                 }

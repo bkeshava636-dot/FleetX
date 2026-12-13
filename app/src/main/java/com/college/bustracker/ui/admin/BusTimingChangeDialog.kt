@@ -49,8 +49,7 @@ import androidx.compose.ui.unit.sp
 import com.college.bustracker.R
 import com.college.bustracker.data.model.Announcement
 import com.college.bustracker.data.model.Bus
-import com.college.bustracker.ui.theme.CollegePrimary
-import com.college.bustracker.ui.theme.StatusWarningOrange
+import com.college.bustracker.ui.theme.FleetXTheme
 import com.college.bustracker.util.LocaleHelper
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -70,6 +69,7 @@ fun BusTimingChangeDialog(
     onOpenScheduleSettings: () -> Unit
 ) {
     val isKn = LocaleHelper.isKannada()
+    val palette = FleetXTheme.colors
 
     var selectedBus by remember { mutableStateOf<Bus?>(null) }
     var busDropdownOpen by remember { mutableStateOf(false) }
@@ -118,7 +118,7 @@ fun BusTimingChangeDialog(
                 Icon(
                     Icons.Default.Schedule,
                     contentDescription = null,
-                    tint = CollegePrimary,
+                    tint = palette.primary,
                     modifier = Modifier.size(24.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -126,7 +126,7 @@ fun BusTimingChangeDialog(
                     text = stringResource(R.string.bus_timing_alert_workflow),
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
-                    color = Color(0xFF0F172A)
+                    color = palette.onSurface
                 )
             }
         },
@@ -140,9 +140,9 @@ fun BusTimingChangeDialog(
             ) {
                 // Explanation notice
                 Surface(
-                    color = Color(0xFFFEF3C7).copy(alpha = 0.5f),
-                    shape = RoundedCornerShape(8.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFDE68A))
+                    color = palette.warningTint,
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.warning.copy(alpha = 0.35f))
                 ) {
                     Row(
                         modifier = Modifier.padding(10.dp),
@@ -151,21 +151,21 @@ fun BusTimingChangeDialog(
                         Icon(
                             Icons.Default.Info,
                             contentDescription = null,
-                            tint = Color(0xFFB45309),
+                            tint = palette.warning,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.timing_alert_explanation),
                             fontSize = 11.sp,
-                            color = Color(0xFF92400E),
+                            color = palette.onWarningTint,
                             lineHeight = 15.sp
                         )
                     }
                 }
 
                 if (errorText != null) {
-                    Text(text = errorText!!, color = Color(0xFFDC2626), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(text = errorText!!, color = palette.error, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
 
                 // 1. Bus Selection
@@ -173,7 +173,7 @@ fun BusTimingChangeDialog(
                     text = stringResource(R.string.select_bus_for_timing),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF334155)
+                    color = palette.textMuted
                 )
 
                 ExposedDropdownMenuBox(
@@ -202,7 +202,7 @@ fun BusTimingChangeDialog(
                                 Text(
                                     text = stringResource(R.string.all_buses_option),
                                     fontWeight = FontWeight.Bold,
-                                    color = CollegePrimary
+                                    color = palette.primary
                                 )
                             },
                             onClick = {
@@ -227,7 +227,7 @@ fun BusTimingChangeDialog(
                     text = stringResource(R.string.timing_change_type),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF334155)
+                    color = palette.textMuted
                 )
 
                 ExposedDropdownMenuBox(
@@ -310,33 +310,33 @@ fun BusTimingChangeDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                HorizontalDivider(color = Color(0xFFE2E8F0))
+                HorizontalDivider(color = palette.outline)
 
                 // Alert Preview Box
                 Text(
                     text = stringResource(R.string.timing_alert_preview),
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
-                    color = CollegePrimary
+                    color = palette.primary
                 )
 
                 Surface(
-                    color = Color(0xFFF8FAFC),
-                    shape = RoundedCornerShape(8.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0))
+                    color = palette.surfaceSubtle,
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline)
                 ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
+                    Column(modifier = Modifier.padding(12.dp)) {
                         Text(
                             text = generatedTitleEn,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
-                            color = Color(0xFF0F172A)
+                            color = palette.onSurfaceCard
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = generatedMessageEn,
                             fontSize = 11.sp,
-                            color = Color(0xFF475569),
+                            color = palette.textMuted,
                             lineHeight = 15.sp
                         )
                         Spacer(modifier = Modifier.height(6.dp))
@@ -344,13 +344,13 @@ fun BusTimingChangeDialog(
                             text = generatedTitleKn,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
-                            color = Color(0xFF0F172A)
+                            color = palette.onSurfaceCard
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = generatedMessageKn,
                             fontSize = 11.sp,
-                            color = Color(0xFF475569),
+                            color = palette.textMuted,
                             lineHeight = 15.sp
                         )
                     }
@@ -391,18 +391,18 @@ fun BusTimingChangeDialog(
                     )
                     onPublishAlert(announcement)
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary),
-                shape = RoundedCornerShape(10.dp)
+                colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                shape = RoundedCornerShape(999.dp)
             ) {
                 Text(stringResource(R.string.publish_timing_alert), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
+                Text(stringResource(R.string.cancel), color = palette.textMuted)
             }
         },
-        shape = RoundedCornerShape(16.dp),
-        containerColor = Color.White
+        shape = RoundedCornerShape(20.dp),
+        containerColor = palette.surfaceCard
     )
 }

@@ -59,9 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.college.bustracker.ui.theme.CollegePrimary
-import com.college.bustracker.ui.theme.StatusActiveGreen
-import com.college.bustracker.ui.theme.StatusDangerRed
+import com.college.bustracker.ui.theme.FleetXTheme
 import com.college.bustracker.update.AppUpdateManager
 import com.college.bustracker.update.model.AppReleaseInfo
 import com.college.bustracker.update.model.DownloadState
@@ -76,6 +74,7 @@ fun UpdateDialog(
     installedVersionCode: Long,
     onDismiss: () -> Unit
 ) {
+    val palette = FleetXTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val updateManager = remember { AppUpdateManager.instance }
@@ -92,8 +91,9 @@ fun UpdateDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = Color.White,
+            shape = RoundedCornerShape(22.dp),
+            color = palette.surfaceCard,
+            border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline),
             tonalElevation = 8.dp,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
@@ -118,13 +118,13 @@ fun UpdateDialog(
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
-                                .background(CollegePrimary.copy(alpha = 0.12f), CircleShape),
+                                .background(palette.primaryTint, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.SystemUpdate,
                                 contentDescription = null,
-                                tint = CollegePrimary,
+                                tint = if (palette.isDark) palette.onPrimaryTint else palette.primary,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -134,13 +134,13 @@ fun UpdateDialog(
                                 text = "Update Available",
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF0F172A)
+                                color = palette.onSurfaceCard
                             )
                             Text(
                                 text = "FleetX v${releaseInfo.versionName}",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Color(0xFF64748B)
+                                color = palette.textMuted
                             )
                         }
                     }
@@ -150,7 +150,7 @@ fun UpdateDialog(
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Close",
-                                tint = Color(0xFF94A3B8)
+                                tint = palette.textMuted
                             )
                         }
                     }
@@ -169,8 +169,8 @@ fun UpdateDialog(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC)),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0))
+                        colors = CardDefaults.cardColors(containerColor = palette.surface),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline)
                     ) {
                         Row(
                             modifier = Modifier
@@ -184,7 +184,7 @@ fun UpdateDialog(
                                     text = "CURRENT VERSION",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF94A3B8),
+                                    color = palette.textMuted,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -193,7 +193,7 @@ fun UpdateDialog(
                                     text = "v$installedVersionName ($installedVersionCode)",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF475569),
+                                    color = palette.onSurface,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -203,13 +203,13 @@ fun UpdateDialog(
                                 modifier = Modifier
                                     .padding(horizontal = 8.dp)
                                     .size(28.dp)
-                                    .background(Color(0xFFE2E8F0), CircleShape),
+                                    .background(palette.surfaceSubtle, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.ArrowForward,
                                     contentDescription = null,
-                                    tint = Color(0xFF64748B),
+                                    tint = palette.textMuted,
                                     modifier = Modifier.size(14.dp)
                                 )
                             }
@@ -222,7 +222,7 @@ fun UpdateDialog(
                                     text = "NEW VERSION",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = CollegePrimary,
+                                    color = if (palette.isDark) palette.onPrimaryTint else palette.primary,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -231,7 +231,7 @@ fun UpdateDialog(
                                     text = "v${releaseInfo.versionName} (${releaseInfo.versionCode})",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = CollegePrimary,
+                                    color = palette.onSurface,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -256,7 +256,7 @@ fun UpdateDialog(
                             text = "Download size: $sizeMb",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color(0xFF64748B),
+                            color = palette.textMuted,
                             maxLines = 1
                         )
 
@@ -265,7 +265,7 @@ fun UpdateDialog(
                                 Icon(
                                     imageVector = Icons.Default.Security,
                                     contentDescription = null,
-                                    tint = StatusActiveGreen,
+                                    tint = if (palette.isDark) palette.onSuccessTint else palette.success,
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -273,7 +273,7 @@ fun UpdateDialog(
                                     text = "Verified SHA-256",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = StatusActiveGreen,
+                                    color = if (palette.isDark) palette.onSuccessTint else palette.success,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -288,7 +288,7 @@ fun UpdateDialog(
                         text = "Release Notes",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1E293B)
+                        color = palette.onSurfaceCard
                     )
                     Spacer(modifier = Modifier.height(6.dp))
 
@@ -353,13 +353,14 @@ fun UpdateDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFFF1F5F9), RoundedCornerShape(10.dp))
+                            .background(palette.surface, RoundedCornerShape(12.dp))
+                            .border(1.dp, palette.outline, RoundedCornerShape(12.dp))
                             .padding(12.dp)
                     ) {
                         Text(
                             text = cleanedNotes,
                             fontSize = 12.sp,
-                            color = Color(0xFF334155),
+                            color = palette.onSurfaceCard,
                             lineHeight = 16.sp
                         )
                     }
@@ -380,10 +381,10 @@ fun UpdateDialog(
                                     onDismiss()
                                 },
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(999.dp),
                                 contentPadding = PaddingValues(vertical = 12.dp)
                             ) {
-                                Text("Later", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF64748B), maxLines = 1, softWrap = false)
+                                Text("Later", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textMuted, maxLines = 1, softWrap = false)
                             }
 
                             Button(
@@ -391,8 +392,8 @@ fun UpdateDialog(
                                     updateManager.startDownload(context, releaseInfo, scope)
                                 },
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary),
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
                                 contentPadding = PaddingValues(vertical = 12.dp)
                             ) {
                                 Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -413,7 +414,7 @@ fun UpdateDialog(
                                     text = if (state.progressPercent >= 0) "Downloading update (${state.progressPercent}%)" else "Downloading update...",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = CollegePrimary
+                                    color = palette.primary
                                 )
                                 if (state.totalBytes > 0) {
                                     val downloadedMb = state.bytesDownloaded / (1024.0 * 1024.0)
@@ -421,7 +422,7 @@ fun UpdateDialog(
                                     Text(
                                         text = String.format(Locale.US, "%.1f / %.1f MB", downloadedMb, totalMb),
                                         fontSize = 11.sp,
-                                        color = Color(0xFF64748B)
+                                        color = palette.textMuted
                                     )
                                 }
                             }
@@ -434,16 +435,16 @@ fun UpdateDialog(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(6.dp),
-                                    color = CollegePrimary,
-                                    trackColor = Color(0xFFE2E8F0)
+                                    color = palette.primary,
+                                    trackColor = palette.outline
                                 )
                             } else {
                                 LinearProgressIndicator(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(6.dp),
-                                    color = CollegePrimary,
-                                    trackColor = Color(0xFFE2E8F0)
+                                    color = palette.primary,
+                                    trackColor = palette.outline
                                 )
                             }
 
@@ -452,9 +453,9 @@ fun UpdateDialog(
                             OutlinedButton(
                                 onClick = { updateManager.cancelDownload() },
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(999.dp)
                             ) {
-                                Text("Cancel", fontSize = 12.sp, color = Color(0xFF64748B))
+                                Text("Cancel", fontSize = 12.sp, color = palette.textMuted)
                             }
                         }
                     }
@@ -463,21 +464,21 @@ fun UpdateDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Color(0xFFEFF6FF), RoundedCornerShape(10.dp))
+                                .background(palette.primaryTint, RoundedCornerShape(12.dp))
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
                                 strokeWidth = 2.dp,
-                                color = CollegePrimary
+                                color = palette.primary
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = state.message,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Color(0xFF1E40AF)
+                                color = palette.onPrimaryTint
                             )
                         }
                     }
@@ -487,14 +488,14 @@ fun UpdateDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(Color(0xFFF0FDF4), RoundedCornerShape(10.dp))
+                                    .background(palette.successTint, RoundedCornerShape(12.dp))
                                     .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.CheckCircle,
                                     contentDescription = null,
-                                    tint = StatusActiveGreen,
+                                    tint = palette.success,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -502,7 +503,7 @@ fun UpdateDialog(
                                     text = "Update verified and ready to install.",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF166534)
+                                    color = palette.onSuccessTint
                                 )
                             }
 
@@ -517,8 +518,8 @@ fun UpdateDialog(
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = StatusActiveGreen),
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.success),
                                 contentPadding = PaddingValues(vertical = 12.dp)
                             ) {
                                 Text("Install Update", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
@@ -531,21 +532,21 @@ fun UpdateDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(Color(0xFFFEF2F2), RoundedCornerShape(10.dp))
+                                    .background(palette.errorTint, RoundedCornerShape(12.dp))
                                     .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.ErrorOutline,
                                     contentDescription = null,
-                                    tint = StatusDangerRed,
+                                    tint = palette.error,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = state.message,
                                     fontSize = 12.sp,
-                                    color = Color(0xFF991B1B),
+                                    color = palette.onErrorTint,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
@@ -562,7 +563,7 @@ fun UpdateDialog(
                                         onDismiss()
                                     },
                                     modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(10.dp)
+                                    shape = RoundedCornerShape(999.dp)
                                 ) {
                                     Text("Dismiss", fontSize = 12.sp)
                                 }
@@ -573,8 +574,8 @@ fun UpdateDialog(
                                         updateManager.startDownload(context, releaseInfo, scope)
                                     },
                                     modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                                    shape = RoundedCornerShape(999.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                                 ) {
                                     Text("Retry", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
@@ -590,22 +591,24 @@ fun UpdateDialog(
     if (showPermissionGuidance) {
         AlertDialog(
             onDismissRequest = { showPermissionGuidance = false },
+            containerColor = palette.surfaceCard,
+            shape = RoundedCornerShape(20.dp),
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Default.Warning,
                         contentDescription = null,
-                        tint = CollegePrimary
+                        tint = palette.primary
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Permission Required", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Permission Required", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = palette.onSurfaceCard)
                 }
             },
             text = {
                 Text(
                     text = "To install the update, Android requires you to allow FleetX to install apps. Please toggle 'Allow from this source' on the settings screen that opens next.",
                     fontSize = 13.sp,
-                    color = Color(0xFF334155),
+                    color = palette.textMuted,
                     lineHeight = 18.sp
                 )
             },
@@ -615,14 +618,15 @@ fun UpdateDialog(
                         showPermissionGuidance = false
                         com.college.bustracker.util.SettingsOpener.openInstallUnknownApps(context)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                 ) {
                     Text("Open Settings", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showPermissionGuidance = false }) {
-                    Text("Cancel", color = Color(0xFF64748B))
+                    Text("Cancel", color = palette.textMuted)
                 }
             }
         )

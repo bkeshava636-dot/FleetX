@@ -35,17 +35,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.college.bustracker.R
+import com.college.bustracker.ui.common.SwissCard
+import com.college.bustracker.ui.theme.FleetXTheme
 
 @Composable
 fun StudentFeedbackCard(
     onOpenFeedback: (isAppFeedback: Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    val palette = FleetXTheme.colors
+    SwissCard(
+        modifier = modifier,
+        cornerRadius = 18.dp
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -54,14 +55,14 @@ fun StudentFeedbackCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
-                        .background(Color(0xFFFEF3C7), CircleShape),
+                        .size(40.dp)
+                        .background(palette.warningTint, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Feedback,
                         contentDescription = null,
-                        tint = Color(0xFFD97706),
+                        tint = if (palette.isDark) palette.onWarningTint else palette.warning,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -71,12 +72,12 @@ fun StudentFeedbackCard(
                         text = stringResource(R.string.student_feedback_card_title),
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
-                        color = Color(0xFF0F172A)
+                        color = palette.onSurfaceCard
                     )
                     Text(
                         text = stringResource(R.string.student_feedback_card_desc),
                         fontSize = 12.sp,
-                        color = Color(0xFF64748B),
+                        color = palette.textMuted,
                         lineHeight = 16.sp
                     )
                 }
@@ -92,20 +93,20 @@ fun StudentFeedbackCard(
                     onClick = { onOpenFeedback(true) },
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5)),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        .height(46.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.BugReport,
                         contentDescription = null,
-                        modifier = Modifier.size(15.dp),
+                        modifier = Modifier.size(16.dp),
                         tint = Color.White
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "App Feedback",
+                        text = "App Issue",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -117,27 +118,27 @@ fun StudentFeedbackCard(
                     onClick = { onOpenFeedback(false) },
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+                        .height(46.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, palette.outlineStrong),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = Color(0xFFFFFBEB),
-                        contentColor = Color(0xFFB45309)
+                        containerColor = palette.surface,
+                        contentColor = palette.onSurface
                     ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.DirectionsBus,
                         contentDescription = null,
-                        modifier = Modifier.size(15.dp),
-                        tint = Color(0xFFD97706)
+                        modifier = Modifier.size(16.dp),
+                        tint = if (palette.isDark) palette.onWarningTint else palette.warning
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Bus Issue",
+                        text = "Bus / Route",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFB45309),
+                        color = palette.onSurface,
                         maxLines = 1
                     )
                 }

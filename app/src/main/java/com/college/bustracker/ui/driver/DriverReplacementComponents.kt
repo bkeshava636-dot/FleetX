@@ -73,6 +73,7 @@ import com.college.bustracker.data.model.TemporaryAssignment
 import com.college.bustracker.data.model.UserProfile
 import com.college.bustracker.ui.common.SectionHeader
 import com.college.bustracker.ui.theme.CollegePrimary
+import com.college.bustracker.ui.theme.FleetXTheme
 import com.college.bustracker.ui.theme.StatusActiveGreen
 import com.college.bustracker.ui.theme.StatusDangerRed
 import com.college.bustracker.ui.theme.StatusWarningOrange
@@ -96,6 +97,7 @@ fun DriverReplacementCard(
     onActivateReplacement: (replacementUid: String, startAt: Long, endAt: Long, (Boolean, String?) -> Unit) -> Unit,
     onCancelReplacement: (assignmentId: String, (Boolean, String?) -> Unit) -> Unit
 ) {
+    val palette = FleetXTheme.colors
     var showDialog by remember { mutableStateOf(false) }
     var showCancelConfirm by remember { mutableStateOf(false) }
     var actionMessage by remember { mutableStateOf<String?>(null) }
@@ -104,8 +106,8 @@ fun DriverReplacementCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
+        border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline)
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             SectionHeader(
@@ -115,7 +117,7 @@ fun DriverReplacementCard(
             Text(
                 text = stringResource(R.string.temporary_replacement_desc),
                 fontSize = 12.sp,
-                color = Color(0xFF64748B),
+                color = palette.textMuted,
                 modifier = Modifier.padding(vertical = 8.dp)
             )
 
@@ -146,13 +148,13 @@ fun DriverReplacementCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 12.dp),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isCurrentlyActive) Color(0xFFEFF6FF) else Color(0xFFF8FAFC)
+                        containerColor = if (isCurrentlyActive) palette.primaryTint else palette.surface
                     ),
                     border = CardDefaults.outlinedCardBorder().copy(
                         brush = androidx.compose.ui.graphics.SolidColor(
-                            if (isCurrentlyActive) Color(0xFF3B82F6) else Color(0xFFCBD5E1)
+                            if (isCurrentlyActive) palette.primary else palette.outline
                         )
                     )
                 ) {
@@ -166,12 +168,12 @@ fun DriverReplacementCard(
                                 text = if (isCurrentlyActive) stringResource(R.string.active_replacement_badge) else stringResource(R.string.upcoming_replacement_badge),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
-                                color = if (isCurrentlyActive) Color(0xFF1D4ED8) else Color(0xFF475569)
+                                color = if (isCurrentlyActive) palette.onPrimaryTint else palette.textMuted
                             )
                             Text(
                                 text = stringResource(R.string.perm_bus_label, assignedBus?.busNumber ?: activeReplacement.busId),
                                 fontSize = 11.sp,
-                                color = Color(0xFF64748B),
+                                color = palette.textMuted,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -182,13 +184,13 @@ fun DriverReplacementCard(
                             text = stringResource(R.string.temporary_driver_label, activeReplacement.replacementDriverName),
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
-                            color = Color(0xFF0F172A)
+                            color = palette.onSurfaceCard
                         )
                         if (!activeReplacement.replacementDriverPhone.isNullOrBlank()) {
                             Text(
                                 text = stringResource(R.string.contact_label, activeReplacement.replacementDriverPhone ?: ""),
                                 fontSize = 12.sp,
-                                color = Color(0xFF475569)
+                                color = palette.textMuted
                             )
                         }
 
@@ -199,7 +201,7 @@ fun DriverReplacementCard(
                         Text(
                             text = "$startStr →\n$endStr",
                             fontSize = 11.sp,
-                            color = Color(0xFF64748B),
+                            color = palette.textMuted,
                             lineHeight = 16.sp
                         )
 
@@ -208,8 +210,9 @@ fun DriverReplacementCard(
                         OutlinedButton(
                             onClick = { showCancelConfirm = true },
                             modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusDangerRed),
-                            shape = RoundedCornerShape(8.dp)
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.error),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, palette.error),
+                            shape = RoundedCornerShape(999.dp)
                         ) {
                             Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
@@ -225,10 +228,10 @@ fun DriverReplacementCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 12.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFECFDF5)),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = palette.successTint),
                     border = CardDefaults.outlinedCardBorder().copy(
-                        brush = androidx.compose.ui.graphics.SolidColor(StatusActiveGreen)
+                        brush = androidx.compose.ui.graphics.SolidColor(palette.success)
                     )
                 ) {
                     Row(
@@ -238,7 +241,7 @@ fun DriverReplacementCard(
                         Icon(
                             imageVector = Icons.Default.DirectionsBus,
                             contentDescription = null,
-                            tint = StatusActiveGreen,
+                            tint = palette.onSuccessTint,
                             modifier = Modifier.size(24.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
@@ -247,12 +250,12 @@ fun DriverReplacementCard(
                                 text = stringResource(R.string.temp_operator_for, operatingAsTempBus.busId),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
-                                color = Color(0xFF065F46)
+                                color = palette.onSuccessTint
                             )
                             Text(
                                 text = stringResource(R.string.active_until_format, TemporaryDurationHelper.formatFullDateTime(operatingAsTempBus.endAt)),
                                 fontSize = 11.sp,
-                                color = Color(0xFF047857)
+                                color = palette.onSuccessTint.copy(alpha = 0.9f)
                             )
                         }
                     }
@@ -264,19 +267,20 @@ fun DriverReplacementCard(
                 OutlinedButton(
                     onClick = { showDialog = true },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline),
                     enabled = assignedBus != null && !isLoading
                 ) {
-                    Icon(Icons.Default.PersonOutline, contentDescription = null, tint = CollegePrimary)
+                    Icon(Icons.Default.PersonOutline, contentDescription = null, tint = palette.primary)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = stringResource(R.string.temporary_replacement_button),
                         fontWeight = FontWeight.Bold,
-                        color = CollegePrimary,
+                        color = palette.primary,
                         fontSize = 13.sp
                     )
                     Spacer(modifier = Modifier.weight(1f))
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = CollegePrimary)
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = palette.primary)
                 }
             }
         }

@@ -91,9 +91,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.college.bustracker.data.model.BusStop
 import com.college.bustracker.data.model.Route
-import com.college.bustracker.ui.theme.CollegePrimary
-import com.college.bustracker.ui.theme.StatusActiveGreen
-import com.college.bustracker.ui.theme.StatusDangerRed
+import com.college.bustracker.ui.theme.FleetXTheme
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.BitmapDescriptor
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
@@ -115,6 +113,7 @@ fun MapStopCreatorDialog(
     onDismiss: () -> Unit,
     onSaveStops: (List<BusStop>) -> Unit
 ) {
+    val palette = FleetXTheme.colors
     val context = LocalContext.current
     val workingStops = remember {
         mutableStateListOf<BusStop>().apply {
@@ -208,7 +207,7 @@ fun MapStopCreatorDialog(
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = Color.White
+            color = palette.surface
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
 
@@ -231,7 +230,7 @@ fun MapStopCreatorDialog(
                     if (workingStops.isNotEmpty()) {
                         Polyline(
                             points = roadPolylinePoints.ifEmpty { workingStops.map { LatLng(it.latitude, it.longitude) } },
-                            color = Color(0xFF1A56DB),
+                            color = palette.primary,
                             width = 10f
                         )
                     }
@@ -281,8 +280,9 @@ fun MapStopCreatorDialog(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                        colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Row(
                             modifier = Modifier
@@ -308,7 +308,7 @@ fun MapStopCreatorDialog(
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                         contentDescription = "Back",
-                                        tint = Color(0xFF1E293B)
+                                        tint = palette.onSurfaceCard
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -317,14 +317,14 @@ fun MapStopCreatorDialog(
                                         text = "Add Stops on Map",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,
-                                        color = Color(0xFF0F172A),
+                                        color = palette.onSurfaceCard,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = "${route.name} • ${workingStops.size} stops",
                                         fontSize = 12.sp,
-                                        color = Color.Gray,
+                                        color = palette.textMuted,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -341,8 +341,8 @@ fun MapStopCreatorDialog(
                                         errorMessage = validation.exceptionOrNull()?.message ?: "Validation failed"
                                     }
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary),
-                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                                shape = RoundedCornerShape(999.dp),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                             ) {
                                 Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -357,9 +357,10 @@ fun MapStopCreatorDialog(
                     // 2b. Location Search Bar
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Row(
                             modifier = Modifier
@@ -370,7 +371,7 @@ fun MapStopCreatorDialog(
                             Icon(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = "Search",
-                                tint = Color(0xFF64748B),
+                                tint = palette.textMuted,
                                 modifier = Modifier
                                     .padding(start = 6.dp)
                                     .size(20.dp)
@@ -380,17 +381,19 @@ fun MapStopCreatorDialog(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
                                 placeholder = {
-                                    Text("Search place/address on map…", fontSize = 13.sp, color = Color.Gray)
+                                    Text("Search place/address on map…", fontSize = 13.sp, color = palette.textMuted)
                                 },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = Color.Transparent,
-                                    unfocusedBorderColor = Color.Transparent
+                                    unfocusedBorderColor = Color.Transparent,
+                                    focusedTextColor = palette.onSurfaceCard,
+                                    unfocusedTextColor = palette.onSurfaceCard
                                 ),
                                 textStyle = androidx.compose.ui.text.TextStyle(
                                     fontSize = 13.sp,
-                                    color = Color(0xFF0F172A)
+                                    color = palette.onSurfaceCard
                                 ),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                                 keyboardActions = KeyboardActions(onSearch = {
@@ -434,7 +437,7 @@ fun MapStopCreatorDialog(
                                         .size(22.dp)
                                         .padding(end = 6.dp),
                                     strokeWidth = 2.dp,
-                                    color = CollegePrimary
+                                    color = palette.primary
                                 )
                             } else if (searchQuery.isNotEmpty()) {
                                 IconButton(
@@ -448,7 +451,7 @@ fun MapStopCreatorDialog(
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = "Clear",
-                                        tint = Color.Gray,
+                                        tint = palette.textMuted,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -463,9 +466,10 @@ fun MapStopCreatorDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 240.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                         ) {
                             Column(modifier = Modifier.padding(vertical = 4.dp)) {
                                 Row(
@@ -479,7 +483,7 @@ fun MapStopCreatorDialog(
                                         text = "PLACES FOUND (${searchResults.size})",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = CollegePrimary
+                                        color = palette.primary
                                     )
                                     IconButton(
                                         onClick = { searchResults = emptyList() },
@@ -489,11 +493,11 @@ fun MapStopCreatorDialog(
                                             Icons.Default.Close,
                                             contentDescription = "Close",
                                             modifier = Modifier.size(14.dp),
-                                            tint = Color.Gray
+                                            tint = palette.textMuted
                                         )
                                     }
                                 }
-                                HorizontalDivider(color = Color(0xFFF1F5F9))
+                                HorizontalDivider(color = palette.outline)
 
                                 LazyColumn {
                                     items(searchResults) { place ->
@@ -516,7 +520,7 @@ fun MapStopCreatorDialog(
                                             Icon(
                                                 imageVector = Icons.Default.LocationOn,
                                                 contentDescription = null,
-                                                tint = CollegePrimary,
+                                                tint = palette.primary,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
@@ -525,20 +529,20 @@ fun MapStopCreatorDialog(
                                                     text = place.displayName.split(",").firstOrNull()?.trim() ?: place.displayName,
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = Color(0xFF0F172A),
+                                                    color = palette.onSurfaceCard,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                                 Text(
                                                     text = place.displayName,
                                                     fontSize = 11.sp,
-                                                    color = Color.Gray,
+                                                    color = palette.textMuted,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                             }
                                         }
-                                        HorizontalDivider(color = Color(0xFFF8FAFC))
+                                        HorizontalDivider(color = palette.outline.copy(alpha = 0.5f))
                                     }
                                 }
                             }
@@ -550,8 +554,9 @@ fun MapStopCreatorDialog(
                         Spacer(modifier = Modifier.height(4.dp))
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF2F2)),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = palette.errorTint),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, palette.error.copy(alpha = 0.35f)),
                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                         ) {
                             Row(
@@ -564,7 +569,7 @@ fun MapStopCreatorDialog(
                                 Text(
                                     text = searchError ?: "",
                                     fontSize = 12.sp,
-                                    color = StatusDangerRed,
+                                    color = palette.onErrorTint,
                                     modifier = Modifier.weight(1f)
                                 )
                                 IconButton(
@@ -574,7 +579,7 @@ fun MapStopCreatorDialog(
                                     Icon(
                                         Icons.Default.Close,
                                         contentDescription = "Dismiss",
-                                        tint = StatusDangerRed,
+                                        tint = palette.error,
                                         modifier = Modifier.size(14.dp)
                                     )
                                 }
@@ -586,16 +591,16 @@ fun MapStopCreatorDialog(
                     Spacer(modifier = Modifier.height(6.dp))
                     Card(
                         modifier = Modifier.align(Alignment.CenterHorizontally),
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xEE1E293B)),
+                        shape = RoundedCornerShape(999.dp),
+                        colors = CardDefaults.cardColors(containerColor = palette.graphite.copy(alpha = 0.92f)),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Text(
                             text = "Tap map or search above to place stop • Drag pins to adjust",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            color = palette.onGraphite,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                         )
                     }
                 }
@@ -611,9 +616,10 @@ fun MapStopCreatorDialog(
                     // Map Type Toggle (Normal / Hybrid Satellite)
                     Card(
                         shape = CircleShape,
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-                        modifier = Modifier.size(42.dp)
+                        colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                        modifier = Modifier.size(44.dp)
                     ) {
                         IconButton(
                             onClick = {
@@ -624,7 +630,7 @@ fun MapStopCreatorDialog(
                             Icon(
                                 imageVector = Icons.Default.Layers,
                                 contentDescription = "Toggle Satellite",
-                                tint = if (mapType == MapType.HYBRID) CollegePrimary else Color.DarkGray,
+                                tint = if (mapType == MapType.HYBRID) palette.primary else palette.onSurfaceCard,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -633,9 +639,10 @@ fun MapStopCreatorDialog(
                     // Zoom In
                     Card(
                         shape = CircleShape,
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-                        modifier = Modifier.size(42.dp)
+                        colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                        modifier = Modifier.size(44.dp)
                     ) {
                         IconButton(
                             onClick = {
@@ -648,7 +655,7 @@ fun MapStopCreatorDialog(
                             Icon(
                                 imageVector = Icons.Default.Add,
                                 contentDescription = "Zoom In",
-                                tint = Color.DarkGray,
+                                tint = palette.onSurfaceCard,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -657,9 +664,10 @@ fun MapStopCreatorDialog(
                     // Zoom Out
                     Card(
                         shape = CircleShape,
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-                        modifier = Modifier.size(42.dp)
+                        colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                        modifier = Modifier.size(44.dp)
                     ) {
                         IconButton(
                             onClick = {
@@ -672,7 +680,7 @@ fun MapStopCreatorDialog(
                             Icon(
                                 imageVector = Icons.Default.Remove,
                                 contentDescription = "Zoom Out",
-                                tint = Color.DarkGray,
+                                tint = palette.onSurfaceCard,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -686,8 +694,9 @@ fun MapStopCreatorDialog(
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                    colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(
@@ -699,7 +708,7 @@ fun MapStopCreatorDialog(
                                 Icon(
                                     imageVector = Icons.Default.FormatListNumbered,
                                     contentDescription = null,
-                                    tint = CollegePrimary,
+                                    tint = palette.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -707,7 +716,7 @@ fun MapStopCreatorDialog(
                                     text = "Stop Sequence (${workingStops.size})",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp,
-                                    color = Color(0xFF0F172A)
+                                    color = palette.onSurfaceCard
                                 )
                             }
 
@@ -719,21 +728,21 @@ fun MapStopCreatorDialog(
                                     text = if (showPreviewList) "Hide List" else "Preview & Reorder",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = CollegePrimary
+                                    color = palette.primary
                                 )
                             }
                         }
 
                         if (showPreviewList) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            HorizontalDivider(color = Color(0xFFE2E8F0))
+                            HorizontalDivider(color = palette.outline)
                             Spacer(modifier = Modifier.height(8.dp))
 
                             if (workingStops.isEmpty()) {
                                 Text(
                                     text = "No stops yet. Tap on the map to add Stop #1.",
                                     fontSize = 13.sp,
-                                    color = Color.Gray,
+                                    color = palette.textMuted,
                                     modifier = Modifier.padding(vertical = 16.dp)
                                 )
                             } else {
@@ -781,15 +790,17 @@ fun MapStopCreatorDialog(
                         pendingNewPoint = null
                         suggestedStopName = ""
                     },
+                    containerColor = palette.surfaceCard,
+                    shape = RoundedCornerShape(20.dp),
                     title = {
-                        Text("Add Stop #$nextOrder", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("Add Stop #$nextOrder", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = palette.onSurfaceCard)
                     },
                     text = {
                         Column {
                             Text(
                                 "Location: Lat ${"%.5f".format(pointToAdd.latitude)}, Lng ${"%.5f".format(pointToAdd.longitude)}",
                                 fontSize = 12.sp,
-                                color = Color.Gray,
+                                color = palette.textMuted,
                                 modifier = Modifier.padding(bottom = 12.dp)
                             )
                             OutlinedTextField(
@@ -801,10 +812,10 @@ fun MapStopCreatorDialog(
                                 label = { Text("Enter stop name") },
                                 placeholder = { Text("e.g. Main Gate, City Bus Stand") },
                                 isError = nameError != null,
-                                supportingText = nameError?.let { { Text(it, color = StatusDangerRed) } },
+                                supportingText = nameError?.let { { Text(it, color = palette.error) } },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(12.dp)
                             )
                         }
                     },
@@ -826,7 +837,8 @@ fun MapStopCreatorDialog(
                                 pendingNewPoint = null
                                 suggestedStopName = ""
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                            shape = RoundedCornerShape(999.dp)
                         ) {
                             Text("Add Stop")
                         }
@@ -836,7 +848,7 @@ fun MapStopCreatorDialog(
                             pendingNewPoint = null
                             suggestedStopName = ""
                         }) {
-                            Text("Cancel")
+                            Text("Cancel", color = palette.textMuted)
                         }
                     }
                 )
@@ -850,21 +862,23 @@ fun MapStopCreatorDialog(
 
                 AlertDialog(
                     onDismissRequest = { stopToEdit = null },
+                    containerColor = palette.surfaceCard,
+                    shape = RoundedCornerShape(20.dp),
                     title = {
-                        Text("Edit Stop #${editingStop.order}", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("Edit Stop #${editingStop.order}", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = palette.onSurfaceCard)
                     },
                     text = {
                         Column {
                             Text(
                                 "Stop ID: ${editingStop.stopId}",
                                 fontSize = 11.sp,
-                                color = Color.Gray,
+                                color = palette.textMuted,
                                 modifier = Modifier.padding(bottom = 4.dp)
                             )
                             Text(
                                 "Coordinates: ${"%.5f".format(editingStop.latitude)}, ${"%.5f".format(editingStop.longitude)}",
                                 fontSize = 11.sp,
-                                color = Color.Gray,
+                                color = palette.textMuted,
                                 modifier = Modifier.padding(bottom = 12.dp)
                             )
                             OutlinedTextField(
@@ -875,10 +889,10 @@ fun MapStopCreatorDialog(
                                 },
                                 label = { Text("Stop name") },
                                 isError = editError != null,
-                                supportingText = editError?.let { { Text(it, color = StatusDangerRed) } },
+                                supportingText = editError?.let { { Text(it, color = palette.error) } },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(12.dp)
                             )
                         }
                     },
@@ -898,7 +912,8 @@ fun MapStopCreatorDialog(
                                 workingStops.addAll(updated)
                                 stopToEdit = null
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                            shape = RoundedCornerShape(999.dp)
                         ) {
                             Text("Save Changes")
                         }
@@ -913,10 +928,10 @@ fun MapStopCreatorDialog(
                                     stopToEdit = null
                                 }
                             ) {
-                                Text("Delete", color = StatusDangerRed)
+                                Text("Delete", color = palette.error)
                             }
                             TextButton(onClick = { stopToEdit = null }) {
-                                Text("Cancel")
+                                Text("Cancel", color = palette.textMuted)
                             }
                         }
                     }
@@ -928,9 +943,11 @@ fun MapStopCreatorDialog(
             if (deletingStop != null) {
                 AlertDialog(
                     onDismissRequest = { stopToDelete = null },
-                    title = { Text("Delete Stop #${deletingStop.order}?") },
+                    containerColor = palette.surfaceCard,
+                    shape = RoundedCornerShape(20.dp),
+                    title = { Text("Delete Stop #${deletingStop.order}?", color = palette.onSurfaceCard, fontWeight = FontWeight.Bold) },
                     text = {
-                        Text("Are you sure you want to remove '${deletingStop.name}'? Remaining stops will be renumbered.")
+                        Text("Are you sure you want to remove '${deletingStop.name}'? Remaining stops will be renumbered.", color = palette.textMuted)
                     },
                     confirmButton = {
                         Button(
@@ -940,14 +957,15 @@ fun MapStopCreatorDialog(
                                 workingStops.addAll(remaining)
                                 stopToDelete = null
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = StatusDangerRed)
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.error),
+                            shape = RoundedCornerShape(999.dp)
                         ) {
                             Text("Delete")
                         }
                     },
                     dismissButton = {
                         TextButton(onClick = { stopToDelete = null }) {
-                            Text("Cancel")
+                            Text("Cancel", color = palette.textMuted)
                         }
                     }
                 )
@@ -957,22 +975,25 @@ fun MapStopCreatorDialog(
             if (showExitConfirmation) {
                 AlertDialog(
                     onDismissRequest = { showExitConfirmation = false },
-                    title = { Text("Discard Unsaved Changes?") },
-                    text = { Text("You have unsaved stop modifications. Are you sure you want to exit without saving?") },
+                    containerColor = palette.surfaceCard,
+                    shape = RoundedCornerShape(20.dp),
+                    title = { Text("Discard Unsaved Changes?", color = palette.onSurfaceCard, fontWeight = FontWeight.Bold) },
+                    text = { Text("You have unsaved stop modifications. Are you sure you want to exit without saving?", color = palette.textMuted) },
                     confirmButton = {
                         Button(
                             onClick = {
                                 showExitConfirmation = false
                                 onDismiss()
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = StatusDangerRed)
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.error),
+                            shape = RoundedCornerShape(999.dp)
                         ) {
                             Text("Discard")
                         }
                     },
                     dismissButton = {
                         TextButton(onClick = { showExitConfirmation = false }) {
-                            Text("Keep Editing")
+                            Text("Keep Editing", color = palette.textMuted)
                         }
                     }
                 )
@@ -982,10 +1003,16 @@ fun MapStopCreatorDialog(
             if (errorMessage != null) {
                 AlertDialog(
                     onDismissRequest = { errorMessage = null },
-                    title = { Text("Cannot Save Stops") },
-                    text = { Text(errorMessage ?: "") },
+                    containerColor = palette.surfaceCard,
+                    shape = RoundedCornerShape(20.dp),
+                    title = { Text("Cannot Save Stops", color = palette.onSurfaceCard, fontWeight = FontWeight.Bold) },
+                    text = { Text(errorMessage ?: "", color = palette.textMuted) },
                     confirmButton = {
-                        Button(onClick = { errorMessage = null }) {
+                        Button(
+                            onClick = { errorMessage = null },
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                            shape = RoundedCornerShape(999.dp)
+                        ) {
                             Text("OK")
                         }
                     }
@@ -1005,10 +1032,12 @@ private fun StopPreviewRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val palette = FleetXTheme.colors
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC))
+        shape = RoundedCornerShape(12.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, palette.outline),
+        colors = CardDefaults.cardColors(containerColor = palette.surfaceSubtle)
     ) {
         Row(
             modifier = Modifier
@@ -1024,7 +1053,7 @@ private fun StopPreviewRow(
                 Box(
                     modifier = Modifier
                         .size(24.dp)
-                        .background(CollegePrimary, CircleShape),
+                        .background(palette.primary, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -1040,14 +1069,14 @@ private fun StopPreviewRow(
                         text = stop.name,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1E293B),
+                        color = palette.onSurfaceCard,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "Lat: ${"%.4f".format(stop.latitude)}, Lng: ${"%.4f".format(stop.longitude)}",
                         fontSize = 10.sp,
-                        color = Color.Gray
+                        color = palette.textMuted
                     )
                 }
             }
@@ -1061,7 +1090,7 @@ private fun StopPreviewRow(
                     Icon(
                         Icons.Default.ArrowUpward,
                         contentDescription = "Move Up",
-                        tint = if (index > 0) CollegePrimary else Color.LightGray,
+                        tint = if (index > 0) palette.primary else palette.textSubtle,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -1073,7 +1102,7 @@ private fun StopPreviewRow(
                     Icon(
                         Icons.Default.ArrowDownward,
                         contentDescription = "Move Down",
-                        tint = if (index < totalCount - 1) CollegePrimary else Color.LightGray,
+                        tint = if (index < totalCount - 1) palette.primary else palette.textSubtle,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -1084,7 +1113,7 @@ private fun StopPreviewRow(
                     Icon(
                         Icons.Default.Edit,
                         contentDescription = "Edit",
-                        tint = Color.DarkGray,
+                        tint = palette.textMuted,
                         modifier = Modifier.size(15.dp)
                     )
                 }
@@ -1095,7 +1124,7 @@ private fun StopPreviewRow(
                     Icon(
                         Icons.Default.Delete,
                         contentDescription = "Delete",
-                        tint = StatusDangerRed,
+                        tint = palette.error,
                         modifier = Modifier.size(15.dp)
                     )
                 }

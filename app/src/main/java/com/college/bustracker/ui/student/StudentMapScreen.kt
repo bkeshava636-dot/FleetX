@@ -65,8 +65,16 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.college.bustracker.R
 import com.college.bustracker.data.model.TrackingDisplayState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import com.college.bustracker.ui.common.FleetXMotion
 import com.college.bustracker.ui.common.StatusBadge
+import com.college.bustracker.ui.common.SwissMonoPill
 import com.college.bustracker.ui.theme.CollegePrimary
+import com.college.bustracker.ui.theme.FleetXMonoFamily
+import com.college.bustracker.ui.theme.FleetXTheme
 import com.college.bustracker.ui.theme.StatusActiveGreen
 import com.college.bustracker.ui.theme.StatusDangerRed
 import com.college.bustracker.ui.theme.StatusWarningOrange
@@ -314,52 +322,60 @@ fun StudentMapScreen(
             }
         }
 
-        // Compact Floating Top Bar
+        val palette = FleetXTheme.colors
+        // Compact Floating Swiss Header Pill Over Map
         Card(
             modifier = Modifier
                 .align(Alignment.TopCenter)
+                .statusBarsPadding()
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 10.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+            shape = RoundedCornerShape(999.dp),
+            colors = CardDefaults.cardColors(containerColor = palette.surfaceCard.copy(alpha = 0.96f)),
+            border = BorderStroke(1.dp, palette.outline),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
                 IconButton(
                     onClick = onNavigateBack,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier
+                        .size(38.dp)
+                        .background(palette.surface, CircleShape)
+                        .border(1.dp, palette.outline, CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.back),
-                        tint = Color(0xFF1E293B)
+                        tint = palette.onSurfaceCard,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(10.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = bus?.busNumber ?: "Bus",
+                            text = bus?.busNumber ?: "BUS",
                             fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0F172A),
+                            fontWeight = FontWeight.Black,
+                            color = palette.onSurfaceCard,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         if (swapAlert != null) {
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "→ ${swapAlert?.replacementBusId}",
-                                fontSize = 13.sp,
+                                text = "-> ${swapAlert?.replacementBusId}",
+                                fontFamily = FleetXMonoFamily,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = StatusWarningOrange,
+                                color = palette.warning,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -367,8 +383,9 @@ fun StudentMapScreen(
                     }
                     Text(
                         text = route?.name ?: stringResource(R.string.no_route_selected),
-                        fontSize = 11.sp,
-                        color = Color(0xFF64748B),
+                        fontFamily = FleetXMonoFamily,
+                        fontSize = 10.sp,
+                        color = palette.textMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -377,19 +394,11 @@ fun StudentMapScreen(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 if (isOffRoute) {
-                    Card(
-                        shape = RoundedCornerShape(8.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF3C7)),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFDE68A))
-                    ) {
-                        Text(
-                            text = "DETOUR",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFB45309),
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                        )
-                    }
+                    SwissMonoPill(
+                        text = "DETOUR",
+                        containerColor = palette.warningTint,
+                        contentColor = palette.onWarningTint
+                    )
                     Spacer(modifier = Modifier.width(6.dp))
                 }
 
@@ -397,75 +406,99 @@ fun StudentMapScreen(
             }
         }
 
-        // Floating Bottom Controls & Compact ETA Card
+        // Floating Bottom Controls & Swiss Compact ETA Sheet
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            // Floating Action Buttons above the card (Satellite Toggle & Recenter)
+            // Live Bus Status Pill on Left + Floating Action Buttons on Right
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Satellite / Normal Toggle
-                FloatingActionButton(
-                    onClick = {
-                        mapType = if (mapType == MapType.NORMAL) MapType.HYBRID else MapType.NORMAL
-                    },
-                    modifier = Modifier.size(44.dp),
-                    containerColor = Color.White,
-                    contentColor = if (mapType == MapType.HYBRID) CollegePrimary else Color.DarkGray,
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Layers,
-                        contentDescription = "Toggle Satellite",
-                        modifier = Modifier.size(20.dp)
-                    )
+                val repBusId = swapAlert?.replacementBusId?.trim().orEmpty()
+                val busCodeLabel = if (repBusId.isNotEmpty()) {
+                    if (repBusId.startsWith("bus", ignoreCase = true)) repBusId.uppercase() else "BUS ${repBusId.uppercase()}"
+                } else {
+                    (bus?.busNumber ?: "BUS").uppercase()
                 }
+                val etaShort = if (trackingState == TrackingDisplayState.ACTIVE && nextStopEta != null) {
+                    "$busCodeLabel · ${nextStopEta!!.etaFormatted}"
+                } else {
+                    busCodeLabel
+                }
+                SwissMonoPill(
+                    text = etaShort,
+                    containerColor = palette.graphite.copy(alpha = 0.94f),
+                    contentColor = Color.White,
+                    borderColor = palette.outlineStrong.copy(alpha = 0.4f),
+                    leadingDotColor = if (trackingState == TrackingDisplayState.ACTIVE) StatusActiveGreen else palette.textSubtle
+                )
 
-                Spacer(modifier = Modifier.width(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Satellite / Normal Toggle
+                    FloatingActionButton(
+                        onClick = {
+                            mapType = if (mapType == MapType.NORMAL) MapType.HYBRID else MapType.NORMAL
+                        },
+                        modifier = Modifier
+                            .size(42.dp)
+                            .border(1.dp, palette.outline, CircleShape),
+                        containerColor = palette.surfaceCard,
+                        contentColor = if (mapType == MapType.HYBRID) palette.primary else palette.onSurfaceCard,
+                        shape = CircleShape
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Layers,
+                            contentDescription = "Toggle Satellite",
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
 
-                // Recenter on Bus
-                FloatingActionButton(
-                    onClick = {
-                        val lat = liveLoc?.latitude ?: 0.0
-                        val lng = liveLoc?.longitude ?: 0.0
-                        coroutineScope.launch {
-                            if (lat != 0.0 && lng != 0.0) {
-                                cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lng), 16.0f))
-                            } else {
-                                route?.stops?.firstOrNull { it.hasCoordinates }?.let {
-                                    cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(LatLng(it.latitude, it.longitude), 15.0f))
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    // Recenter on Bus
+                    FloatingActionButton(
+                        onClick = {
+                            val lat = liveLoc?.latitude ?: 0.0
+                            val lng = liveLoc?.longitude ?: 0.0
+                            coroutineScope.launch {
+                                if (lat != 0.0 && lng != 0.0) {
+                                    cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lng), 16.0f))
+                                } else {
+                                    route?.stops?.firstOrNull { it.hasCoordinates }?.let {
+                                        cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(LatLng(it.latitude, it.longitude), 15.0f))
+                                    }
                                 }
                             }
-                        }
-                    },
-                    modifier = Modifier.size(46.dp),
-                    containerColor = CollegePrimary,
-                    contentColor = Color.White,
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(
-                        Icons.Default.MyLocation,
-                        contentDescription = stringResource(R.string.map_center_bus),
-                        modifier = Modifier.size(22.dp)
-                    )
+                        },
+                        modifier = Modifier.size(44.dp),
+                        containerColor = palette.primary,
+                        contentColor = Color.White,
+                        shape = CircleShape
+                    ) {
+                        Icon(
+                            Icons.Default.MyLocation,
+                            contentDescription = stringResource(R.string.map_center_bus),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             // Compact Bottom ETA Card or Holiday Banner
             if (isHolidayToday) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFEFF6FF)),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBFDBFE)),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = palette.primaryTint),
+                    border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.35f)),
                     elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                 ) {
                     Row(
@@ -476,14 +509,14 @@ fun StudentMapScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
-                                .background(Color(0xFFDBEAFE), CircleShape),
+                                .size(38.dp)
+                                .background(palette.primary, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Schedule,
                                 contentDescription = null,
-                                tint = Color(0xFF1D4ED8),
+                                tint = Color.White,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -493,12 +526,12 @@ fun StudentMapScreen(
                                 text = stringResource(R.string.no_bus_service_today),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF1E3A8A)
+                                color = palette.onPrimaryTint
                             )
                             Text(
                                 text = stringResource(R.string.holiday_prefix, todayHolidayName ?: stringResource(R.string.college_holiday)),
                                 fontSize = 12.sp,
-                                color = Color(0xFF2563EB)
+                                color = palette.primary
                             )
                         }
                     }
@@ -506,8 +539,9 @@ fun StudentMapScreen(
             } else {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
+                    border = BorderStroke(1.dp, palette.outline),
                     elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                 ) {
                 Column(
@@ -515,6 +549,16 @@ fun StudentMapScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
+                    // Sheet Handle
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .padding(bottom = 8.dp)
+                            .width(36.dp)
+                            .height(4.dp)
+                            .background(palette.outlineStrong, RoundedCornerShape(999.dp))
+                    )
+
                     // Main Compact ETA Row
                     Row(
                         modifier = Modifier
@@ -524,14 +568,14 @@ fun StudentMapScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
-                                .background(Color(0xFFF1F5F9), CircleShape),
+                                .size(38.dp)
+                                .background(palette.primaryTint, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.NearMe,
                                 contentDescription = null,
-                                tint = CollegePrimary,
+                                tint = palette.primary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -542,10 +586,11 @@ fun StudentMapScreen(
                             val stopTitle = nextStopEta?.stop?.name ?: (route?.stops?.firstOrNull()?.name ?: stringResource(R.string.no_route))
                             Text(
                                 text = stopTitle,
-                                fontSize = 14.sp,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF0F172A),
-                                maxLines = 1
+                                color = palette.onSurfaceCard,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             val speedKmH = ((liveLoc?.speed ?: 0f) * 3.6).toInt()
                             val detailSubtext = when (trackingState) {
@@ -558,7 +603,7 @@ fun StudentMapScreen(
                                         else -> "Stationary"
                                     }
                                     val cleanDist = if (dist.endsWith(" away")) dist else if (dist.isNotBlank()) "$dist away" else ""
-                                    val backupTag = if (liveLoc?.sourceType == "STUDENT_ASSISTED") " • 👥 Backup GPS" else ""
+                                    val backupTag = if (liveLoc?.sourceType == "STUDENT_ASSISTED") " • Backup GPS" else ""
                                     val baseText = if (cleanDist.isNotBlank()) "$cleanDist • $motionText" else motionText
                                     baseText + backupTag
                                 }
@@ -569,8 +614,9 @@ fun StudentMapScreen(
                             Text(
                                 text = detailSubtext,
                                 fontSize = 11.sp,
-                                color = Color(0xFF64748B),
-                                maxLines = 1
+                                color = palette.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
@@ -578,18 +624,11 @@ fun StudentMapScreen(
 
                         // ETA Badge
                         if (trackingState == TrackingDisplayState.ACTIVE && nextStopEta != null) {
-                            Box(
-                                modifier = Modifier
-                                    .background(Color(0xFFDCFCE7), RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
-                            ) {
-                                Text(
-                                    text = nextStopEta?.etaFormatted ?: "",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF15803D)
-                                )
-                            }
+                            SwissMonoPill(
+                                text = nextStopEta?.etaFormatted ?: "",
+                                containerColor = palette.successTint,
+                                contentColor = palette.onSuccessTint
+                            )
                         } else {
                             Text(
                                 text = when (trackingState) {
@@ -597,8 +636,9 @@ fun StudentMapScreen(
                                     TrackingDisplayState.STALE -> stringResource(R.string.status_stale)
                                     else -> stringResource(R.string.status_off_duty)
                                 },
+                                fontFamily = FleetXMonoFamily,
                                 fontSize = 11.sp,
-                                color = Color(0xFF94A3B8),
+                                color = palette.textMuted,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -608,7 +648,7 @@ fun StudentMapScreen(
                         Icon(
                             imageVector = if (showUpcomingStops) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                             contentDescription = "Expand stops",
-                            tint = Color(0xFF94A3B8),
+                            tint = palette.textMuted,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -616,23 +656,25 @@ fun StudentMapScreen(
                     // Collapsible detailed section (stops list + contributor)
                     if (showUpcomingStops) {
                         Spacer(modifier = Modifier.height(10.dp))
-                        HorizontalDivider(color = Color(0xFFE2E8F0), thickness = 1.dp)
+                        HorizontalDivider(color = palette.outline, thickness = 1.dp)
                         Spacer(modifier = Modifier.height(8.dp))
 
                         // Route Stops List
                         if (upcomingStops.isNotEmpty()) {
                             Text(
                                 text = stringResource(R.string.route_stops_and_etas),
-                                fontSize = 12.sp,
+                                fontFamily = FleetXMonoFamily,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = CollegePrimary,
+                                color = palette.primary,
                                 modifier = Modifier.padding(bottom = 6.dp)
                             )
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(Color(0xFFF8FAFC), RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .background(palette.surface, RoundedCornerShape(12.dp))
+                                    .border(1.dp, palette.outline, RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 10.dp, vertical = 8.dp)
                             ) {
                                 upcomingStops.forEach { stopEta ->
                                     Row(
@@ -650,14 +692,14 @@ fun StudentMapScreen(
                                                 text = if (stopEta.isPassed) "✓" else if (stopEta.isNext) "▶" else "•",
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (stopEta.isPassed) Color(0xFF94A3B8) else if (stopEta.isNext) CollegePrimary else Color(0xFF64748B)
+                                                color = if (stopEta.isPassed) palette.textSubtle else if (stopEta.isNext) palette.primary else palette.textMuted
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
                                                 text = stopEta.stop.name,
                                                 fontSize = 12.sp,
                                                 fontWeight = if (stopEta.isNext) FontWeight.Bold else FontWeight.Normal,
-                                                color = if (stopEta.isPassed) Color(0xFF94A3B8) else Color(0xFF1E293B),
+                                                color = if (stopEta.isPassed) palette.textSubtle else palette.onSurfaceCard,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -665,9 +707,11 @@ fun StudentMapScreen(
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
                                             text = if (trackingState == TrackingDisplayState.ACTIVE) stopEta.etaFormatted else if (stopEta.isPassed) stringResource(R.string.stop_passed) else "—",
+                                            fontFamily = FleetXMonoFamily,
+                                            style = FleetXMotion.TabularTextStyle,
                                             fontSize = 11.sp,
                                             fontWeight = if (stopEta.isNext) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (stopEta.isNext) Color(0xFF15803D) else if (stopEta.isPassed) Color(0xFF94A3B8) else Color(0xFF64748B),
+                                            color = if (stopEta.isNext) palette.success else if (stopEta.isPassed) palette.textSubtle else palette.textMuted,
                                             maxLines = 1,
                                             softWrap = false
                                         )
@@ -680,7 +724,6 @@ fun StudentMapScreen(
                         // Student Ride Assist Contributor
                         val isSharing by viewModel.isSharingLocation.collectAsState()
                         val isAutoEnabled by viewModel.isAutoSharingEnabled.collectAsState()
-                        val autoState by viewModel.automaticRideState.collectAsState()
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -702,12 +745,12 @@ fun StudentMapScreen(
                                     text = headerText,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSharing || isAutoEnabled) StatusActiveGreen else Color(0xFF0F172A)
+                                    color = if (isSharing || isAutoEnabled) palette.success else palette.onSurfaceCard
                                 )
                                 Text(
                                     text = subText,
                                     fontSize = 10.sp,
-                                    color = Color(0xFF64748B)
+                                    color = palette.textMuted
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
@@ -715,8 +758,8 @@ fun StudentMapScreen(
                                 Button(
                                     onClick = { viewModel.stopSharingLocation() },
                                     colors = ButtonDefaults.buttonColors(containerColor = StatusDangerRed),
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    shape = RoundedCornerShape(999.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                                 ) {
                                     Text(stringResource(R.string.stop_sharing_btn), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                                 }
@@ -730,10 +773,11 @@ fun StudentMapScreen(
                                             viewModel.startSharingLocation(context)
                                         }
                                     },
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    shape = RoundedCornerShape(999.dp),
+                                    border = BorderStroke(1.dp, palette.outlineStrong),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                                 ) {
-                                    Text(stringResource(R.string.auto_share_btn), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(R.string.auto_share_btn), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = palette.primary)
                                 }
                             }
                         }

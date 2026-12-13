@@ -82,11 +82,7 @@ import com.college.bustracker.diagnostics.GpsDiagnosticStorage
 import com.college.bustracker.diagnostics.PipelineStepStatus
 import com.college.bustracker.diagnostics.SessionStatus
 import com.college.bustracker.service.TrackingServiceHelper
-import com.college.bustracker.ui.theme.CollegePrimary
-import com.college.bustracker.ui.theme.CollegeSurface
-import com.college.bustracker.ui.theme.StatusActiveGreen
-import com.college.bustracker.ui.theme.StatusDangerRed
-import com.college.bustracker.ui.theme.StatusWarningOrange
+import com.college.bustracker.ui.theme.FleetXTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -122,6 +118,7 @@ fun GpsDiagnosticsScreen(
     var summaryData by remember { mutableStateOf<ContinuousRootCauseSummary?>(null) }
     var isExporting by remember { mutableStateOf(false) }
 
+    val palette = FleetXTheme.colors
     val romInfo = remember { com.college.bustracker.diagnostics.DeviceRomDetector.getRomInfo() }
 
     Scaffold(
@@ -141,12 +138,14 @@ fun GpsDiagnosticsScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = CollegeSurface,
-                    titleContentColor = Color(0xFF0F172A)
+                    containerColor = palette.surface,
+                    titleContentColor = palette.onSurface,
+                    navigationIconContentColor = palette.onSurface,
+                    actionIconContentColor = palette.textMuted
                 )
             )
         },
-        containerColor = CollegeSurface
+        containerColor = palette.surface
     ) { padding ->
         Column(
             modifier = Modifier
@@ -160,16 +159,15 @@ fun GpsDiagnosticsScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
                 border = BorderStroke(
                     1.2.dp,
                     when (romInfo.killRisk) {
-                        "Extreme" -> StatusDangerRed
-                        "High" -> StatusWarningOrange
-                        else -> CollegePrimary
+                        "Extreme" -> palette.error
+                        "High" -> palette.warning
+                        else -> palette.primary
                     }
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                )
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Row(
@@ -182,7 +180,7 @@ fun GpsDiagnosticsScreen(
                                 text = "DEVICE SYSTEM & ROM RECOGNITION",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF64748B),
+                                color = palette.textMuted,
                                 letterSpacing = 1.sp
                             )
                             Spacer(modifier = Modifier.height(3.dp))
@@ -190,12 +188,12 @@ fun GpsDiagnosticsScreen(
                                 text = romInfo.displayName,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF0F172A)
+                                color = palette.onSurfaceCard
                             )
                             Text(
                                 text = "${romInfo.romVersion} • ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
                                 fontSize = 12.sp,
-                                color = Color(0xFF64748B)
+                                color = palette.textMuted
                             )
                         }
 
@@ -204,22 +202,22 @@ fun GpsDiagnosticsScreen(
                             modifier = Modifier
                                 .background(
                                     when (romInfo.killRisk) {
-                                        "Extreme" -> StatusDangerRed.copy(alpha = 0.12f)
-                                        "High" -> StatusWarningOrange.copy(alpha = 0.12f)
-                                        else -> StatusActiveGreen.copy(alpha = 0.12f)
+                                        "Extreme" -> palette.errorTint
+                                        "High" -> palette.warningTint
+                                        else -> palette.successTint
                                     },
-                                    RoundedCornerShape(8.dp)
+                                    RoundedCornerShape(999.dp)
                                 )
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 text = "${romInfo.killRisk} Kill Risk",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = when (romInfo.killRisk) {
-                                    "Extreme" -> StatusDangerRed
-                                    "High" -> StatusWarningOrange
-                                    else -> StatusActiveGreen
+                                    "Extreme" -> palette.onErrorTint
+                                    "High" -> palette.onWarningTint
+                                    else -> palette.onSuccessTint
                                 }
                             )
                         }
@@ -230,7 +228,7 @@ fun GpsDiagnosticsScreen(
                     Text(
                         text = romInfo.advice,
                         fontSize = 12.sp,
-                        color = Color(0xFF334155),
+                        color = palette.textMuted,
                         lineHeight = 16.sp
                     )
 
@@ -245,9 +243,9 @@ fun GpsDiagnosticsScreen(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(42.dp),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                            .height(44.dp),
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                     ) {
                         Icon(imageVector = Icons.Default.Warning, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
@@ -262,9 +260,8 @@ fun GpsDiagnosticsScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.2.dp, if (recordingState.isRecording) StatusActiveGreen else Color(0xFFE2E8F0)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
+                border = BorderStroke(1.2.dp, if (recordingState.isRecording) palette.success else palette.outline)
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Row(
@@ -272,12 +269,12 @@ fun GpsDiagnosticsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "MANUAL GPS DIAGNOSTICS",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF64748B),
+                                color = palette.textMuted,
                                 letterSpacing = 1.sp
                             )
                             Spacer(modifier = Modifier.height(4.dp))
@@ -286,7 +283,7 @@ fun GpsDiagnosticsScreen(
                                     modifier = Modifier
                                         .size(10.dp)
                                         .background(
-                                            if (recordingState.isRecording) StatusActiveGreen else Color(0xFF94A3B8),
+                                            if (recordingState.isRecording) palette.success else palette.textSubtle,
                                             CircleShape
                                         )
                                 )
@@ -295,7 +292,7 @@ fun GpsDiagnosticsScreen(
                                     text = if (recordingState.isRecording) "RECORDING: ACTIVE (Manual Capture)" else "RECORDING: STANDBY (Manual Only)",
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 15.sp,
-                                    color = if (recordingState.isRecording) StatusActiveGreen else Color(0xFF475569)
+                                    color = if (recordingState.isRecording) palette.success else palette.onSurfaceCard
                                 )
                             }
                         }
@@ -303,8 +300,8 @@ fun GpsDiagnosticsScreen(
                         if (recordingState.isRecording) {
                             Button(
                                 onClick = { GpsDiagnosticManager.stopRecording(context) },
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = StatusDangerRed),
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.error),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                             ) {
                                 Icon(imageVector = Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -314,8 +311,8 @@ fun GpsDiagnosticsScreen(
                         } else {
                             Button(
                                 onClick = { GpsDiagnosticManager.startRecording(context) },
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = StatusActiveGreen),
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.success),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                             ) {
                                 Icon(imageVector = Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -334,7 +331,7 @@ fun GpsDiagnosticsScreen(
                             "Manual Mode: Tap 'Start Recording' above to diagnose GPS events during trips. Stops on demand to conserve storage."
                         },
                         fontSize = 11.5.sp,
-                        color = Color(0xFF64748B),
+                        color = palette.textMuted,
                         lineHeight = 15.sp
                     )
 
@@ -355,7 +352,7 @@ fun GpsDiagnosticsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFFF8FAFC), RoundedCornerShape(12.dp))
+                            .background(palette.surfaceSubtle, RoundedCornerShape(12.dp))
                             .padding(12.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -397,7 +394,7 @@ fun GpsDiagnosticsScreen(
                 text = "DIAGNOSTIC ACTIONS",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF64748B),
+                color = palette.textMuted,
                 letterSpacing = 1.sp
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -417,8 +414,8 @@ fun GpsDiagnosticsScreen(
                     modifier = Modifier
                         .weight(1f)
                         .height(46.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                 ) {
                     Icon(imageVector = Icons.Default.History, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
@@ -436,8 +433,8 @@ fun GpsDiagnosticsScreen(
                     modifier = Modifier
                         .weight(1f)
                         .height(46.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F172A))
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.graphite)
                 ) {
                     Icon(imageVector = Icons.Default.Analytics, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
@@ -469,8 +466,8 @@ fun GpsDiagnosticsScreen(
                     modifier = Modifier
                         .weight(1f)
                         .height(46.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
                     enabled = !isExporting
                 ) {
                     Icon(imageVector = Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -490,13 +487,13 @@ fun GpsDiagnosticsScreen(
                     modifier = Modifier
                         .weight(1f)
                         .height(46.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.2.dp, CollegePrimary),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.2.dp, palette.primary),
                     enabled = !isExporting
                 ) {
-                    Icon(imageVector = Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp), tint = CollegePrimary)
+                    Icon(imageVector = Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp), tint = palette.primary)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Copy Report", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CollegePrimary)
+                    Text("Copy Report", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.primary)
                 }
             }
 
@@ -518,12 +515,12 @@ fun GpsDiagnosticsScreen(
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Color(0xFF64748B))
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, palette.outlineStrong)
                 ) {
-                    Icon(imageVector = Icons.Default.Info, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color(0xFF475569))
+                    Icon(imageVector = Icons.Default.Info, contentDescription = null, modifier = Modifier.size(15.dp), tint = palette.textMuted)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("View Report", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color(0xFF475569))
+                    Text("View Report", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = palette.textMuted)
                 }
 
                 OutlinedButton(
@@ -543,13 +540,13 @@ fun GpsDiagnosticsScreen(
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Color(0xFF64748B)),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, palette.outlineStrong),
                     enabled = !isExporting
                 ) {
-                    Icon(imageVector = Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color(0xFF475569))
+                    Icon(imageVector = Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp), tint = palette.textMuted)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Share ZIP", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color(0xFF475569))
+                    Text("Share ZIP", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = palette.textMuted)
                 }
             }
 
@@ -560,13 +557,13 @@ fun GpsDiagnosticsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(44.dp),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, StatusDangerRed.copy(alpha = 0.5f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusDangerRed)
+                shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(1.dp, palette.error.copy(alpha = 0.5f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.error)
             ) {
-                Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp), tint = StatusDangerRed)
+                Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp), tint = palette.error)
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Delete All Records", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = StatusDangerRed)
+                Text("Delete All Records", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.error)
             }
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -578,7 +575,7 @@ fun GpsDiagnosticsScreen(
                     text = "LAST OPERATING WINDOW PIPELINE",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF64748B),
+                    color = palette.textMuted,
                     letterSpacing = 1.sp
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -602,11 +599,13 @@ fun GpsDiagnosticsScreen(
         val sum = summaryData!!
         AlertDialog(
             onDismissRequest = { showSummaryDialog = false },
+            containerColor = palette.surfaceCard,
+            shape = RoundedCornerShape(20.dp),
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(imageVector = Icons.Default.Analytics, contentDescription = null, tint = CollegePrimary)
+                    Icon(imageVector = Icons.Default.Analytics, contentDescription = null, tint = palette.primary)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Root-Cause Synthesis", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("Root-Cause Synthesis", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = palette.onSurfaceCard)
                 }
             },
             text = {
@@ -615,13 +614,13 @@ fun GpsDiagnosticsScreen(
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                 ) {
-                    SummarySection("PRIMARY OBSERVATION", sum.primaryObservation, Color(0xFF0F172A))
-                    SummarySection("LAST CONFIRMED HEALTHY EVENT", sum.lastConfirmedHealthyEvent, StatusActiveGreen)
-                    SummarySection("LAST SUCCESSFUL RTDB WRITE", sum.lastSuccessfulRtdbWrite, StatusActiveGreen)
-                    SummarySection("FIRST OBSERVED FAILURE", sum.firstObservedFailure, StatusDangerRed)
-                    SummarySection("SERVICE STATE", sum.serviceState, Color(0xFF334155))
-                    SummarySection("POSSIBLE CAUSES", sum.possibleCauses, Color(0xFFB45309))
-                    SummarySection("NEXT EVIDENCE NEEDED", sum.nextEvidenceNeeded, Color(0xFF2563EB))
+                    SummarySection("PRIMARY OBSERVATION", sum.primaryObservation, palette.onSurfaceCard)
+                    SummarySection("LAST CONFIRMED HEALTHY EVENT", sum.lastConfirmedHealthyEvent, palette.success)
+                    SummarySection("LAST SUCCESSFUL RTDB WRITE", sum.lastSuccessfulRtdbWrite, palette.success)
+                    SummarySection("FIRST OBSERVED FAILURE", sum.firstObservedFailure, palette.error)
+                    SummarySection("SERVICE STATE", sum.serviceState, palette.textMuted)
+                    SummarySection("POSSIBLE CAUSES", sum.possibleCauses, palette.warning)
+                    SummarySection("NEXT EVIDENCE NEEDED", sum.nextEvidenceNeeded, palette.primary)
                 }
             },
             confirmButton = {
@@ -638,7 +637,9 @@ fun GpsDiagnosticsScreen(
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("FleetX Root Cause", text))
                         Toast.makeText(context, "Summary copied to clipboard", Toast.LENGTH_SHORT).show()
-                    }
+                    },
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                 ) {
                     Icon(imageVector = Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
@@ -647,7 +648,7 @@ fun GpsDiagnosticsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showSummaryDialog = false }) {
-                    Text("Close")
+                    Text("Close", color = palette.textMuted)
                 }
             }
         )
@@ -657,22 +658,24 @@ fun GpsDiagnosticsScreen(
     if (showTimelineDialog) {
         AlertDialog(
             onDismissRequest = { showTimelineDialog = false },
+            containerColor = palette.surfaceCard,
+            shape = RoundedCornerShape(20.dp),
             title = {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Today's Events (${timelineEvents.size})", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("Today's Events (${timelineEvents.size})", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = palette.onSurfaceCard)
                     IconButton(onClick = { showTimelineDialog = false }) {
-                        Icon(imageVector = Icons.Default.Close, contentDescription = "Close")
+                        Icon(imageVector = Icons.Default.Close, contentDescription = "Close", tint = palette.textMuted)
                     }
                 }
             },
             text = {
                 if (timelineEvents.isEmpty()) {
                     Box(modifier = Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
-                        Text("No events recorded today yet.", color = Color(0xFF64748B))
+                        Text("No events recorded today yet.", color = palette.textMuted)
                     }
                 } else {
                     LazyColumn(
@@ -689,7 +692,7 @@ fun GpsDiagnosticsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showTimelineDialog = false }) {
-                    Text("Done")
+                    Text("Done", color = palette.primary)
                 }
             }
         )
@@ -699,12 +702,14 @@ fun GpsDiagnosticsScreen(
     if (showDeleteConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirmDialog = false },
-            title = { Text("Delete All Diagnostic Records?", fontWeight = FontWeight.Bold) },
+            containerColor = palette.surfaceCard,
+            shape = RoundedCornerShape(20.dp),
+            title = { Text("Delete All Diagnostic Records?", fontWeight = FontWeight.Bold, color = palette.onSurfaceCard) },
             text = {
                 Text(
                     "This will delete all daily JSONL event logs, operating window sessions, and zip exports from device storage. This action cannot be undone.",
                     fontSize = 13.sp,
-                    color = Color(0xFF475569)
+                    color = palette.textMuted
                 )
             },
             confirmButton = {
@@ -716,14 +721,15 @@ fun GpsDiagnosticsScreen(
                             Toast.makeText(context, "All records deleted", Toast.LENGTH_SHORT).show()
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = StatusDangerRed)
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.error)
                 ) {
                     Text("Delete Everything", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirmDialog = false }) {
-                    Text("Cancel")
+                    Text("Cancel", color = palette.textMuted)
                 }
             }
         )
@@ -733,15 +739,17 @@ fun GpsDiagnosticsScreen(
     if (showFullTextReportDialog) {
         AlertDialog(
             onDismissRequest = { showFullTextReportDialog = false },
+            containerColor = palette.surfaceCard,
+            shape = RoundedCornerShape(20.dp),
             title = {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Diagnostic Report", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Diagnostic Report", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = palette.onSurfaceCard)
                     IconButton(onClick = { showFullTextReportDialog = false }, modifier = Modifier.size(28.dp)) {
-                        Icon(imageVector = Icons.Default.Close, contentDescription = "Close", tint = Color(0xFF64748B))
+                        Icon(imageVector = Icons.Default.Close, contentDescription = "Close", tint = palette.textMuted)
                     }
                 }
             },
@@ -750,7 +758,7 @@ fun GpsDiagnosticsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(380.dp)
-                        .background(Color(0xFFF8FAFC), RoundedCornerShape(10.dp))
+                        .background(palette.surfaceSubtle, RoundedCornerShape(12.dp))
                         .padding(12.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
@@ -758,7 +766,7 @@ fun GpsDiagnosticsScreen(
                         text = fullReportText,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
-                        color = Color(0xFF0F172A),
+                        color = palette.onSurfaceCard,
                         lineHeight = 15.sp
                     )
                 }
@@ -770,7 +778,8 @@ fun GpsDiagnosticsScreen(
                         cm.setPrimaryClip(ClipData.newPlainText("FleetX Diagnostic Report", fullReportText))
                         Toast.makeText(context, "Full report copied to clipboard!", Toast.LENGTH_SHORT).show()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                 ) {
                     Icon(imageVector = Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
@@ -779,7 +788,7 @@ fun GpsDiagnosticsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showFullTextReportDialog = false }) {
-                    Text("Close")
+                    Text("Close", color = palette.textMuted)
                 }
             }
         )
@@ -788,26 +797,28 @@ fun GpsDiagnosticsScreen(
 
 @Composable
 private fun StatusMetric(label: String, value: String) {
+    val palette = FleetXTheme.colors
     Column {
-        Text(text = label, fontSize = 11.sp, color = Color(0xFF64748B), fontWeight = FontWeight.Medium)
+        Text(text = label, fontSize = 11.sp, color = palette.textMuted, fontWeight = FontWeight.Medium)
         Spacer(modifier = Modifier.height(2.dp))
-        Text(text = value, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+        Text(text = value, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = palette.onSurfaceCard)
     }
 }
 
 @Composable
 private fun InfoRow(label: String, value: String, isHighlight: Boolean = false) {
+    val palette = FleetXTheme.colors
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Top
     ) {
-        Text(text = label, fontSize = 12.sp, color = Color(0xFF64748B), fontWeight = FontWeight.Medium)
+        Text(text = label, fontSize = 12.sp, color = palette.textMuted, fontWeight = FontWeight.Medium)
         Text(
             text = value,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
-            color = if (isHighlight) StatusDangerRed else Color(0xFF1E293B),
+            color = if (isHighlight) palette.error else palette.onSurfaceCard,
             modifier = Modifier.padding(start = 12.dp)
         )
     }
@@ -815,19 +826,21 @@ private fun InfoRow(label: String, value: String, isHighlight: Boolean = false) 
 
 @Composable
 private fun SummarySection(title: String, content: String, titleColor: Color) {
+    val palette = FleetXTheme.colors
     Column(modifier = Modifier.padding(vertical = 6.dp)) {
         Text(text = title, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = titleColor, letterSpacing = 0.5.sp)
         Spacer(modifier = Modifier.height(2.dp))
-        Text(text = content, fontSize = 12.sp, color = Color(0xFF334155), lineHeight = 16.sp)
+        Text(text = content, fontSize = 12.sp, color = palette.textMuted, lineHeight = 16.sp)
     }
 }
 
 @Composable
 private fun TimelineEventItem(event: DiagnosticEvent) {
+    val palette = FleetXTheme.colors
     Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = if (event.isFailure) Color(0xFFFEF2F2) else Color(0xFFF8FAFC),
-        border = BorderStroke(1.dp, if (event.isFailure) StatusDangerRed.copy(alpha = 0.4f) else Color(0xFFE2E8F0)),
+        shape = RoundedCornerShape(10.dp),
+        color = if (event.isFailure) palette.errorTint else palette.surfaceSubtle,
+        border = BorderStroke(1.dp, if (event.isFailure) palette.error.copy(alpha = 0.4f) else palette.outline),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
@@ -840,12 +853,12 @@ private fun TimelineEventItem(event: DiagnosticEvent) {
                     text = event.eventName,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
-                    color = if (event.isFailure) StatusDangerRed else Color(0xFF0F172A)
+                    color = if (event.isFailure) palette.onErrorTint else palette.onSurfaceCard
                 )
                 Text(
                     text = event.timeFormatted,
                     fontSize = 11.sp,
-                    color = Color(0xFF64748B),
+                    color = palette.textMuted,
                     fontFamily = FontFamily.Monospace
                 )
             }
@@ -853,7 +866,7 @@ private fun TimelineEventItem(event: DiagnosticEvent) {
             Text(
                 text = "[${event.stage.displayName}]  App: ${event.appVisibility}  Scr: ${if (event.screenInteractive) "ON" else "OFF"}",
                 fontSize = 10.sp,
-                color = Color(0xFF64748B)
+                color = palette.textMuted
             )
             if (event.details.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(4.dp))
@@ -861,7 +874,7 @@ private fun TimelineEventItem(event: DiagnosticEvent) {
                 Text(
                     text = detailStr,
                     fontSize = 11.sp,
-                    color = Color(0xFF334155),
+                    color = palette.onSurfaceCard,
                     fontFamily = FontFamily.Monospace
                 )
             }
@@ -871,11 +884,12 @@ private fun TimelineEventItem(event: DiagnosticEvent) {
 
 @Composable
 private fun OperatingWindowSummaryCard(report: GpsDiagnosticReport) {
+    val palette = FleetXTheme.colors
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
+        border = BorderStroke(1.dp, palette.outline)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -887,17 +901,17 @@ private fun OperatingWindowSummaryCard(report: GpsDiagnosticReport) {
                     text = "${report.windowName} Window (${report.windowStart} - ${report.windowEnd})",
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
-                    color = Color(0xFF0F172A)
+                    color = palette.onSurfaceCard
                 )
                 Text(
                     text = report.sessionStatus.name,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
                     color = when (report.sessionStatus) {
-                        SessionStatus.COMPLETED -> StatusActiveGreen
-                        SessionStatus.RUNNING -> CollegePrimary
-                        SessionStatus.PARTIAL -> StatusWarningOrange
-                        else -> StatusDangerRed
+                        SessionStatus.COMPLETED -> palette.success
+                        SessionStatus.RUNNING -> palette.primary
+                        SessionStatus.PARTIAL -> palette.warning
+                        else -> palette.error
                     }
                 )
             }
@@ -905,13 +919,13 @@ private fun OperatingWindowSummaryCard(report: GpsDiagnosticReport) {
             Text(
                 text = "Bus: ${report.busId}  •  Driver: ${report.driverIdMasked}  •  Session: ${report.sessionId}",
                 fontSize = 12.sp,
-                color = Color(0xFF64748B)
+                color = palette.textMuted
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = report.summaryMessage,
                 fontSize = 12.sp,
-                color = Color(0xFF334155),
+                color = palette.textMuted,
                 lineHeight = 16.sp
             )
         }
@@ -920,18 +934,19 @@ private fun OperatingWindowSummaryCard(report: GpsDiagnosticReport) {
 
 @Composable
 private fun PipelineStatusCard(pipeline: com.college.bustracker.diagnostics.PipelineStatus) {
+    val palette = FleetXTheme.colors
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
+        border = BorderStroke(1.dp, palette.outline)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = "Pipeline Stages",
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
-                color = Color(0xFF0F172A)
+                color = palette.onSurfaceCard
             )
             Spacer(modifier = Modifier.height(10.dp))
             PipelineRow("Alarm Scheduled & Received", pipeline.alarm)
@@ -947,6 +962,7 @@ private fun PipelineStatusCard(pipeline: com.college.bustracker.diagnostics.Pipe
 
 @Composable
 private fun PipelineRow(title: String, status: PipelineStepStatus) {
+    val palette = FleetXTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -954,30 +970,31 @@ private fun PipelineRow(title: String, status: PipelineStepStatus) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = title, fontSize = 12.sp, color = Color(0xFF334155))
+        Text(text = title, fontSize = 12.sp, color = palette.onSurfaceCard)
         when (status) {
-            PipelineStepStatus.PASS -> Icon(imageVector = Icons.Default.CheckCircle, contentDescription = "Pass", tint = StatusActiveGreen, modifier = Modifier.size(16.dp))
-            PipelineStepStatus.FAIL -> Icon(imageVector = Icons.Default.Close, contentDescription = "Fail", tint = StatusDangerRed, modifier = Modifier.size(16.dp))
-            PipelineStepStatus.WARNING -> Icon(imageVector = Icons.Default.Warning, contentDescription = "Warning", tint = StatusWarningOrange, modifier = Modifier.size(16.dp))
-            PipelineStepStatus.NOT_REACHED -> Text("—", fontSize = 12.sp, color = Color(0xFF94A3B8), fontWeight = FontWeight.Bold)
+            PipelineStepStatus.PASS -> Icon(imageVector = Icons.Default.CheckCircle, contentDescription = "Pass", tint = palette.success, modifier = Modifier.size(16.dp))
+            PipelineStepStatus.FAIL -> Icon(imageVector = Icons.Default.Close, contentDescription = "Fail", tint = palette.error, modifier = Modifier.size(16.dp))
+            PipelineStepStatus.WARNING -> Icon(imageVector = Icons.Default.Warning, contentDescription = "Warning", tint = palette.warning, modifier = Modifier.size(16.dp))
+            PipelineStepStatus.NOT_REACHED -> Text("—", fontSize = 12.sp, color = palette.textSubtle, fontWeight = FontWeight.Bold)
         }
     }
 }
 
 @Composable
 private fun DeviceStateCard(state: com.college.bustracker.diagnostics.DeviceStateSnapshot) {
+    val palette = FleetXTheme.colors
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.surfaceCard),
+        border = BorderStroke(1.dp, palette.outline)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = "Device Environment (${state.deviceManufacturer} ${state.deviceModel})",
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
-                color = Color(0xFF0F172A)
+                color = palette.onSurfaceCard
             )
             Spacer(modifier = Modifier.height(10.dp))
             InfoRow("Android Version", "API ${state.androidVersion}")

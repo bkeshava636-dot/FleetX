@@ -566,6 +566,7 @@ class StudentViewModel : ViewModel() {
 
             if (!cachedTravelPath.isNullOrEmpty() && cachedTravelPath.size >= 5) {
                 _routeRoadPolyline.value = cachedTravelPath
+                updateEtaCalculation(_liveLocation.value, force = true)
                 return@launch
             }
 
@@ -720,24 +721,22 @@ class StudentViewModel : ViewModel() {
             }
         }
 
-        // Always observe the active travel path for (busId, targetRouteId)
+        // Observe recorded travel path only as a fallback when route stops lack >= 2 mapped coordinates
         travelPathJob?.cancel()
         travelPathJob = viewModelScope.launch {
             trackingRepo.getTravelPathFlow(busId, targetRouteId).collect { travelPath ->
-                // Complete travel path representing a real route traversal (>= 5 points).
-                // Avoid replacing the planned baseline polyline with a partial or incomplete breadcrumb stub.
-                if (travelPath.size >= 5) {
+                val stops = _currentRoute.value?.stops ?: emptyList()
+                val mappedStopsCount = stops.count { it.hasCoordinates }
+                if (mappedStopsCount >= 2) {
+                    fetchRouteRoadPolyline(stops, busId)
+                } else if (travelPath.size >= 5) {
                     routeRoadJob?.cancel()
                     _routeRoadPolyline.value = travelPath
                     updateEtaCalculation(_liveLocation.value, force = true)
+                } else if (stops.isNotEmpty()) {
+                    fetchRouteRoadPolyline(stops, busId)
                 } else {
-                    // Node removed, cleared, or path has fewer than 5 points: restore stop-based baseline
-                    val stops = _currentRoute.value?.stops ?: emptyList()
-                    if (stops.isNotEmpty()) {
-                        fetchRouteRoadPolyline(stops, busId)
-                    } else {
-                        _routeRoadPolyline.value = emptyList()
-                    }
+                    _routeRoadPolyline.value = emptyList()
                 }
             }
         }

@@ -41,9 +41,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.college.bustracker.R
 import com.college.bustracker.data.model.Announcement
-import com.college.bustracker.ui.theme.CollegePrimary
-import com.college.bustracker.ui.theme.StatusDangerRed
-import com.college.bustracker.ui.theme.StatusWarningOrange
+import com.college.bustracker.ui.common.FleetXMotion
+import com.college.bustracker.ui.theme.FleetXMonoFamily
+import com.college.bustracker.ui.theme.FleetXTheme
 import com.college.bustracker.util.LocaleHelper
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -61,17 +61,18 @@ fun AnnouncementDetailDialog(
     val isKn = LocaleHelper.isKannada()
     val displayTitle = announcement.getDisplayTitle(isKn)
     val displayMessage = announcement.getDisplayMessage(isKn)
+    val palette = FleetXTheme.colors
 
     val priorityColor = when (announcement.priority) {
-        Announcement.PRIORITY_URGENT -> StatusDangerRed
-        Announcement.PRIORITY_IMPORTANT -> StatusWarningOrange
-        else -> CollegePrimary
+        Announcement.PRIORITY_URGENT -> if (palette.isDark) palette.onErrorTint else palette.error
+        Announcement.PRIORITY_IMPORTANT -> if (palette.isDark) palette.onWarningTint else palette.warning
+        else -> palette.primary
     }
 
     val priorityBg = when (announcement.priority) {
-        Announcement.PRIORITY_URGENT -> Color(0xFFFEE2E2)
-        Announcement.PRIORITY_IMPORTANT -> Color(0xFFFEF3C7)
-        else -> Color(0xFFEFF6FF)
+        Announcement.PRIORITY_URGENT -> palette.errorTint
+        Announcement.PRIORITY_IMPORTANT -> palette.warningTint
+        else -> palette.primaryTint
     }
 
     AlertDialog(
@@ -87,32 +88,20 @@ fun AnnouncementDetailDialog(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(999.dp),
                         color = priorityBg
                     ) {
                         Text(
-                            text = getPriorityLabel(announcement.priority, isKn),
-                            fontSize = 11.sp,
+                            text = "${getPriorityLabel(announcement.priority, isKn).uppercase()} · ${getCategoryLabel(announcement.category, isKn).uppercase()}",
+                            fontFamily = FleetXMonoFamily,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = priorityColor,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFFF1F5F9)
-                    ) {
-                        Text(
-                            text = getCategoryLabel(announcement.category, isKn),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF475569),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
                 }
@@ -122,9 +111,9 @@ fun AnnouncementDetailDialog(
                         onMarkAsRead()
                         onDismiss()
                     },
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(34.dp)
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = "Close", tint = Color(0xFF64748B))
+                    Icon(Icons.Default.Close, contentDescription = "Close", tint = palette.textMuted)
                 }
             }
         },
@@ -139,8 +128,8 @@ fun AnnouncementDetailDialog(
                 Text(
                     text = displayTitle,
                     fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF0F172A),
+                    fontWeight = FontWeight.Bold,
+                    color = palette.onSurfaceCard,
                     lineHeight = 24.sp
                 )
 
@@ -152,12 +141,12 @@ fun AnnouncementDetailDialog(
                         text = alternateTitle,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Color(0xFF64748B)
+                        color = palette.textMuted
                     )
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(color = Color(0xFFE2E8F0))
+                HorizontalDivider(color = palette.outline)
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Timing change structured card if present
@@ -165,16 +154,16 @@ fun AnnouncementDetailDialog(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(1.dp, CollegePrimary.copy(alpha = 0.3f), RoundedCornerShape(10.dp)),
-                        color = Color(0xFFF0FDF4),
-                        shape = RoundedCornerShape(10.dp)
+                            .border(1.dp, palette.success.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+                        color = palette.successTint,
+                        shape = RoundedCornerShape(12.dp)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     Icons.Default.Schedule,
                                     contentDescription = null,
-                                    tint = CollegePrimary,
+                                    tint = palette.onSuccessTint,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -182,29 +171,31 @@ fun AnnouncementDetailDialog(
                                     text = if (isKn) "ಸಮಯ ಬದಲಾವಣೆ ವಿವರಗಳು" else "Schedule Change Details",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = CollegePrimary
+                                    color = palette.onSuccessTint
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = "Bus: ${announcement.timingBusId} • ${announcement.timingChangeType ?: "Departure"}",
+                                fontFamily = FleetXMonoFamily,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF0F172A)
+                                color = palette.onSuccessTint
                             )
                             if (!announcement.previousTime.isNullOrBlank() && !announcement.newTime.isNullOrBlank()) {
                                 Text(
                                     text = "${if (isKn) "ಹಿಂದಿನ ಸಮಯ" else "Previous"}: ${announcement.previousTime} ➔ ${if (isKn) "ಹೊಸ ಸಮಯ" else "New"}: ${announcement.newTime}",
+                                    fontFamily = FleetXMonoFamily,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF166534)
+                                    color = palette.onSuccessTint
                                 )
                             }
                             if (!announcement.effectiveDate.isNullOrBlank()) {
                                 Text(
                                     text = "${if (isKn) "ಜಾರಿಗೆ ಬರುವ ದಿನಾಂಕ" else "Effective"}: ${announcement.effectiveDate}",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF475569)
+                                    color = palette.onSuccessTint
                                 )
                             }
                         }
@@ -216,7 +207,7 @@ fun AnnouncementDetailDialog(
                 Text(
                     text = displayMessage,
                     fontSize = 14.sp,
-                    color = Color(0xFF334155),
+                    color = palette.onSurfaceCard,
                     lineHeight = 22.sp
                 )
 
@@ -226,14 +217,14 @@ fun AnnouncementDetailDialog(
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = alternateMessage,
-                        fontSize = 12.sp,
-                        color = Color(0xFF64748B),
-                        lineHeight = 18.sp
+                        fontSize = 13.sp,
+                        color = palette.textMuted,
+                        lineHeight = 19.sp
                     )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
-                HorizontalDivider(color = Color(0xFFF1F5F9))
+                HorizontalDivider(color = palette.outline)
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Metadata Footer
@@ -244,14 +235,18 @@ fun AnnouncementDetailDialog(
                 ) {
                     Text(
                         text = "${stringResource(R.string.published_at)}: ${formatDateFull(announcement.createdAt)}",
-                        fontSize = 11.sp,
-                        color = Color(0xFF94A3B8)
+                        fontFamily = FleetXMonoFamily,
+                        style = FleetXMotion.TabularTextStyle,
+                        fontSize = 10.sp,
+                        color = palette.textMuted
                     )
                     if (announcement.expiresAt != null && announcement.expiresAt > 0) {
                         Text(
                             text = "${stringResource(R.string.expires_at)}: ${formatDateFull(announcement.expiresAt)}",
-                            fontSize = 11.sp,
-                            color = Color(0xFF94A3B8)
+                            fontFamily = FleetXMonoFamily,
+                            style = FleetXMotion.TabularTextStyle,
+                            fontSize = 10.sp,
+                            color = palette.textMuted
                         )
                     }
                 }
@@ -263,14 +258,14 @@ fun AnnouncementDetailDialog(
                     onMarkAsRead()
                     onDismiss()
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary),
-                shape = RoundedCornerShape(10.dp)
+                colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                shape = RoundedCornerShape(999.dp)
             ) {
                 Text(stringResource(R.string.close), fontWeight = FontWeight.Bold)
             }
         },
-        shape = RoundedCornerShape(16.dp),
-        containerColor = Color.White
+        shape = RoundedCornerShape(20.dp),
+        containerColor = palette.surfaceCard
     )
 }
 

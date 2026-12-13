@@ -45,7 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.college.bustracker.R
-import com.college.bustracker.ui.theme.CollegePrimary
+import com.college.bustracker.ui.theme.FleetXTheme
 import com.college.bustracker.util.LocaleHelper
 
 /**
@@ -58,6 +58,7 @@ fun LanguageSelectionDialog(
     val context = LocalContext.current
     val currentLang by LocaleHelper.currentLanguage.collectAsState()
     var selectedLang by remember { mutableStateOf(currentLang) }
+    val palette = FleetXTheme.colors
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -65,13 +66,13 @@ fun LanguageSelectionDialog(
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .background(CollegePrimary.copy(alpha = 0.1f), CircleShape),
+                    .background(palette.primaryTint, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Language,
                     contentDescription = null,
-                    tint = CollegePrimary,
+                    tint = palette.primary,
                     modifier = Modifier.size(26.dp)
                 )
             }
@@ -82,13 +83,13 @@ fun LanguageSelectionDialog(
                     text = "Language / ಭಾಷೆ",
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
-                    color = Color(0xFF0F172A)
+                    color = palette.onSurfaceCard
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Select your preferred language",
+                    text = "Choose app & notice display language",
                     fontSize = 13.sp,
-                    color = Color(0xFF64748B)
+                    color = palette.textMuted
                 )
             }
         },
@@ -126,11 +127,11 @@ fun LanguageSelectionDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.close), color = CollegePrimary, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.close), color = palette.primary, fontWeight = FontWeight.Bold)
             }
         },
-        shape = RoundedCornerShape(16.dp),
-        containerColor = Color.White
+        shape = RoundedCornerShape(20.dp),
+        containerColor = palette.surfaceCard
     )
 }
 
@@ -141,15 +142,16 @@ private fun LanguageOptionCard(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val borderColor = if (isSelected) CollegePrimary else Color(0xFFE2E8F0)
-    val bgColor = if (isSelected) CollegePrimary.copy(alpha = 0.06f) else Color(0xFFF8FAFC)
+    val palette = FleetXTheme.colors
+    val borderColor = if (isSelected) palette.primary else palette.outline
+    val bgColor = if (isSelected) palette.primaryTint.copy(alpha = 0.55f) else palette.surface
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .border(width = if (isSelected) 2.dp else 1.dp, color = borderColor, shape = RoundedCornerShape(12.dp))
+            .border(width = if (isSelected) 2.dp else 1.dp, color = borderColor, shape = RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         color = bgColor
     ) {
         Row(
@@ -164,12 +166,12 @@ private fun LanguageOptionCard(
                     text = title,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (isSelected) CollegePrimary else Color(0xFF1E293B)
+                    color = if (isSelected) palette.primary else palette.onSurfaceCard
                 )
                 Text(
                     text = subtitle,
                     fontSize = 12.sp,
-                    color = Color(0xFF64748B)
+                    color = palette.textMuted
                 )
             }
 
@@ -177,7 +179,7 @@ private fun LanguageOptionCard(
                 Box(
                     modifier = Modifier
                         .size(24.dp)
-                        .background(CollegePrimary, CircleShape),
+                        .background(palette.primary, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -191,7 +193,7 @@ private fun LanguageOptionCard(
                 Box(
                     modifier = Modifier
                         .size(24.dp)
-                        .border(1.5.dp, Color(0xFF94A3B8), CircleShape)
+                        .border(1.5.dp, palette.outlineStrong, CircleShape)
                 )
             }
         }

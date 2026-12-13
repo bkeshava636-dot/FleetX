@@ -1,5 +1,6 @@
 package com.college.bustracker.ui.admin
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,38 +8,39 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -46,10 +48,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -65,21 +63,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.res.stringResource
+import com.college.bustracker.BuildConfig
 import com.college.bustracker.R
-import com.college.bustracker.ui.theme.CollegePrimary
-import com.college.bustracker.ui.theme.CollegeSurface
-import com.college.bustracker.ui.theme.StatusActiveGreen
-import com.college.bustracker.ui.theme.StatusDangerRed
-import com.college.bustracker.ui.theme.StatusWarningOrange
+import com.college.bustracker.ui.common.DockTabItem
+import com.college.bustracker.ui.common.FloatingCommuterDock
+import com.college.bustracker.ui.common.SwissMonoPill
+import com.college.bustracker.ui.common.SwissThemeToggleButton
+import com.college.bustracker.ui.theme.FleetXTheme
 import com.college.bustracker.util.DayEvaluation
 
 /**
- * Modern 4-tab bottom navigation bar for the Admin Dashboard.
+ * Floating Graphite/Slate Dock matching `fleetx_admin_*_mobile` navigation across
+ * Overview, Ops, Routes, and Calendar.
  */
 @Composable
 fun AdminBottomNavigation(
@@ -88,238 +89,471 @@ fun AdminBottomNavigation(
     pendingStopRequestsCount: Int = 0,
     activeReplacementsCount: Int = 0
 ) {
-    NavigationBar(
-        containerColor = Color.White,
-        tonalElevation = 6.dp,
-        modifier = Modifier.fillMaxWidth()
+    val totalAttention = (if (activeReplacementsCount > 0) 1 else 0) + (if (pendingStopRequestsCount > 0) 1 else 0)
+    val tabs = listOf(
+        DockTabItem(
+            label = stringResource(R.string.overview),
+            icon = Icons.Default.Dashboard,
+            badgeCount = totalAttention
+        ),
+        DockTabItem(
+            label = "Ops",
+            icon = Icons.Default.DirectionsBus,
+            badgeCount = activeReplacementsCount
+        ),
+        DockTabItem(
+            label = stringResource(R.string.routes),
+            icon = Icons.Default.Route,
+            badgeCount = pendingStopRequestsCount
+        ),
+        DockTabItem(
+            label = stringResource(R.string.calendar),
+            icon = Icons.Default.DateRange,
+            badgeCount = 0
+        )
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(bottom = 12.dp),
+        contentAlignment = Alignment.Center
     ) {
-        // Tab 0: Overview
-        NavigationBarItem(
-            selected = selectedSection == 0,
-            onClick = { onSectionSelected(0) },
-            icon = {
-                val totalAttention = (if (activeReplacementsCount > 0) 1 else 0) + (if (pendingStopRequestsCount > 0) 1 else 0)
-                if (totalAttention > 0) {
-                    BadgedBox(badge = { Badge { Text("$totalAttention") } }) {
-                        Icon(Icons.Default.Dashboard, contentDescription = "Overview")
-                    }
-                } else {
-                    Icon(Icons.Default.Dashboard, contentDescription = "Overview")
-                }
-            },
-            label = { Text(stringResource(R.string.overview), fontSize = 11.sp, fontWeight = if (selectedSection == 0) FontWeight.Bold else FontWeight.Normal) },
-            colors = NavigationBarItemDefaults.colors(
-                selectedIconColor = CollegePrimary,
-                selectedTextColor = CollegePrimary,
-                unselectedIconColor = Color(0xFF64748B),
-                unselectedTextColor = Color(0xFF64748B),
-                indicatorColor = Color(0xFFE2E8F0)
-            )
-        )
-
-        // Tab 1: Operations
-        NavigationBarItem(
-            selected = selectedSection == 1,
-            onClick = { onSectionSelected(1) },
-            icon = {
-                if (activeReplacementsCount > 0) {
-                    BadgedBox(badge = { Badge { Text("$activeReplacementsCount") } }) {
-                        Icon(Icons.Default.DirectionsBus, contentDescription = "Operations")
-                    }
-                } else {
-                    Icon(Icons.Default.DirectionsBus, contentDescription = "Operations")
-                }
-            },
-            label = { Text(stringResource(R.string.operations), fontSize = 11.sp, fontWeight = if (selectedSection == 1) FontWeight.Bold else FontWeight.Normal) },
-            colors = NavigationBarItemDefaults.colors(
-                selectedIconColor = CollegePrimary,
-                selectedTextColor = CollegePrimary,
-                unselectedIconColor = Color(0xFF64748B),
-                unselectedTextColor = Color(0xFF64748B),
-                indicatorColor = Color(0xFFE2E8F0)
-            )
-        )
-
-        // Tab 2: Routes
-        NavigationBarItem(
-            selected = selectedSection == 2,
-            onClick = { onSectionSelected(2) },
-            icon = {
-                if (pendingStopRequestsCount > 0) {
-                    BadgedBox(badge = { Badge { Text("$pendingStopRequestsCount") } }) {
-                        Icon(Icons.Default.Route, contentDescription = "Routes")
-                    }
-                } else {
-                    Icon(Icons.Default.Route, contentDescription = "Routes")
-                }
-            },
-            label = { Text(stringResource(R.string.routes), fontSize = 11.sp, fontWeight = if (selectedSection == 2) FontWeight.Bold else FontWeight.Normal) },
-            colors = NavigationBarItemDefaults.colors(
-                selectedIconColor = CollegePrimary,
-                selectedTextColor = CollegePrimary,
-                unselectedIconColor = Color(0xFF64748B),
-                unselectedTextColor = Color(0xFF64748B),
-                indicatorColor = Color(0xFFE2E8F0)
-            )
-        )
-
-        // Tab 3: Calendar
-        NavigationBarItem(
-            selected = selectedSection == 3,
-            onClick = { onSectionSelected(3) },
-            icon = { Icon(Icons.Default.DateRange, contentDescription = "Calendar") },
-            label = { Text(stringResource(R.string.calendar), fontSize = 11.sp, fontWeight = if (selectedSection == 3) FontWeight.Bold else FontWeight.Normal) },
-            colors = NavigationBarItemDefaults.colors(
-                selectedIconColor = CollegePrimary,
-                selectedTextColor = CollegePrimary,
-                unselectedIconColor = Color(0xFF64748B),
-                unselectedTextColor = Color(0xFF64748B),
-                indicatorColor = Color(0xFFE2E8F0)
-            )
-        )
-
-        // Tab 4: Announcements
-        NavigationBarItem(
-            selected = selectedSection == 4,
-            onClick = { onSectionSelected(4) },
-            icon = { Icon(Icons.Default.Campaign, contentDescription = "Announcements") },
-            label = { Text(stringResource(R.string.notices), fontSize = 11.sp, fontWeight = if (selectedSection == 4) FontWeight.Bold else FontWeight.Normal) },
-            colors = NavigationBarItemDefaults.colors(
-                selectedIconColor = CollegePrimary,
-                selectedTextColor = CollegePrimary,
-                unselectedIconColor = Color(0xFF64748B),
-                unselectedTextColor = Color(0xFF64748B),
-                indicatorColor = Color(0xFFE2E8F0)
-            )
+        FloatingCommuterDock(
+            tabs = tabs,
+            selectedIndex = if (selectedSection in 0..3) selectedSection else -1,
+            onSelectTab = onSectionSelected
         )
     }
 }
 
 /**
- * Compact top header for the Admin Dashboard.
+ * Stitch Admin Console sticky top header with drawer menu trigger, live status pill,
+ * theme toggle, and quick menu.
  */
 @Composable
 fun AdminHeader(
-    title: String = "Admin Dashboard",
-    subtitle: String = "FleetX",
+    title: String = "FleetX",
+    subtitle: String = "ADMIN CONSOLE",
     todayEvaluation: DayEvaluation? = null,
     onNavigateToDiagnostics: (() -> Unit)? = null,
     onNavigateToHistory: (() -> Unit)? = null,
     onNavigateToAnalytics: (() -> Unit)? = null,
     onOpenLanguageSelector: (() -> Unit)? = null,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onOpenDrawer: (() -> Unit)? = null
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    val palette = FleetXTheme.colors
 
     Surface(
-        color = Color.White,
-        shadowElevation = 1.dp
+        color = palette.surface.copy(alpha = 0.96f),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    fontSize = 12.sp,
-                    color = Color(0xFF64748B),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (todayEvaluation != null) {
-                    Spacer(modifier = Modifier.height(3.dp))
-                    val statusBg = if (todayEvaluation.isWorkingDay) Color(0xFFDCFCE7) else Color(0xFFFEF3C7)
-                    val statusTextColor = if (todayEvaluation.isWorkingDay) Color(0xFF166534) else Color(0xFF92400E)
-                    val overrideNote = if (todayEvaluation.isOverride) " (Override)" else ""
-                    Row(
-                        modifier = Modifier
-                            .background(statusBg, RoundedCornerShape(4.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (onOpenDrawer != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(palette.surfaceCard, CircleShape)
+                                .border(1.dp, palette.outline, CircleShape)
+                                .clickable { onOpenDrawer() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Menu,
+                                contentDescription = "Open navigation menu",
+                                tint = palette.onSurface,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Today: ${todayEvaluation.summary}$overrideNote",
-                            fontSize = 10.sp,
+                            text = title,
+                            fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
-                            color = statusTextColor,
+                            color = palette.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = subtitle.uppercase(),
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Medium,
+                            color = palette.textMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
-            }
 
-            Box {
-                IconButton(
-                    onClick = { showMenu = true },
-                    modifier = Modifier.size(40.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (todayEvaluation != null) {
+                        val isWork = todayEvaluation.isWorkingDay
+                        SwissMonoPill(
+                            text = if (isWork) "WORKING" else "HOLIDAY",
+                            containerColor = if (isWork) palette.successTint else palette.warningTint,
+                            contentColor = if (isWork) palette.onSuccessTint else palette.onWarningTint,
+                            leadingDotColor = if (isWork) palette.success else palette.warning
+                        )
+                    }
+
+                    SwissThemeToggleButton()
+
+                    Box {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(palette.surfaceCard, CircleShape)
+                                .border(1.dp, palette.outline, CircleShape)
+                                .clickable { showMenu = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.MoreVert,
+                                contentDescription = "Admin Options",
+                                tint = palette.textMuted,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                            containerColor = palette.surfaceCard
+                        ) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "Language / ಭಾಷೆ",
+                                        color = palette.onSurfaceCard,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Language, contentDescription = null, tint = palette.primary)
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    onOpenLanguageSelector?.invoke()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "Operations History",
+                                        color = palette.onSurfaceCard,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.History, contentDescription = null, tint = palette.primary)
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    onNavigateToHistory?.invoke()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "Student App Analytics",
+                                        color = palette.onSurfaceCard,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Analytics, contentDescription = null, tint = palette.primary)
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    onNavigateToAnalytics?.invoke()
+                                }
+                            )
+                            if (onNavigateToDiagnostics != null) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            "GPS Diagnostics",
+                                            color = palette.onSurfaceCard,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.MyLocation, contentDescription = null, tint = palette.primary)
+                                    },
+                                    onClick = {
+                                        showMenu = false
+                                        onNavigateToDiagnostics.invoke()
+                                    }
+                                )
+                            }
+                            HorizontalDivider(color = palette.outline)
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "Sign Out",
+                                        color = palette.error,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, tint = palette.error)
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    onLogout()
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            HorizontalDivider(thickness = 1.dp, color = palette.outline)
+        }
+    }
+}
+
+/**
+ * Slide-out Admin navigation drawer matching `fleetx_admin_*_mobile`.
+ */
+@Composable
+fun AdminNavigationDrawerSheet(
+    selectedSection: Int,
+    onSelectSection: (Int) -> Unit,
+    onNavigateToDiagnostics: (() -> Unit)? = null,
+    onOpenLanguageSelector: () -> Unit,
+    onCloseDrawer: () -> Unit,
+    onLogout: () -> Unit
+) {
+    val palette = FleetXTheme.colors
+    val drawerItems = listOf(
+        Triple(0, "Overview", Icons.Default.Dashboard),
+        Triple(1, "Operations", Icons.Default.DirectionsBus),
+        Triple(2, "Routes & Stops", Icons.Default.Route),
+        Triple(3, "Calendar", Icons.Default.DateRange),
+        Triple(4, "Announcements", Icons.Default.Campaign),
+        Triple(6, "Student App Analytics", Icons.Default.Analytics),
+        Triple(5, "Operations History", Icons.Default.History)
+    )
+
+    Column(
+        modifier = Modifier
+            .width(276.dp)
+            .fillMaxHeight()
+            .background(palette.surfaceCard)
+            .border(1.dp, palette.outline)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(18.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "FleetX Admin",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.onSurfaceCard
+                    )
+                    Text(
+                        text = "BITM TRANSPORT",
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = palette.textMuted
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(palette.surface, CircleShape)
+                        .border(1.dp, palette.outline, CircleShape)
+                        .clickable { onCloseDrawer() },
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        Icons.Default.MoreVert,
-                        contentDescription = "Admin Options",
-                        tint = Color(0xFF475569)
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close navigation menu",
+                        tint = palette.textMuted,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
+            }
 
-                DropdownMenu(
-                    expanded = showMenu,
-                    onDismissRequest = { showMenu = false }
+            HorizontalDivider(color = palette.outline)
+            Spacer(modifier = Modifier.height(12.dp))
+
+            drawerItems.forEach { (sectionIndex, label, icon) ->
+                val isSelected = selectedSection == sectionIndex
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (isSelected) palette.primary else Color.Transparent)
+                        .clickable {
+                            onSelectSection(sectionIndex)
+                            onCloseDrawer()
+                        }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    DropdownMenuItem(
-                        text = { Text("Language / ಭಾಷೆ", color = Color(0xFF0F172A), fontWeight = FontWeight.Medium) },
-                        onClick = {
-                            showMenu = false
-                            onOpenLanguageSelector?.invoke()
-                        }
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = if (isSelected) Color.White else palette.textMuted,
+                        modifier = Modifier.size(18.dp)
                     )
-                    DropdownMenuItem(
-                        text = { Text("Operations History", color = Color(0xFF0F172A), fontWeight = FontWeight.Medium) },
-                        onClick = {
-                            showMenu = false
-                            onNavigateToHistory?.invoke()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Student App Analytics", color = Color(0xFF0F172A), fontWeight = FontWeight.Medium) },
-                        onClick = {
-                            showMenu = false
-                            onNavigateToAnalytics?.invoke()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("GPS Diagnostics", color = Color(0xFF0F172A), fontWeight = FontWeight.Medium) },
-                        onClick = {
-                            showMenu = false
-                            onNavigateToDiagnostics?.invoke()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Logout", color = StatusDangerRed, fontWeight = FontWeight.SemiBold) },
-                        onClick = {
-                            showMenu = false
-                            onLogout()
-                        }
+                    Text(
+                        text = label,
+                        fontSize = 13.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) Color.White else palette.textMuted
                     )
                 }
+            }
+
+            if (onNavigateToDiagnostics != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable {
+                            onCloseDrawer()
+                            onNavigateToDiagnostics()
+                        }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MyLocation,
+                        contentDescription = null,
+                        tint = palette.textMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "GPS Diagnostics",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.textMuted
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 2.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable {
+                        onCloseDrawer()
+                        onOpenLanguageSelector()
+                    }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Language,
+                    contentDescription = null,
+                    tint = palette.textMuted,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = "Language / ಭಾಷೆ",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = palette.textMuted
+                )
+            }
+        }
+
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(palette.errorTint)
+                    .clickable {
+                        onCloseDrawer()
+                        onLogout()
+                    }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                    contentDescription = null,
+                    tint = palette.onErrorTint,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = "Sign Out",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.onErrorTint
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(color = palette.outline)
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = palette.textMuted
+                )
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .background(palette.success, CircleShape)
+                )
             }
         }
     }
 }
 
 /**
- * Sub-screen Top Bar with Back Arrow.
+ * Sub-screen Top Bar with Back Arrow in Swiss / Admin SaaS styling.
  */
 @Composable
 fun AdminSubScreenHeader(
@@ -328,55 +562,66 @@ fun AdminSubScreenHeader(
     onBack: () -> Unit,
     actions: @Composable (() -> Unit)? = null
 ) {
+    val palette = FleetXTheme.colors
     Surface(
-        color = Color.White,
-        shadowElevation = 1.dp
+        color = palette.surfaceCard,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.size(40.dp)
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    Icons.Default.ArrowBack,
-                    contentDescription = "Back",
-                    tint = Color(0xFF0F172A)
-                )
-            }
-            Spacer(modifier = Modifier.width(4.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (!subtitle.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(palette.surface, CircleShape)
+                        .border(1.dp, palette.outline, CircleShape)
+                        .clickable { onBack() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = palette.onSurface,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = subtitle,
-                        fontSize = 11.sp,
-                        color = Color(0xFF64748B),
+                        text = title,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.onSurfaceCard,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = palette.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                if (actions != null) {
+                    actions()
                 }
             }
-            if (actions != null) {
-                actions()
-            }
+            HorizontalDivider(thickness = 1.dp, color = palette.outline)
         }
     }
 }
 
 /**
- * Compact interactive list row for navigation hubs (Operations & Routes).
+ * Compact interactive list row for navigation hubs (Overview, Operations & Routes).
  */
 @Composable
 fun AdminMenuRow(
@@ -384,15 +629,16 @@ fun AdminMenuRow(
     title: String,
     subtitle: String,
     badgeCount: Int = 0,
-    badgeColor: Color = StatusDangerRed,
-    iconTint: Color = CollegePrimary,
+    badgeColor: Color = FleetXTheme.colors.error,
+    iconTint: Color = FleetXTheme.colors.primary,
     onClick: () -> Unit
 ) {
+    val palette = FleetXTheme.colors
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        shape = RoundedCornerShape(14.dp),
+        color = palette.surfaceCard,
+        border = BorderStroke(1.dp, palette.outline),
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
@@ -400,24 +646,24 @@ fun AdminMenuRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .background(iconTint.copy(alpha = 0.1f), RoundedCornerShape(8.dp)),
+                    .background(palette.primaryTint, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(22.dp)
+                    tint = palette.onPrimaryTint,
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Row(
@@ -426,20 +672,21 @@ fun AdminMenuRow(
                 ) {
                     Text(
                         text = title,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp,
-                        color = Color(0xFF0F172A)
+                        color = palette.onSurfaceCard
                     )
                     if (badgeCount > 0) {
                         Box(
                             modifier = Modifier
-                                .background(badgeColor, RoundedCornerShape(10.dp))
-                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                                .background(badgeColor, RoundedCornerShape(999.dp))
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
                         ) {
                             Text(
                                 text = "$badgeCount",
                                 color = Color.White,
                                 fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -449,16 +696,16 @@ fun AdminMenuRow(
                 Text(
                     text = subtitle,
                     fontSize = 12.sp,
-                    color = Color(0xFF64748B),
+                    color = palette.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                imageVector = Icons.Default.ChevronRight,
                 contentDescription = null,
-                tint = Color(0xFF94A3B8),
+                tint = palette.textSubtle,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -466,7 +713,7 @@ fun AdminMenuRow(
 }
 
 /**
- * Compact 4-cell Fleet Statistics summary box.
+ * 2x2 KPI summary grid matching `fleetx_admin_overview_mobile`.
  */
 @Composable
 fun AdminStatSummary(
@@ -475,75 +722,82 @@ fun AdminStatSummary(
     activeBusesCount: Int,
     replacementsCount: Int
 ) {
-    Card(
+    val palette = FleetXTheme.colors
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = CardDefaults.outlinedCardBorder().copy(
-            brush = androidx.compose.ui.graphics.SolidColor(Color(0xFFE2E8F0))
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.5.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            StatItem(label = "Buses", value = "$busesCount", subValue = "$activeBusesCount Active", color = CollegePrimary)
-            StatDivider()
-            StatItem(label = "Drivers", value = "$driversCount", subValue = "Registered", color = Color(0xFF0F172A))
-            StatDivider()
-            StatItem(
-                label = "Replacements",
+            KpiCell(
+                label = "TOTAL BUSES",
+                value = "$busesCount",
+                valueColor = palette.onSurfaceCard,
+                modifier = Modifier.weight(1f)
+            )
+            KpiCell(
+                label = "ACTIVE BUSES",
+                value = "$activeBusesCount",
+                valueColor = palette.success,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            KpiCell(
+                label = "DRIVERS",
+                value = "$driversCount",
+                valueColor = palette.onSurfaceCard,
+                modifier = Modifier.weight(1f)
+            )
+            KpiCell(
+                label = "REPLACEMENTS",
                 value = "$replacementsCount",
-                subValue = if (replacementsCount > 0) "Active" else "None",
-                color = if (replacementsCount > 0) Color(0xFF2563EB) else Color(0xFF64748B)
+                valueColor = if (replacementsCount > 0) palette.primary else palette.onSurfaceCard,
+                modifier = Modifier.weight(1f)
             )
         }
     }
 }
 
 @Composable
-private fun StatItem(
+private fun KpiCell(
     label: String,
     value: String,
-    subValue: String,
-    color: Color
+    valueColor: Color,
+    modifier: Modifier = Modifier
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.padding(horizontal = 4.dp)
+    val palette = FleetXTheme.colors
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = palette.surfaceCard,
+        border = BorderStroke(1.dp, palette.outline)
     ) {
-        Text(
-            text = value,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = color
-        )
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Color(0xFF475569)
-        )
-        Text(
-            text = subValue,
-            fontSize = 10.sp,
-            color = Color(0xFF94A3B8)
-        )
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Medium,
+                color = palette.textMuted
+            )
+            Text(
+                text = value,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                color = valueColor
+            )
+        }
     }
-}
-
-@Composable
-private fun StatDivider() {
-    Box(
-        modifier = Modifier
-            .height(32.dp)
-            .width(1.dp)
-            .background(Color(0xFFE2E8F0))
-    )
 }
 
 /**
@@ -552,23 +806,22 @@ private fun StatDivider() {
 @Composable
 fun AdminAttentionCard(
     icon: ImageVector,
-    iconTint: Color = CollegePrimary,
-    containerColor: Color = Color(0xFFF8FAFC),
-    borderColor: Color = Color(0xFFCBD5E1),
+    iconTint: Color = FleetXTheme.colors.primary,
+    containerColor: Color = FleetXTheme.colors.surfaceCard,
+    borderColor: Color = FleetXTheme.colors.outline,
     title: String,
     subtitle: String,
     detail: String? = null,
     onViewClick: () -> Unit
 ) {
-    Card(
+    val palette = FleetXTheme.colors
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = CardDefaults.outlinedCardBorder().copy(
-            brush = androidx.compose.ui.graphics.SolidColor(borderColor)
-        )
+        shape = RoundedCornerShape(14.dp),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor)
     ) {
         Row(
             modifier = Modifier
@@ -579,14 +832,14 @@ fun AdminAttentionCard(
             Box(
                 modifier = Modifier
                     .size(36.dp)
-                    .background(iconTint.copy(alpha = 0.12f), RoundedCornerShape(8.dp)),
+                    .background(iconTint.copy(alpha = 0.14f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = iconTint,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
 
@@ -597,12 +850,12 @@ fun AdminAttentionCard(
                     text = title,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
-                    color = Color(0xFF0F172A)
+                    color = palette.onSurfaceCard
                 )
                 Text(
                     text = subtitle,
                     fontSize = 12.sp,
-                    color = Color(0xFF475569),
+                    color = palette.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -611,7 +864,7 @@ fun AdminAttentionCard(
                     Text(
                         text = detail,
                         fontSize = 11.sp,
-                        color = Color(0xFF64748B),
+                        color = palette.textSubtle,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -626,7 +879,7 @@ fun AdminAttentionCard(
                     text = "View →",
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
-                    color = CollegePrimary
+                    color = palette.primary
                 )
             }
         }
@@ -634,7 +887,7 @@ fun AdminAttentionCard(
 }
 
 /**
- * Section Title Header.
+ * Section Title Header with optional right mono label / action.
  */
 @Composable
 fun AdminSectionTitle(
@@ -642,6 +895,7 @@ fun AdminSectionTitle(
     modifier: Modifier = Modifier,
     action: @Composable (() -> Unit)? = null
 ) {
+    val palette = FleetXTheme.colors
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -651,9 +905,10 @@ fun AdminSectionTitle(
     ) {
         Text(
             text = title,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
+            fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF64748B),
+            color = palette.textMuted,
             letterSpacing = 0.8.sp
         )
         if (action != null) {
@@ -663,7 +918,7 @@ fun AdminSectionTitle(
 }
 
 /**
- * Clean search field for buses/drivers/routes.
+ * Clean pill search field for buses/drivers/routes matching `fleetx_admin_operations_mobile`.
  */
 @Composable
 fun AdminSearchField(
@@ -672,18 +927,19 @@ fun AdminSearchField(
     placeholder: String = "Search...",
     modifier: Modifier = Modifier
 ) {
+    val palette = FleetXTheme.colors
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
         modifier = modifier
             .fillMaxWidth()
             .height(52.dp),
-        placeholder = { Text(placeholder, fontSize = 13.sp, color = Color(0xFF94A3B8)) },
+        placeholder = { Text(placeholder, fontSize = 13.sp, color = palette.textSubtle) },
         leadingIcon = {
             Icon(
                 Icons.Default.Search,
                 contentDescription = null,
-                tint = Color(0xFF64748B),
+                tint = palette.textMuted,
                 modifier = Modifier.size(18.dp)
             )
         },
@@ -696,25 +952,27 @@ fun AdminSearchField(
                     Icon(
                         Icons.Default.Clear,
                         contentDescription = "Clear",
-                        tint = Color(0xFF94A3B8),
+                        tint = palette.textMuted,
                         modifier = Modifier.size(16.dp)
                     )
                 }
             }
         },
         singleLine = true,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(999.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = Color.White,
-            unfocusedContainerColor = Color.White,
-            focusedBorderColor = CollegePrimary,
-            unfocusedBorderColor = Color(0xFFCBD5E1)
+            focusedContainerColor = palette.surfaceCard,
+            unfocusedContainerColor = palette.surfaceCard,
+            focusedBorderColor = palette.primary,
+            unfocusedBorderColor = palette.outline,
+            focusedTextColor = palette.onSurfaceCard,
+            unfocusedTextColor = palette.onSurfaceCard
         )
     )
 }
 
 /**
- * Horizontal filter chips row.
+ * Horizontal pill filter chips row.
  */
 @Composable
 fun AdminFilterChips(
@@ -723,6 +981,7 @@ fun AdminFilterChips(
     onOptionSelected: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val palette = FleetXTheme.colors
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -737,21 +996,21 @@ fun AdminFilterChips(
                 label = {
                     Text(
                         text = option,
-                        fontSize = 11.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                     )
                 },
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(999.dp),
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = CollegePrimary,
+                    selectedContainerColor = palette.primary,
                     selectedLabelColor = Color.White,
-                    containerColor = Color.White,
-                    labelColor = Color(0xFF475569)
+                    containerColor = palette.surfaceCard,
+                    labelColor = palette.textMuted
                 ),
                 border = FilterChipDefaults.filterChipBorder(
                     enabled = true,
                     selected = isSelected,
-                    borderColor = if (isSelected) CollegePrimary else Color(0xFFCBD5E1),
+                    borderColor = if (isSelected) palette.primary else palette.outline,
                     borderWidth = 1.dp
                 )
             )
@@ -760,7 +1019,7 @@ fun AdminFilterChips(
 }
 
 /**
- * Compact status badge.
+ * Compact status pill badge.
  */
 @Composable
 fun AdminStatusBadge(
@@ -768,22 +1027,13 @@ fun AdminStatusBadge(
     isActive: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val bgColor = if (isActive) Color(0xFFDCFCE7) else Color(0xFFF1F5F9)
-    val textColor = if (isActive) Color(0xFF166534) else Color(0xFF64748B)
-
-    Row(
+    val palette = FleetXTheme.colors
+    SwissMonoPill(
+        text = text.uppercase(),
+        containerColor = if (isActive) palette.successTint else palette.surfaceSubtle,
+        contentColor = if (isActive) palette.onSuccessTint else palette.textMuted,
         modifier = modifier
-            .background(bgColor, RoundedCornerShape(4.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = text,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            color = textColor
-        )
-    }
+    )
 }
 
 /**
@@ -796,39 +1046,40 @@ fun AdminEmptyPlaceholder(
     subtitle: String? = null,
     modifier: Modifier = Modifier
 ) {
+    val palette = FleetXTheme.colors
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 24.dp),
+            .padding(vertical = 24.dp, horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .background(Color(0xFFF1F5F9), CircleShape),
+                .background(palette.primaryTint, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color(0xFF94A3B8),
-                modifier = Modifier.size(24.dp)
+                tint = palette.onPrimaryTint,
+                modifier = Modifier.size(22.dp)
             )
         }
         Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = title,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Color(0xFF475569)
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = palette.onSurfaceCard
         )
         if (!subtitle.isNullOrBlank()) {
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = subtitle,
                 fontSize = 12.sp,
-                color = Color(0xFF94A3B8)
+                color = palette.textMuted
             )
         }
     }

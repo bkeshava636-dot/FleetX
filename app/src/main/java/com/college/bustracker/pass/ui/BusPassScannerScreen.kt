@@ -272,10 +272,10 @@ fun BusPassScannerScreen(
                     style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx())
                 )
 
-                // Draw high-visibility golden corner brackets
+                // Draw high-visibility Swiss Transit Electric Blue corner brackets
                 val bracketLen = 28.dp.toPx()
                 val bracketStroke = 3.5.dp.toPx()
-                val bracketColor = Color(0xFFFBBF24)
+                val bracketColor = Color(0xFF155EEF)
 
                 // Top-Left bracket
                 drawLine(bracketColor, Offset(cutOutLeft, cutOutTop + cornerRadiusPx), Offset(cutOutLeft, cutOutTop + cornerRadiusPx + bracketLen), bracketStroke)
@@ -315,15 +315,20 @@ fun BusPassScannerScreen(
                     )
                 }
 
-                Text(
-                    text = if (isFrontSide) stringResource(R.string.scan_front_pass) else stringResource(R.string.scan_back_pass),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    modifier = Modifier
-                        .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
-                        .padding(horizontal = 14.dp, vertical = 6.dp)
-                )
+                Surface(
+                    color = Color(0xFF080F1D).copy(alpha = 0.85f),
+                    shape = RoundedCornerShape(999.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF26334B))
+                ) {
+                    Text(
+                        text = stringResource(if (isFrontSide) R.string.scan_front_pass else R.string.scan_back_pass),
+                        fontFamily = com.college.bustracker.ui.theme.FleetXMonoFamily,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

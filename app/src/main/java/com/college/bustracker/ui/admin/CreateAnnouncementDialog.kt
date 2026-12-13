@@ -48,10 +48,7 @@ import com.college.bustracker.R
 import com.college.bustracker.data.model.Announcement
 import com.college.bustracker.data.model.Bus
 import com.college.bustracker.data.model.Route
-import com.college.bustracker.ui.theme.CollegePrimary
-import com.college.bustracker.ui.theme.StatusActiveGreen
-import com.college.bustracker.ui.theme.StatusDangerRed
-import com.college.bustracker.ui.theme.StatusWarningOrange
+import com.college.bustracker.ui.theme.FleetXTheme
 import com.college.bustracker.util.LocaleHelper
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -64,6 +61,7 @@ fun CreateAnnouncementDialog(
     onSave: (announcement: Announcement, publishImmediately: Boolean) -> Unit
 ) {
     val isKn = LocaleHelper.isKannada()
+    val palette = FleetXTheme.colors
 
     var titleEn by remember { mutableStateOf(announcementToEdit?.titleEn ?: "") }
     var messageEn by remember { mutableStateOf(announcementToEdit?.messageEn ?: "") }
@@ -89,7 +87,7 @@ fun CreateAnnouncementDialog(
                 text = if (announcementToEdit == null) stringResource(R.string.create_announcement) else stringResource(R.string.edit_announcement),
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
-                color = Color(0xFF0F172A)
+                color = palette.onSurface
             )
         },
         text = {
@@ -103,7 +101,7 @@ fun CreateAnnouncementDialog(
                 if (errorMessage != null) {
                     Text(
                         text = errorMessage!!,
-                        color = StatusDangerRed,
+                        color = palette.error,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -114,7 +112,7 @@ fun CreateAnnouncementDialog(
                     text = "English Information",
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
-                    color = CollegePrimary
+                    color = palette.primary
                 )
 
                 OutlinedTextField(
@@ -134,14 +132,14 @@ fun CreateAnnouncementDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                HorizontalDivider(color = Color(0xFFE2E8F0))
+                HorizontalDivider(color = palette.outline)
 
                 // 2. Kannada Title & Message
                 Text(
                     text = "ಕನ್ನಡ ಮಾಹಿತಿ (Kannada)",
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
-                    color = CollegePrimary
+                    color = palette.primary
                 )
 
                 OutlinedTextField(
@@ -161,13 +159,14 @@ fun CreateAnnouncementDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                HorizontalDivider(color = Color(0xFFE2E8F0))
+                HorizontalDivider(color = palette.outline)
 
                 // 3. Category Dropdown
                 Text(
                     text = stringResource(R.string.announcement_category),
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp
+                    fontSize = 13.sp,
+                    color = palette.onSurfaceCard
                 )
 
                 ExposedDropdownMenuBox(
@@ -226,21 +225,21 @@ fun CreateAnnouncementDialog(
                     ).forEach { (p, label) ->
                         val isSelected = priority == p
                         val btnColor = when (p) {
-                            Announcement.PRIORITY_URGENT -> StatusDangerRed
-                            Announcement.PRIORITY_IMPORTANT -> StatusWarningOrange
-                            else -> CollegePrimary
+                            Announcement.PRIORITY_URGENT -> palette.error
+                            Announcement.PRIORITY_IMPORTANT -> palette.warning
+                            else -> palette.primary
                         }
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
                                 .border(
                                     width = if (isSelected) 2.dp else 1.dp,
-                                    color = if (isSelected) btnColor else Color(0xFFE2E8F0),
-                                    shape = RoundedCornerShape(8.dp)
+                                    color = if (isSelected) btnColor else palette.outline,
+                                    shape = RoundedCornerShape(10.dp)
                                 )
                                 .clickable { priority = p },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (isSelected) btnColor.copy(alpha = 0.1f) else Color.White
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSelected) btnColor.copy(alpha = 0.12f) else palette.surfaceSubtle
                         ) {
                             Box(
                                 modifier = Modifier.padding(vertical = 10.dp),
@@ -250,7 +249,7 @@ fun CreateAnnouncementDialog(
                                     text = label,
                                     fontSize = 12.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) btnColor else Color(0xFF475569)
+                                    color = if (isSelected) btnColor else palette.textMuted
                                 )
                             }
                         }
@@ -261,7 +260,8 @@ fun CreateAnnouncementDialog(
                 Text(
                     text = stringResource(R.string.target_audience),
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp
+                    fontSize = 13.sp,
+                    color = palette.onSurfaceCard
                 )
 
                 ExposedDropdownMenuBox(
@@ -397,7 +397,7 @@ fun CreateAnnouncementDialog(
                             errorMessage = valid.second
                         }
                     },
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(999.dp)
                 ) {
                     Text(stringResource(R.string.save_as_draft), fontSize = 12.sp)
                 }
@@ -425,8 +425,8 @@ fun CreateAnnouncementDialog(
                             errorMessage = valid.second
                         }
                     },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CollegePrimary)
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                 ) {
                     Text(stringResource(R.string.publish_now), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
@@ -434,11 +434,11 @@ fun CreateAnnouncementDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
+                Text(stringResource(R.string.cancel), color = palette.textMuted)
             }
         },
-        shape = RoundedCornerShape(16.dp),
-        containerColor = Color.White
+        shape = RoundedCornerShape(20.dp),
+        containerColor = palette.surfaceCard
     )
 }
 
