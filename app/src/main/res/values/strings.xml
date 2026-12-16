@@ -704,4 +704,62 @@
     <string name="badge_important">IMPORTANT</string>
     <string name="badge_general">GENERAL</string>
     <string name="badge_driver">DRIVER</string>
+
+    <!-- Live Transit & Lock Screen Notifications -->
+    <string name="channel_live_transit_name">Live Bus Strip &amp; Lock Screen</string>
+    <string name="channel_live_transit_desc">Live ETA, route progress strip, and lock screen card while your bus is active</string>
+    <string name="notif_live_badge">Live</string>
+    <string name="notif_your_stop">Your stop</string>
+    <string name="notif_view_on_map">View on map</string>
+    <string name="notif_stop_tracking">Stop tracking</string>
+    <string name="notif_bus_started_headline">Bus Started · Live</string>
+    <string name="notif_arriving_in_min">Arriving in %1$d min</string>
+    <string name="notif_arriving_now">Arriving now</string>
+    <string name="notif_next_stop_format">Next: %1$s</string>
+    <string name="notif_stops_away_format">%1$d stops away · Next: %2$s</string>
+    <string name="notif_last_updated_format">Last updated %1$s</string>
+    <string name="notif_five_min_title">🚌 %1$s arriving in %2$d min</string>
+    <string name="notif_five_min_body">Get ready at %1$s (%2$s)</string>
+    <string name="notif_bus_started_alert_title">🚌 %1$s Started</string>
+    <string name="notif_bus_started_alert_body">%1$s is now live. Tap to track on map &amp; lock screen.</string>
+
+    <!-- Student Redesigned UI Controls & Help Dialog -->
+    <string name="live_map_subtitle">LIVE MAP</string>
+    <string name="route_timetable_subtitle">ROUTE TIMETABLE</string>
+    <string name="staff_btn">Staff</string>
+    <string name="help_and_support">Help &amp; Support</string>
+    <string name="fleetx_updates_title">FleetX Updates</string>
+    <string name="eta_disclaimer_title">ETA Disclaimer</string>
+    <string name="eta_disclaimer_subtitle">Live GPS &amp; traffic estimate notice</string>
+    <string name="eta_disclaimer_body">Arrival times are live estimates calculated from the bus\'s GPS telemetry, route distance, and current speed. Actual arrival may vary due to traffic, weather, or network delays. Please reach your boarding stop a few minutes early.</string>
+    <string name="language_label">Language</string>
+    <string name="language_english_default">English (Default)</string>
+    <string name="language_kannada_label">ಕನ್ನಡ (Kannada)</string>
+    <string name="action_check">Check</string>
+    <string name="action_update">Update</string>
+    <string name="action_view">View</string>
+    <string name="action_got_it">Got it</string>
+    <string name="action_propose">Propose</string>
+    <string name="propose_stop_short_desc">Capture GPS coordinates for Admin</string>
+    <string name="official_timetable_pdf">Official Timetable PDF</string>
+    <string name="stops_count_badge">%1$d STOPS</string>
+    <string name="report_issue_or_feedback">Report Issue or App Feedback</string>
+    <string name="recenter_map">Re-center</string>
+    <string name="map_layer_toggle">Map Layer</string>
+    <string name="expand_full_map">Full Map</string>
+    <string name="pass_stop_caption">STOP</string>
+    <string name="updates_and_info">Updates &amp; Info</string>
+    <string name="open_pdf_desc">Open PDF</string>
+    <string name="period_morning">MORNING</string>
+    <string name="period_evening">EVENING</string>
+    <string name="bus_pass_title_format">%1$s PASS</string>
+    <string name="status_pill_holiday">%1$s · HOLIDAY</string>
+    <string name="status_pill_eta_min">%1$s · %2$d MIN</string>
+    <string name="status_pill_live">%1$s · LIVE</string>
+    <string name="status_pill_gps_wait">%1$s · GPS WAIT</string>
+    <string name="status_pill_stale">%1$s · STALE</string>
+    <string name="status_pill_off_duty">%1$s · OFF DUTY</string>
+    <string name="version_status_update_format">v%1$s (%2$d) · Update v%3$s</string>
+    <string name="version_status_failed_format">v%1$s (%2$d) · Check failed</string>
+    <string name="version_status_latest_format">v%1$s (%2$d) · Latest</string>
 </resources>

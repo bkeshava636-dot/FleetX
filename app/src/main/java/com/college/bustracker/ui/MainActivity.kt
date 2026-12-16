@@ -244,6 +244,11 @@ class MainActivity : ComponentActivity() {
             studentViewModel.selectBusById(busId, stopId)
         }
 
+        val targetRoute = intent.getStringExtra(PushNotificationService.EXTRA_ROUTE)
+        if (targetRoute == "student_map") {
+            studentViewModel.requestNavigateToRoute("student_map")
+        }
+
         val announcementId = intent.getStringExtra(PushNotificationService.EXTRA_ANNOUNCEMENT_ID)
             ?: intent.getStringExtra("EXTRA_ANNOUNCEMENT_ID")
             ?: intent.getStringExtra("announcementId")

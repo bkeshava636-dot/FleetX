@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,6 +38,12 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.OpenInFull
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
@@ -70,6 +77,17 @@ import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.ui.res.stringResource
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
+import com.google.maps.android.compose.MapType
+import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.Polyline
+import com.google.maps.android.compose.rememberCameraPositionState
+import com.google.maps.android.compose.rememberMarkerState
 import com.college.bustracker.R
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -180,8 +198,12 @@ fun StudentHomeScreen(
     val announcements by viewModel.announcements.collectAsState()
     val notices by viewModel.notices.collectAsState()
     val noticesIncludeDrivers by viewModel.noticesIncludeDrivers.collectAsState()
+    val routeRoadPolyline by viewModel.routeRoadPolyline.collectAsState()
+    val activeDetourPolyline by viewModel.activeDetourPolyline.collectAsState()
+    val isOffRoute by viewModel.isOffRoute.collectAsState()
 
     var showLanguageDialog by remember { mutableStateOf(false) }
+    var showInfoUpdatesDialog by remember { mutableStateOf(false) }
     var showFeedbackDialog by remember { mutableStateOf(false) }
     var feedbackInitialType by remember { mutableStateOf(com.college.bustracker.data.model.StudentFeedback.TYPE_APP) }
     var feedbackPreselectedBusId by remember { mutableStateOf<String?>(null) }
@@ -295,7 +317,7 @@ fun StudentHomeScreen(
                         badgeCount = unreadNoticeCount
                     ),
                     DockTabItem(
-                        label = stringResource(R.string.tab_bus_pass),
+                        label = stringResource(R.string.bus_pass),
                         icon = Icons.Default.Badge
                     ),
                     DockTabItem(
@@ -322,154 +344,480 @@ fun StudentHomeScreen(
             ) { currentTab ->
                 when (currentTab) {
                 0 -> {
-                    // TAB 0: LIVE TRACK
+                    // TAB 0: MAP-FIRST LIVE TRACK (Swiss / Rapido Layout)
+                    val passedStopIds = remember(upcomingStopsEta) {
+                        upcomingStopsEta.filter { it.isPassed }.map { it.stop.stopId }.toSet()
+                    }
+                    var mapType by remember { mutableStateOf(MapType.NORMAL) }
+                    val mapStops = remember(stops) { stops.filter { it.hasCoordinates } }
+                    val fallbackCenter = remember(mapStops) {
+                        mapStops.firstOrNull()?.let { LatLng(it.latitude, it.longitude) }
+                            ?: LatLng(15.1394, 76.9214)
+                    }
+                    val cameraPositionState = rememberCameraPositionState {
+                        val lat = liveLoc?.latitude ?: 0.0
+                        val lng = liveLoc?.longitude ?: 0.0
+                        val target = if (lat != 0.0 && lng != 0.0 && trackingState != TrackingDisplayState.INACTIVE) {
+                            LatLng(lat, lng)
+                        } else {
+                            fallbackCenter
+                        }
+                        position = CameraPosition.fromLatLngZoom(target, 14f)
+                    }
+                    var centeredBusIdForLive by remember { mutableStateOf<String?>(null) }
+                    var centeredBusIdForFallback by remember { mutableStateOf<String?>(null) }
+                    LaunchedEffect(selectedBus?.busId, liveLoc?.latitude, liveLoc?.longitude, trackingState, mapStops) {
+                        val busId = selectedBus?.busId ?: return@LaunchedEffect
+                        val lat = liveLoc?.latitude ?: 0.0
+                        val lng = liveLoc?.longitude ?: 0.0
+                        if (lat != 0.0 && lng != 0.0 && trackingState != TrackingDisplayState.INACTIVE) {
+                            if (centeredBusIdForLive != busId) {
+                                centeredBusIdForLive = busId
+                                cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lng), 14f), 500)
+                            }
+                        } else if (mapStops.isNotEmpty() && centeredBusIdForFallback != busId && centeredBusIdForLive != busId) {
+                            centeredBusIdForFallback = busId
+                            cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(fallbackCenter, 14f), 500)
+                        }
+                    }
+
+                    val availableUpdate by com.college.bustracker.update.AppUpdateManager.instance.availableUpdateInfo.collectAsState()
+
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(palette.surface)
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
-                        StudentTopHeader(
-                            subtitle = "LIVE TRACK",
-                            onNavigateToStaffLogin = onNavigateToStaffLogin,
-                            onLanguageClick = { showLanguageDialog = true }
-                        )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // Persistent Update Reminder Banner (reminds users until updated)
-                        val availableUpdate by com.college.bustracker.update.AppUpdateManager.instance.availableUpdateInfo.collectAsState()
-                        if (availableUpdate != null) {
-                            UpdateReminderBanner(
-                                releaseInfo = availableUpdate!!,
-                                onUpdateClick = {
-                                    com.college.bustracker.update.AppUpdateManager.instance.promptUpdate(availableUpdate!!)
-                                }
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                        }
-
-                        // Campus Announcements Section (Prominently displayed at top)
-                        if (announcements.isNotEmpty()) {
-                            CampusAnnouncementsBanner(
-                                announcements = announcements,
-                                onAnnouncementClick = { ann ->
-                                    com.college.bustracker.data.repository.AnnouncementPreferences.markAsRead(context, ann.id)
-                                    selectedAnnouncementForDetail = ann
-                                }
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                        }
-
-                        if (isLoadingBuses) {
-                            LoadingCard(message = stringResource(R.string.loading_fleet))
-                        } else if (buses.isEmpty()) {
-                            EmptyStateCard(
-                                title = stringResource(R.string.no_active_buses_title),
-                                description = stringResource(R.string.no_active_buses_desc),
-                                icon = Icons.Default.DirectionsBus
-                            )
-                        } else {
-                            // Location-Specific Bus Swap Banner
-                            if (swapAlert != null || (activeSwapsForBus.isNotEmpty() && selectedStop == null)) {
-                                BusSwapAlertBanner(swapAlert = swapAlert, allSwapsForBus = activeSwapsForBus, selectedStop = selectedStop)
-                                Spacer(modifier = Modifier.height(12.dp))
-                            }
-
-                            // Prominent Student Home Screen Bus ETA Card or Holiday Notice
-                            if (isHolidayToday) {
-                                HolidayNoticeCard(todayHolidayName = todayHolidayName)
-                                Spacer(modifier = Modifier.height(12.dp))
-                            } else {
-                                ProminentEtaCard(
-                                    formattedBusTitle = formattedBusTitle,
-                                    isSwapActive = isSwapActive,
-                                    originalBusId = swapAlert?.originalBusId,
-                                    trackingState = trackingState,
-                                    lastUpdateText = lastUpdateText,
-                                    stops = stops,
-                                    route = route,
-                                    routeEtaResult = routeEtaResult,
-                                    nextStopEta = nextStopEta,
-                                    liveLoc = liveLoc,
-                                    selectedStop = selectedStop,
-                                    upcomingStopsEta = upcomingStopsEta,
-                                    onNavigateToMap = onNavigateToMap,
-                                    onReportIssue = {
-                                        feedbackInitialType = com.college.bustracker.data.model.StudentFeedback.TYPE_BUS
-                                        feedbackPreselectedBusId = selectedBus?.busId
-                                        showFeedbackDialog = true
-                                    }
+                        // Top Map Viewport (~55% of available height)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 240.dp)
+                                .fillMaxWidth()
+                        ) {
+                            GoogleMap(
+                                modifier = Modifier.fillMaxSize(),
+                                cameraPositionState = cameraPositionState,
+                                properties = MapProperties(mapType = mapType),
+                                uiSettings = MapUiSettings(
+                                    zoomControlsEnabled = false,
+                                    compassEnabled = false,
+                                    mapToolbarEnabled = false,
+                                    myLocationButtonEnabled = false
                                 )
-                                Spacer(modifier = Modifier.height(12.dp))
+                            ) {
+                                val roadPoints = if (routeRoadPolyline.isNotEmpty()) {
+                                    routeRoadPolyline
+                                } else {
+                                    mapStops.map { LatLng(it.latitude, it.longitude) }
+                                }
+                                if (roadPoints.isNotEmpty()) {
+                                    Polyline(
+                                        points = roadPoints,
+                                        color = Color(0xFF155EEF),
+                                        width = 9f
+                                    )
+                                }
+                                val detourPoints = activeDetourPolyline
+                                if (isOffRoute && !detourPoints.isNullOrEmpty()) {
+                                    Polyline(
+                                        points = detourPoints,
+                                        color = Color(0xFFD97706),
+                                        width = 10f
+                                    )
+                                }
+                                val nextStopId = nextStopEta?.stop?.stopId
+                                val targetSelectedStopId = selectedStop?.stopId
+                                mapStops.forEach { stop ->
+                                    val state = when {
+                                        stop.stopId == nextStopId -> StopMarkerIconCache.StopState.NEXT_ETA
+                                        stop.stopId == targetSelectedStopId -> StopMarkerIconCache.StopState.SELECTED
+                                        passedStopIds.contains(stop.stopId) -> StopMarkerIconCache.StopState.PASSED
+                                        else -> StopMarkerIconCache.StopState.NORMAL
+                                    }
+                                    Marker(
+                                        state = rememberMarkerState(
+                                            key = "home_stop_${stop.stopId}",
+                                            position = LatLng(stop.latitude, stop.longitude)
+                                        ),
+                                        title = "${stop.order}. ${stop.name}",
+                                        icon = StopMarkerIconCache.getIcon(context, stop.order, state),
+                                        anchor = androidx.compose.ui.geometry.Offset(0.5f, 0.5f),
+                                        onClick = {
+                                            viewModel.selectStop(stop)
+                                            false
+                                        }
+                                    )
+                                }
+                                val lat = liveLoc?.latitude ?: 0.0
+                                val lng = liveLoc?.longitude ?: 0.0
+                                val speedMps = liveLoc?.speed ?: 0.0f
+                                val bearing = liveLoc?.bearing ?: 0.0f
+                                if (lat != 0.0 && lng != 0.0 && trackingState != TrackingDisplayState.INACTIVE) {
+                                    Marker(
+                                        state = rememberMarkerState(
+                                            key = "home_live_bus",
+                                            position = LatLng(lat, lng)
+                                        ).apply { position = LatLng(lat, lng) },
+                                        title = formattedBusTitle,
+                                        snippet = lastUpdateText,
+                                        rotation = if (speedMps > 1.0f) bearing else 0.0f,
+                                        anchor = androidx.compose.ui.geometry.Offset(0.5f, 0.5f),
+                                        flat = true,
+                                        icon = BusMarkerIconCache.getIcon(context, trackingState, speedMps > 1.0f)
+                                    )
+                                }
                             }
 
-                            // Driver & My Boarding Stop Bento Info
-                            DriverInfoCard(
-                                driverInfo = driverInfo,
-                                selectedStop = selectedStop
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            // Bus & Stop Selector Card
-                            BusAndStopSelectorCard(
-                                buses = buses,
-                                selectedBus = selectedBus,
-                                route = route,
-                                stops = stops,
-                                selectedStop = selectedStop,
-                                busDropdownOpen = busDropdownOpen,
-                                onBusDropdownOpenChange = { busDropdownOpen = it },
-                                onSelectBus = { bus ->
-                                    viewModel.selectBus(bus)
-                                    busDropdownOpen = false
-                                },
-                                stopDropdownOpen = stopDropdownOpen,
-                                onStopDropdownOpenChange = { stopDropdownOpen = it },
-                                onSelectStop = { stop ->
-                                    viewModel.selectStop(stop)
-                                    stopDropdownOpen = false
-                                }
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // FleetX Updates & About Section (Track only)
-                        com.college.bustracker.update.ui.UpdateCard()
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Student Propose New Stop Card (Track only)
-                        StudentProposeStopCard(
-                            isCapturing = isCapturingStopLocation,
-                            captureError = stopLocationCaptureError,
-                            submissionMessage = stopSubmissionMessage,
-                            submissionError = stopSubmissionError,
-                            stabilizationDaysLeft = stabilizationDaysLeft,
-                            onProposeClick = {
-                                viewModel.clearStopSubmissionStatus()
-                                stopLocationCaptureError = null
-                                proposedStopName = ""
-                                proposedStopNameError = null
-                                val hasPerm = androidx.core.content.ContextCompat.checkSelfPermission(
-                                    context,
-                                    android.Manifest.permission.ACCESS_FINE_LOCATION
-                                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                                if (hasPerm) {
-                                    isCapturingStopLocation = true
-                                    viewModel.captureCurrentStopLocation { success, errorMsg ->
-                                        isCapturingStopLocation = false
-                                        if (!success) {
-                                            stopLocationCaptureError = errorMsg ?: "Failed to capture GPS location"
+                            // Floating Top Bar over Map
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = palette.surfaceCard.copy(alpha = 0.94f),
+                                    border = BorderStroke(1.dp, palette.outline),
+                                    shadowElevation = 4.dp
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .background(palette.primary, CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.DirectionsBus,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Column {
+                                            Text(
+                                                text = "FleetX",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = palette.onSurfaceCard,
+                                                lineHeight = 14.sp
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.live_map_subtitle),
+                                                fontFamily = FleetXMonoFamily,
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = palette.textMuted,
+                                                letterSpacing = 0.6.sp,
+                                                lineHeight = 10.sp
+                                            )
                                         }
                                     }
-                                } else {
-                                    stopLocationPermissionLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                                }
+
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    SwissThemeToggleButton()
+
+                                    Surface(
+                                        onClick = { showInfoUpdatesDialog = true },
+                                        shape = CircleShape,
+                                        color = palette.surfaceCard.copy(alpha = 0.94f),
+                                        border = BorderStroke(1.dp, palette.outline),
+                                        shadowElevation = 4.dp,
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Default.Info,
+                                                contentDescription = stringResource(R.string.updates_and_info),
+                                                tint = palette.onSurfaceCard,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            if (availableUpdate != null) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .align(Alignment.TopEnd)
+                                                        .padding(7.dp)
+                                                        .size(7.dp)
+                                                        .background(palette.error, CircleShape)
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Button(
+                                        onClick = onNavigateToStaffLogin,
+                                        shape = RoundedCornerShape(999.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = palette.primary,
+                                            contentColor = Color.White
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                        modifier = Modifier.height(38.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Lock,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(14.dp),
+                                            tint = Color.White
+                                        )
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(
+                                            text = stringResource(R.string.staff_btn),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
                             }
-                        )
+
+                            // Floating Bottom-of-Map Controls (Status Pill + Re-center/Layers/Expand)
+                            val selectedEtaRow = remember(selectedStop, upcomingStopsEta, nextStopEta) {
+                                val targetId = selectedStop?.stopId
+                                if (targetId != null) {
+                                    upcomingStopsEta.find { it.stop.stopId == targetId } ?: nextStopEta
+                                } else {
+                                    nextStopEta
+                                }
+                            }
+                            val statusDotColor = when {
+                                isHolidayToday -> palette.warning
+                                trackingState == TrackingDisplayState.ACTIVE -> palette.success
+                                trackingState == TrackingDisplayState.WAITING_FOR_GPS -> palette.warning
+                                trackingState == TrackingDisplayState.STALE -> palette.warning
+                                else -> palette.textSubtle
+                            }
+                            val etaPillLabel = when {
+                                isHolidayToday -> stringResource(R.string.status_pill_holiday, formattedBusTitle)
+                                trackingState == TrackingDisplayState.ACTIVE -> {
+                                    val mins = selectedEtaRow?.etaMinutes
+                                    if (mins != null) stringResource(R.string.status_pill_eta_min, formattedBusTitle, mins)
+                                    else stringResource(R.string.status_pill_live, formattedBusTitle)
+                                }
+                                trackingState == TrackingDisplayState.WAITING_FOR_GPS -> stringResource(R.string.status_pill_gps_wait, formattedBusTitle)
+                                trackingState == TrackingDisplayState.STALE -> stringResource(R.string.status_pill_stale, formattedBusTitle)
+                                else -> stringResource(R.string.status_pill_off_duty, formattedBusTitle)
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = palette.surfaceCard.copy(alpha = 0.94f),
+                                    border = BorderStroke(1.dp, palette.outline),
+                                    shadowElevation = 4.dp
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .background(statusDotColor, CircleShape)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = etaPillLabel,
+                                            fontFamily = FleetXMonoFamily,
+                                            style = FleetXMotion.TabularTextStyle,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.onSurfaceCard,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                val lat = liveLoc?.latitude ?: 0.0
+                                                val lng = liveLoc?.longitude ?: 0.0
+                                                val target = if (lat != 0.0 && lng != 0.0 && trackingState != TrackingDisplayState.INACTIVE) {
+                                                    LatLng(lat, lng)
+                                                } else {
+                                                    fallbackCenter
+                                                }
+                                                cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(target, 15f), 500)
+                                            }
+                                        },
+                                        shape = CircleShape,
+                                        color = palette.surfaceCard.copy(alpha = 0.94f),
+                                        border = BorderStroke(1.dp, palette.outline),
+                                        shadowElevation = 4.dp,
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Default.MyLocation,
+                                                contentDescription = stringResource(R.string.recenter_map),
+                                                tint = palette.onSurfaceCard,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+
+                                    Surface(
+                                        onClick = {
+                                            mapType = if (mapType == MapType.NORMAL) MapType.HYBRID else MapType.NORMAL
+                                        },
+                                        shape = CircleShape,
+                                        color = palette.surfaceCard.copy(alpha = 0.94f),
+                                        border = BorderStroke(1.dp, palette.outline),
+                                        shadowElevation = 4.dp,
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Default.Layers,
+                                                contentDescription = stringResource(R.string.map_layer_toggle),
+                                                tint = if (mapType == MapType.HYBRID) palette.primary else palette.onSurfaceCard,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+
+                                    Surface(
+                                        onClick = onNavigateToMap,
+                                        shape = CircleShape,
+                                        color = palette.surfaceCard.copy(alpha = 0.94f),
+                                        border = BorderStroke(1.dp, palette.outline),
+                                        shadowElevation = 4.dp,
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Default.OpenInFull,
+                                                contentDescription = stringResource(R.string.expand_full_map),
+                                                tint = palette.onSurfaceCard,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Rounded Bottom Sheet: Live Route Strip + Driver / My Stop Bento
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                            color = palette.surface,
+                            border = BorderStroke(1.dp, palette.outline),
+                            shadowElevation = 10.dp
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 360.dp)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                // Drag handle pill
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.CenterHorizontally)
+                                        .width(36.dp)
+                                        .height(4.dp)
+                                        .background(palette.outlineStrong, RoundedCornerShape(999.dp))
+                                )
+
+                                if (isLoadingBuses) {
+                                    LoadingCard(message = stringResource(R.string.loading_fleet))
+                                } else if (buses.isEmpty()) {
+                                    EmptyStateCard(
+                                        title = stringResource(R.string.no_active_buses_title),
+                                        description = stringResource(R.string.no_active_buses_desc),
+                                        icon = Icons.Default.DirectionsBus
+                                    )
+                                } else {
+                                    if (swapAlert != null || (activeSwapsForBus.isNotEmpty() && selectedStop == null)) {
+                                        BusSwapAlertBanner(
+                                            swapAlert = swapAlert,
+                                            allSwapsForBus = activeSwapsForBus,
+                                            selectedStop = selectedStop
+                                        )
+                                    }
+                                    if (isHolidayToday) {
+                                        HolidayNoticeCard(todayHolidayName = todayHolidayName)
+                                    }
+
+                                    // Live Route Strip Card
+                                    val tripStops = remember(stops, upcomingStopsEta) {
+                                        if (upcomingStopsEta.size >= 2) upcomingStopsEta.map { it.stop } else stops
+                                    }
+                                    if (tripStops.size >= 2) {
+                                        val stripNodes = remember(tripStops, nextStopEta, selectedStop, upcomingStopsEta) {
+                                            val passedIds = upcomingStopsEta.filter { it.isPassed }.map { it.stop.stopId }.toSet()
+                                            val activeStopId = nextStopEta?.stop?.stopId ?: selectedStop?.stopId
+                                            val indices = linkedSetOf(0)
+                                            val activeIdx = tripStops.indexOfFirst { it.stopId == activeStopId }
+                                            val selectedIdx = tripStops.indexOfFirst { it.stopId == selectedStop?.stopId }
+                                            if (activeIdx in 1 until tripStops.lastIndex) indices.add(activeIdx)
+                                            if (selectedIdx in 1 until tripStops.lastIndex && indices.size < 3) indices.add(selectedIdx)
+                                            if (indices.size < 3 && tripStops.size > 2) indices.add(tripStops.size / 2)
+                                            if (indices.size < 3 && tripStops.size > 3) indices.add((tripStops.size * 2) / 3)
+                                            indices.add(tripStops.lastIndex)
+                                            indices.sorted().take(4).map { idx ->
+                                                val s = tripStops[idx]
+                                                RouteStripNode(
+                                                    orderLabel = s.order.toString().padStart(2, '0'),
+                                                    shortName = s.name.split(" ").firstOrNull()?.take(8) ?: s.name.take(8),
+                                                    isActive = s.stopId == activeStopId || (activeStopId == null && s.stopId == selectedStop?.stopId),
+                                                    isPassed = passedIds.contains(s.stopId)
+                                                )
+                                            }
+                                        }
+                                        val passedCount = upcomingStopsEta.count { it.isPassed }
+                                        val progressFraction = if (tripStops.size > 1 && trackingState == TrackingDisplayState.ACTIVE) {
+                                            (passedCount.toFloat() / (tripStops.size - 1).toFloat()).coerceIn(0.08f, 1f)
+                                        } else {
+                                            0f
+                                        }
+                                        val firstOrder = tripStops.first().order.toString().padStart(2, '0')
+                                        val lastOrder = tripStops.last().order.toString().padStart(2, '0')
+                                        val lastShort = tripStops.last().name.split(" ").firstOrNull()?.take(8) ?: "BITM"
+
+                                        HorizontalRouteStrip(
+                                            routeTitle = "$firstOrder -> $lastOrder $lastShort",
+                                            progressFraction = progressFraction,
+                                            nodes = stripNodes
+                                        )
+                                    }
+
+                                    // 2-Column Driver & My Stop Bento Cards
+                                    DriverInfoCard(
+                                        driverInfo = driverInfo,
+                                        selectedStop = selectedStop
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -502,10 +850,16 @@ fun StudentHomeScreen(
                 2 -> {
                     // TAB 2: BUS PASS
                     if (busPassViewModel != null) {
+                        val stopShortLabel = selectedStop?.let { stop ->
+                            val firstWord = stop.name.split(" ").firstOrNull()?.uppercase() ?: stop.name.uppercase()
+                            "${stop.order.toString().padStart(2, '0')} · $firstWord"
+                        }
                         BusPassScreen(
                             viewModel = busPassViewModel,
                             onNavigateBack = { selectedTab = 0 },
-                            showBackButton = false
+                            showBackButton = false,
+                            busNumberLabel = stringResource(R.string.bus_pass_title_format, formattedBusTitle),
+                            stopShortLabel = stopShortLabel
                         )
                     } else {
                         Column(
@@ -535,7 +889,7 @@ fun StudentHomeScreen(
                 }
 
                 3 -> {
-                    // TAB 3: SCHEDULE & INFO
+                    // TAB 3: SCHEDULE / ROUTE TIMETABLE
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -544,37 +898,55 @@ fun StudentHomeScreen(
                             .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
                         StudentTopHeader(
-                            subtitle = "ROUTE TIMETABLE",
+                            subtitle = stringResource(R.string.route_timetable_subtitle),
                             onNavigateToStaffLogin = onNavigateToStaffLogin,
-                            onLanguageClick = { showLanguageDialog = true }
+                            onLanguageClick = { showLanguageDialog = true },
+                            trailingPillText = formattedBusTitle
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        // Master Timetable PDF Card (College-Wide / All Routes)
-                        MasterSchedulePdfCard(
-                            pdfUrl = operatingSchedule.allRoutesPdfUrl,
-                            pdfName = operatingSchedule.allRoutesPdfName,
+                        // Select Bus & Route (Moved to top of Schedule)
+                        if (buses.isNotEmpty()) {
+                            BusAndStopSelectorCard(
+                                buses = buses,
+                                selectedBus = selectedBus,
+                                route = route,
+                                stops = stops,
+                                selectedStop = selectedStop,
+                                busDropdownOpen = busDropdownOpen,
+                                onBusDropdownOpenChange = { busDropdownOpen = it },
+                                onSelectBus = { bus ->
+                                    viewModel.selectBus(bus)
+                                    busDropdownOpen = false
+                                },
+                                stopDropdownOpen = stopDropdownOpen,
+                                onStopDropdownOpenChange = { stopDropdownOpen = it },
+                                onSelectStop = { stop ->
+                                    viewModel.selectStop(stop)
+                                    stopDropdownOpen = false
+                                }
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                        }
+
+                        // Official Timetable PDF Card (Clean Swiss row, preferring route-specific PDF if available)
+                        val masterPdfUrl = operatingSchedule.allRoutesPdfUrl
+                        val currentRoute = route
+                        val routePdfUrl = currentRoute?.schedulePdfUrl?.takeIf { it.isNotBlank() }
+                        val effectivePdfUrl = routePdfUrl ?: masterPdfUrl?.takeIf { it.isNotBlank() }
+                        val effectivePdfName = if (routePdfUrl != null) currentRoute?.schedulePdfName else operatingSchedule.allRoutesPdfName
+                        OfficialTimetablePdfRow(
+                            pdfUrl = effectivePdfUrl,
+                            pdfName = effectivePdfName,
+                            stopsCount = stops.size,
+                            operatingSchedule = operatingSchedule,
                             onViewPdf = { url, name ->
                                 coroutineScope.launch {
                                     SchedulePdfHelper.openPdf(context, url, name)
                                 }
                             }
                         )
-
-                        // Route-Specific Timetable PDF Card (if route has an individual timetable)
-                        val currentRoute = route
-                        if (currentRoute != null && !currentRoute.schedulePdfUrl.isNullOrBlank()) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            RouteSchedulePdfCard(
-                                route = currentRoute,
-                                onViewPdf = { url, name ->
-                                    coroutineScope.launch {
-                                        SchedulePdfHelper.openPdf(context, url, name)
-                                    }
-                                }
-                            )
-                        }
 
                         // Route Stops Timeline Card
                         if (stops.isNotEmpty()) {
@@ -586,40 +958,340 @@ fun StudentHomeScreen(
                             )
                         }
 
-                        // Campus Announcements Card
-                        if (announcements.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            CampusAnnouncementsBanner(
-                                announcements = announcements,
-                                onAnnouncementClick = { ann ->
-                                    com.college.bustracker.data.repository.AnnouncementPreferences.markAsRead(context, ann.id)
-                                    selectedAnnouncementForDetail = ann
-                                }
-                            )
-                        }
-
                         Spacer(modifier = Modifier.height(12.dp))
 
                         // Automatic Student Transit Backup Card
                         AutomaticStudentTransitBackupCard(
                             viewModel = viewModel,
-                            selectedBus = selectedBus
+                            selectedBus = selectedBus,
+                            onReportIssue = {
+                                feedbackInitialType = com.college.bustracker.data.model.StudentFeedback.TYPE_BUS
+                                feedbackPreselectedBusId = selectedBus?.busId
+                                showFeedbackDialog = true
+                            }
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        // Student Feedback & Transit Reports Card (Schedule tab)
-                        StudentFeedbackCard(
-                            onOpenFeedback = { isApp ->
-                                feedbackInitialType = if (isApp) com.college.bustracker.data.model.StudentFeedback.TYPE_APP else com.college.bustracker.data.model.StudentFeedback.TYPE_BUS
-                                feedbackPreselectedBusId = if (isApp) null else selectedBus?.busId
-                                showFeedbackDialog = true
+                        // Compact Propose Route Stop Row
+                        StudentProposeStopCard(
+                            isCapturing = isCapturingStopLocation,
+                            captureError = stopLocationCaptureError,
+                            submissionMessage = stopSubmissionMessage,
+                            submissionError = stopSubmissionError,
+                            stabilizationDaysLeft = stabilizationDaysLeft,
+                            onProposeClick = {
+                                viewModel.clearStopSubmissionStatus()
+                                stopLocationCaptureError = null
+                                proposedStopName = ""
+                                proposedStopNameError = null
+                                val hasPerm = androidx.core.content.ContextCompat.checkSelfPermission(
+                                    context,
+                                    android.Manifest.permission.ACCESS_FINE_LOCATION
+                                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                if (hasPerm) {
+                                    isCapturingStopLocation = true
+                                    viewModel.captureCurrentStopLocation { success, errorMsg ->
+                                        isCapturingStopLocation = false
+                                        if (!success) {
+                                            stopLocationCaptureError = errorMsg ?: "Failed to capture GPS location"
+                                        }
+                                    }
+                                } else {
+                                    stopLocationPermissionLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                                }
                             }
                         )
                     }
                 }
             }
             }
+        }
+    }
+
+    if (showInfoUpdatesDialog) {
+        val updateManager = remember { com.college.bustracker.update.AppUpdateManager.instance }
+        val availableUpdate by updateManager.availableUpdateInfo.collectAsState()
+        val updateResult by updateManager.updateCheckResult.collectAsState()
+        val installedVersionName = remember { updateManager.getInstalledVersionName(context) }
+        val installedVersionCode = remember { updateManager.getInstalledVersionCode(context) }
+        var isCheckingUpdate by remember { mutableStateOf(false) }
+        var showEtaDisclaimerDialog by remember { mutableStateOf(false) }
+        val isKn = com.college.bustracker.util.LocaleHelper.isKannada()
+
+        val versionStatusLabel = when {
+            availableUpdate != null -> stringResource(
+                R.string.version_status_update_format,
+                installedVersionName,
+                installedVersionCode,
+                availableUpdate!!.versionName
+            )
+            updateResult is com.college.bustracker.update.model.UpdateCheckResult.Error -> stringResource(
+                R.string.version_status_failed_format,
+                installedVersionName,
+                installedVersionCode
+            )
+            else -> stringResource(
+                R.string.version_status_latest_format,
+                installedVersionName,
+                installedVersionCode
+            )
+        }
+
+        Dialog(onDismissRequest = { showInfoUpdatesDialog = false }) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                color = palette.surfaceCard,
+                border = BorderStroke(1.dp, palette.outline),
+                shadowElevation = 16.dp
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp)
+                ) {
+                    // Header
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                                tint = palette.textMuted,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.help_and_support),
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.onSurfaceCard
+                            )
+                        }
+                        Surface(
+                            onClick = { showInfoUpdatesDialog = false },
+                            shape = CircleShape,
+                            color = palette.surfaceSubtle,
+                            border = BorderStroke(1.dp, palette.outline),
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = stringResource(R.string.close),
+                                    tint = palette.onSurfaceCard,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(palette.outline))
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Row 1: FleetX Updates
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.fleetx_updates_title),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.onSurfaceCard
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = versionStatusLabel,
+                                fontFamily = FleetXMonoFamily,
+                                fontSize = 12.sp,
+                                color = if (availableUpdate != null) palette.primary else palette.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        OutlinedButton(
+                            onClick = {
+                                val pending = availableUpdate
+                                if (pending != null) {
+                                    updateManager.promptUpdate(pending)
+                                } else if (!isCheckingUpdate) {
+                                    isCheckingUpdate = true
+                                    coroutineScope.launch {
+                                        updateManager.checkForUpdates(context, isManual = true)
+                                        isCheckingUpdate = false
+                                    }
+                                }
+                            },
+                            enabled = !isCheckingUpdate,
+                            shape = RoundedCornerShape(999.dp),
+                            border = BorderStroke(1.dp, palette.outlineStrong),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.onSurfaceCard),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            modifier = Modifier.height(36.dp)
+                        ) {
+                            if (isCheckingUpdate) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    strokeWidth = 2.dp,
+                                    color = palette.primary
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (availableUpdate != null) stringResource(R.string.action_update) else stringResource(R.string.action_check),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(palette.outline))
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Row 2: ETA Disclaimer
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.eta_disclaimer_title),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.onSurfaceCard
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.eta_disclaimer_subtitle),
+                                fontSize = 12.sp,
+                                color = palette.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        OutlinedButton(
+                            onClick = { showEtaDisclaimerDialog = true },
+                            shape = RoundedCornerShape(999.dp),
+                            border = BorderStroke(1.dp, palette.outlineStrong),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.onSurfaceCard),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            modifier = Modifier.height(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Schedule,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.action_view),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(palette.outline))
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Row 3: Language
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.language_label),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.onSurfaceCard
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = if (isKn) stringResource(R.string.language_kannada_label) else stringResource(R.string.language_english_default),
+                                fontSize = 12.sp,
+                                color = palette.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        OutlinedButton(
+                            onClick = {
+                                showInfoUpdatesDialog = false
+                                showLanguageDialog = true
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            border = BorderStroke(1.dp, palette.outlineStrong),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.onSurfaceCard),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            modifier = Modifier.height(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Translate,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (isKn) "KN" else "EN",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showEtaDisclaimerDialog) {
+            AlertDialog(
+                onDismissRequest = { showEtaDisclaimerDialog = false },
+                containerColor = palette.surfaceCard,
+                title = {
+                    Text(
+                        text = stringResource(R.string.eta_disclaimer_title),
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.onSurfaceCard
+                    )
+                },
+                text = {
+                    Text(
+                        text = stringResource(R.string.eta_disclaimer_body),
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = palette.textMuted
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { showEtaDisclaimerDialog = false }) {
+                        Text(stringResource(R.string.action_got_it), fontWeight = FontWeight.Bold, color = palette.primary)
+                    }
+                }
+            )
         }
     }
 
@@ -1066,92 +1738,96 @@ private fun StudentProposeStopCard(
         modifier = Modifier.fleetXCardMotion(),
         cornerRadius = 18.dp
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .background(palette.primaryTint, CircleShape),
-                        contentAlignment = Alignment.Center
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        Text(
+                            text = stringResource(R.string.propose_route_stop),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = palette.onSurfaceCard
+                        )
+                        if (stabilizationDaysLeft != null) {
+                            SwissMonoPill(
+                                text = "${stabilizationDaysLeft}d",
+                                containerColor = palette.successTint,
+                                contentColor = palette.onSuccessTint
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.propose_stop_short_desc),
+                        fontSize = 12.sp,
+                        color = palette.textMuted
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Button(
+                    onClick = onProposeClick,
+                    enabled = !isCapturing,
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.primary,
+                        contentColor = Color.White
+                    ),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.height(40.dp)
+                ) {
+                    if (isCapturing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("GPS...", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    } else {
                         Icon(
                             imageVector = Icons.Default.AddLocationAlt,
                             contentDescription = null,
-                            tint = palette.primary,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.action_propose), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = stringResource(R.string.propose_route_stop),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        color = palette.onSurfaceCard
-                    )
-                }
-                if (stabilizationDaysLeft != null) {
-                    SwissMonoPill(
-                        text = "OPEN · ${stabilizationDaysLeft}d",
-                        containerColor = palette.successTint,
-                        contentColor = palette.onSuccessTint
-                    )
                 }
             }
-            Text(
-                text = "Notice a new boarding stop? Stand at the stop, capture GPS coordinates, and send it to Admin for review.",
-                fontSize = 12.sp,
-                color = palette.textMuted,
-                lineHeight = 17.sp,
-                modifier = Modifier.padding(vertical = 10.dp)
-            )
+
             if (!captureError.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = captureError,
                     fontSize = 12.sp,
-                    color = palette.error,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    color = palette.error
                 )
             }
             if (!submissionError.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = submissionError,
                     fontSize = 12.sp,
-                    color = palette.error,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    color = palette.error
                 )
             }
             if (!submissionMessage.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = submissionMessage,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = palette.success,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    color = palette.success
                 )
-            }
-            Button(
-                onClick = onProposeClick,
-                enabled = !isCapturing,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fleetXTouchTarget(),
-                shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
-            ) {
-                if (isCapturing) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Capturing GPS...")
-                } else {
-                    Icon(Icons.Default.AddLocationAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.propose_route_stop), fontWeight = FontWeight.Bold)
-                }
             }
         }
     }
@@ -1161,7 +1837,8 @@ private fun StudentProposeStopCard(
 private fun StudentTopHeader(
     subtitle: String = "CAMPUS TRANSIT",
     onNavigateToStaffLogin: () -> Unit,
-    onLanguageClick: () -> Unit
+    onLanguageClick: () -> Unit,
+    trailingPillText: String? = null
 ) {
     val palette = FleetXTheme.colors
     Row(
@@ -1214,34 +1891,43 @@ private fun StudentTopHeader(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SwissThemeToggleButton()
-
-            SwissLanguageChip(onClick = onLanguageClick)
-
-            Button(
-                onClick = onNavigateToStaffLogin,
-                shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (palette.isDark) palette.primary else palette.graphite,
-                    contentColor = Color.White
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                modifier = Modifier.height(38.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Lock,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = Color.White
+            if (!trailingPillText.isNullOrBlank()) {
+                SwissMonoPill(
+                    text = trailingPillText,
+                    containerColor = palette.surfaceCard,
+                    contentColor = palette.onSurfaceCard,
+                    borderColor = palette.outline
                 )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = "Staff",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    softWrap = false
-                )
+            } else {
+                SwissThemeToggleButton()
+
+                SwissLanguageChip(onClick = onLanguageClick)
+
+                Button(
+                    onClick = onNavigateToStaffLogin,
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (palette.isDark) palette.primary else palette.graphite,
+                        contentColor = Color.White
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.height(38.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = Color.White
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "Staff",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
     }
@@ -1303,6 +1989,96 @@ private fun QuickTimetablePdfBanner(
                 tint = Color(0xFF1D4ED8),
                 modifier = Modifier.size(18.dp)
             )
+        }
+    }
+}
+
+@Composable
+private fun OfficialTimetablePdfRow(
+    pdfUrl: String?,
+    pdfName: String?,
+    stopsCount: Int,
+    operatingSchedule: com.college.bustracker.data.model.RouteSchedule,
+    onViewPdf: (url: String, name: String?) -> Unit
+) {
+    val palette = FleetXTheme.colors
+    val scheduleHours = remember(operatingSchedule) {
+        when {
+            operatingSchedule.morning.enabled && operatingSchedule.evening.enabled ->
+                "${operatingSchedule.morning.startTime} – ${operatingSchedule.evening.endTime}"
+            operatingSchedule.morning.enabled ->
+                "${operatingSchedule.morning.startTime} – ${operatingSchedule.morning.endTime}"
+            operatingSchedule.evening.enabled ->
+                "${operatingSchedule.evening.startTime} – ${operatingSchedule.evening.endTime}"
+            else -> null
+        }
+    }
+    val stopsBadge = stringResource(R.string.stops_count_badge, stopsCount.coerceAtLeast(1))
+    val subtitleText = if (!pdfUrl.isNullOrBlank()) {
+        if (scheduleHours != null) "$scheduleHours · $stopsBadge" else (pdfName?.takeIf { it.isNotBlank() } ?: stopsBadge)
+    } else {
+        stringResource(R.string.no_master_timetable_available)
+    }
+    SwissCard(
+        modifier = Modifier.fleetXCardMotion(),
+        cornerRadius = 18.dp,
+        onClick = if (!pdfUrl.isNullOrBlank()) {
+            { onViewPdf(pdfUrl, pdfName) }
+        } else null
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(palette.primary, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PictureAsPdf,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = stringResource(R.string.official_timetable_pdf),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.onSurfaceCard,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = subtitleText,
+                        fontFamily = FleetXMonoFamily,
+                        fontSize = 11.sp,
+                        color = palette.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (!pdfUrl.isNullOrBlank()) {
+                Icon(
+                    imageVector = Icons.Default.OpenInNew,
+                    contentDescription = stringResource(R.string.open_pdf_desc),
+                    tint = palette.textMuted,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }
@@ -2011,10 +2787,44 @@ private fun RouteStopsTimelineCard(
                     icon = Icons.Default.LocationOn,
                     modifier = Modifier.weight(1f)
                 )
-                SwissMonoPill(
-                    text = "${stops.size.toString().padStart(2, '0')} STOPS",
-                    containerColor = palette.surfaceSubtle,
-                    contentColor = palette.onSurfaceSubtle
+                var isEvening by remember {
+                    mutableStateOf(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) >= 12)
+                }
+                val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner) {
+                    val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                        if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                            isEvening = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) >= 12
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        val cal = java.util.Calendar.getInstance()
+                        isEvening = cal.get(java.util.Calendar.HOUR_OF_DAY) >= 12
+                        val target = (cal.clone() as java.util.Calendar).apply {
+                            if (get(java.util.Calendar.HOUR_OF_DAY) >= 12) {
+                                add(java.util.Calendar.DAY_OF_YEAR, 1)
+                                set(java.util.Calendar.HOUR_OF_DAY, 0)
+                            } else {
+                                set(java.util.Calendar.HOUR_OF_DAY, 12)
+                            }
+                            set(java.util.Calendar.MINUTE, 0)
+                            set(java.util.Calendar.SECOND, 1)
+                            set(java.util.Calendar.MILLISECOND, 0)
+                        }
+                        val delayMs = (target.timeInMillis - cal.timeInMillis).coerceAtLeast(1_000L)
+                        kotlinx.coroutines.delay(delayMs)
+                    }
+                }
+                Text(
+                    text = if (isEvening) stringResource(R.string.period_evening) else stringResource(R.string.period_morning),
+                    fontFamily = FleetXMonoFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.textMuted
                 )
             }
 
@@ -2048,7 +2858,7 @@ private fun RouteStopsTimelineCard(
                             .background(
                                 when {
                                     isSelectedBoardingStop -> palette.primary
-                                    isFinalStop -> palette.graphite
+                                    isFinalStop -> palette.primary
                                     else -> palette.surfaceSubtle
                                 },
                                 CircleShape
@@ -2116,7 +2926,8 @@ private fun RouteStopsTimelineCard(
 @Composable
 private fun AutomaticStudentTransitBackupCard(
     viewModel: StudentViewModel,
-    selectedBus: com.college.bustracker.data.model.Bus?
+    selectedBus: com.college.bustracker.data.model.Bus?,
+    onReportIssue: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val isAutoEnabled by viewModel.isAutoSharingEnabled.collectAsState()
@@ -2333,6 +3144,30 @@ private fun AutomaticStudentTransitBackupCard(
                     ) {
                         Text(stringResource(R.string.stop_sharing), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                     }
+                }
+            }
+
+            if (onReportIssue != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = onReportIssue,
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, palette.outlineStrong),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.onSurfaceCard)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Feedback,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = palette.textMuted
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.report_issue_or_feedback),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }

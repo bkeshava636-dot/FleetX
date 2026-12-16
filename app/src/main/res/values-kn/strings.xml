@@ -704,4 +704,62 @@
     <string name="badge_important">ಮುಖ್ಯ</string>
     <string name="badge_general">ಸಾಮಾನ್ಯ</string>
     <string name="badge_driver">ಚಾಲಕರು</string>
+
+    <!-- Live Transit & Lock Screen Notifications -->
+    <string name="channel_live_transit_name">ಲೈವ್ ಬಸ್ ಸ್ಟ್ರಿಪ್ ಮತ್ತು ಲಾಕ್ ಸ್ಕ್ರೀನ್</string>
+    <string name="channel_live_transit_desc">ನಿಮ್ಮ ಬಸ್ ಚಾಲನೆಯಲ್ಲಿರುವಾಗ ಲೈವ್ ETA, ಮಾರ್ಗದ ಪ್ರಗತಿ ಮತ್ತು ಲಾಕ್ ಸ್ಕ್ರೀನ್ ಕಾರ್ಡ್</string>
+    <string name="notif_live_badge">ಲೈವ್</string>
+    <string name="notif_your_stop">ನಿಮ್ಮ ನಿಲ್ದಾಣ</string>
+    <string name="notif_view_on_map">ಮ್ಯಾಪ್‌ನಲ್ಲಿ ನೋಡಿ</string>
+    <string name="notif_stop_tracking">ಟ್ರ್ಯಾಕಿಂಗ್ ನಿಲ್ಲಿಸಿ</string>
+    <string name="notif_bus_started_headline">ಬಸ್ ಹೊರಟಿದೆ · ಲೈವ್</string>
+    <string name="notif_arriving_in_min">%1$d ನಿಮಿಷದಲ್ಲಿ ಬರುತ್ತದೆ</string>
+    <string name="notif_arriving_now">ಈಗ ಬರುತ್ತಿದೆ</string>
+    <string name="notif_next_stop_format">ಮುಂದಿನದು: %1$s</string>
+    <string name="notif_stops_away_format">%1$d ನಿಲ್ದಾಣ ದೂರ · ಮುಂದಿನದು: %2$s</string>
+    <string name="notif_last_updated_format">ಕೊನೆಯ ಅಪ್‌ಡೇಟ್ %1$s</string>
+    <string name="notif_five_min_title">🚌 %1$s %2$d ನಿಮಿಷಗಳಲ್ಲಿ ಬರುತ್ತಿದೆ</string>
+    <string name="notif_five_min_body">%1$s ನಿಲ್ದಾಣದಲ್ಲಿ ಸಿದ್ಧರಾಗಿ (%2$s)</string>
+    <string name="notif_bus_started_alert_title">🚌 %1$s ಹೊರಟಿದೆ</string>
+    <string name="notif_bus_started_alert_body">%1$s ಈಗ ಲೈವ್ ಆಗಿದೆ. ಮ್ಯಾಪ್ ಮತ್ತು ಲಾಕ್ ಸ್ಕ್ರೀನ್‌ನಲ್ಲಿ ಟ್ರ್ಯಾಕ್ ಮಾಡಲು ಟ್ಯಾಪ್ ಮಾಡಿ.</string>
+
+    <!-- Student Redesigned UI Controls & Help Dialog -->
+    <string name="live_map_subtitle">ಲೈವ್ ಮ್ಯಾಪ್</string>
+    <string name="route_timetable_subtitle">ಮಾರ್ಗ ವೇಳಾಪಟ್ಟಿ</string>
+    <string name="staff_btn">ಸಿಬ್ಬಂದಿ</string>
+    <string name="help_and_support">ಸಹಾಯ ಮತ್ತು ಬೆಂಬಲ</string>
+    <string name="fleetx_updates_title">FleetX ಅಪ್‌ಡೇಟ್‌ಗಳು</string>
+    <string name="eta_disclaimer_title">ETA ಹಕ್ಕುತ್ಯಾಗ</string>
+    <string name="eta_disclaimer_subtitle">ಲೈವ್ GPS ಮತ್ತು ಟ್ರಾಫಿಕ್ ಅಂದಾಜು ಸೂಚನೆ</string>
+    <string name="eta_disclaimer_body">ಆಗಮನದ ಸಮಯವು ಬಸ್‌ನ ಲೈವ್ GPS ಟೆಲಿಮೆಟ್ರಿ, ದೂರ ಮತ್ತು ವೇಗವನ್ನು ಆಧರಿಸಿದ ಅಂದಾಜಾಗಿದೆ. ಟ್ರಾಫಿಕ್, ಹವಾಮಾನ ಅಥವಾ ನೆಟ್‌ವರ್ಕ್ ವಿಳಂಬದಿಂದಾಗಿ ನಿಜವಾದ ಸಮಯ ಬದಲಾಗಬಹುದು. ದಯವಿಟ್ಟು ಕೆಲವು ನಿಮಿಷ ಮುಂಚಿತವಾಗಿ ನಿಲ್ದಾಣಕ್ಕೆ ತಲುಪಿ.</string>
+    <string name="language_label">ಭಾಷೆ</string>
+    <string name="language_english_default">English (ಡೀಫಾಲ್ಟ್)</string>
+    <string name="language_kannada_label">ಕನ್ನಡ (Kannada)</string>
+    <string name="action_check">ಪರಿಶೀಲಿಸಿ</string>
+    <string name="action_update">ಅಪ್‌ಡೇಟ್</string>
+    <string name="action_view">ನೋಡಿ</string>
+    <string name="action_got_it">ಸರಿ</string>
+    <string name="action_propose">ಪ್ರಸ್ತಾಪಿಸಿ</string>
+    <string name="propose_stop_short_desc">ನಿರ್ವಾಹಕರಿಗೆ GPS ನಿರ್ದೇಶಾಂಕಗಳನ್ನು ಕಳುಹಿಸಿ</string>
+    <string name="official_timetable_pdf">ಅಧಿಕೃತ ವೇಳಾಪಟ್ಟಿ PDF</string>
+    <string name="stops_count_badge">%1$d ನಿಲ್ದಾಣಗಳು</string>
+    <string name="report_issue_or_feedback">ಸಮಸ್ಯೆ ಅಥವಾ ಪ್ರತಿಕ್ರಿಯೆ ವರದಿ ಮಾಡಿ</string>
+    <string name="recenter_map">ಮತ್ತೆ ಕೇಂದ್ರೀಕರಿಸಿ</string>
+    <string name="map_layer_toggle">ಮ್ಯಾಪ್ ಪದರ</string>
+    <string name="expand_full_map">ಪೂರ್ಣ ಮ್ಯಾಪ್</string>
+    <string name="pass_stop_caption">ನಿಲ್ದಾಣ</string>
+    <string name="updates_and_info">ಅಪ್‌ಡೇಟ್‌ಗಳು ಮತ್ತು ಮಾಹಿತಿ</string>
+    <string name="open_pdf_desc">PDF ತೆರೆಯಿರಿ</string>
+    <string name="period_morning">ಬೆಳಿಗ್ಗೆ</string>
+    <string name="period_evening">ಸಂಜೆ</string>
+    <string name="bus_pass_title_format">%1$s ಪಾಸ್</string>
+    <string name="status_pill_holiday">%1$s · ರಜೆ</string>
+    <string name="status_pill_eta_min">%1$s · %2$d ನಿಮಿಷ</string>
+    <string name="status_pill_live">%1$s · ಲೈವ್</string>
+    <string name="status_pill_gps_wait">%1$s · GPS ಕಾಯುತ್ತಿದೆ</string>
+    <string name="status_pill_stale">%1$s · ಹಳೆಯದು</string>
+    <string name="status_pill_off_duty">%1$s · ಸೇವೆಯಿಂದ ಹೊರಗೆ</string>
+    <string name="version_status_update_format">v%1$s (%2$d) · ಅಪ್‌ಡೇಟ್ v%3$s</string>
+    <string name="version_status_failed_format">v%1$s (%2$d) · ಪರಿಶೀಲನೆ ವಿಫಲವಾಗಿದೆ</string>
+    <string name="version_status_latest_format">v%1$s (%2$d) · ಇತ್ತೀಚಿನದು</string>
 </resources>

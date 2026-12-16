@@ -181,6 +181,17 @@ class StudentViewModel : ViewModel() {
     private val _openAnnouncementEvent = MutableStateFlow<String?>(null)
     val openAnnouncementEvent: StateFlow<String?> = _openAnnouncementEvent.asStateFlow()
 
+    private val _pendingNavigationRoute = MutableStateFlow<String?>(null)
+    val pendingNavigationRoute: StateFlow<String?> = _pendingNavigationRoute.asStateFlow()
+
+    fun requestNavigateToRoute(route: String) {
+        _pendingNavigationRoute.value = route
+    }
+
+    fun clearPendingNavigationRoute() {
+        _pendingNavigationRoute.value = null
+    }
+
     private val _lastUpdateText = MutableStateFlow("Never")
     val lastUpdateText: StateFlow<String> = _lastUpdateText.asStateFlow()
 
@@ -559,7 +570,17 @@ class StudentViewModel : ViewModel() {
         val targetRouteId = _currentRoute.value?.routeId ?: ""
 
         routeRoadJob = viewModelScope.launch {
-            // 1. Check for real optimized travel route recorded from how the bus actually travels
+            val mappedStopsCount = stops.count { it.hasCoordinates }
+            if (mappedStopsCount >= 2) {
+                // Always prefer the clean road-snapped stop baseline when >= 2 stops are mapped
+                // so noisy/spiked legacy travel paths never disrupt the route line.
+                val result = RoadRoutingEngine.getRouteRoadPath(stops)
+                _routeRoadPolyline.value = result.points
+                updateEtaCalculation(_liveLocation.value, force = true)
+                return@launch
+            }
+
+            // Fallback to recorded travel path only when route stops lack >= 2 mapped coordinates
             val cachedTravelPath = if (targetBusId.isNotBlank()) {
                 trackingRepo.getCachedTravelPath(targetBusId, targetRouteId)
             } else null
@@ -570,7 +591,6 @@ class StudentViewModel : ViewModel() {
                 return@launch
             }
 
-            // 2. Fallback to road-snapped stop baseline if no travel history is available yet
             val result = RoadRoutingEngine.getRouteRoadPath(stops)
             _routeRoadPolyline.value = result.points
             updateEtaCalculation(_liveLocation.value, force = true)
@@ -654,7 +674,20 @@ class StudentViewModel : ViewModel() {
                         } else {
                             loc.getDisplayState(serverNow, isWithinOperatingWindow = true)
                         }
+                        val prevDisplayState = _trackingState.value
                         _trackingState.value = displayState
+                        val busObj = _selectedBus.value
+                        val routeObj = _currentRoute.value
+                        if (displayState == TrackingDisplayState.ACTIVE && prevDisplayState != TrackingDisplayState.ACTIVE && busObj != null) {
+                            com.college.bustracker.util.LiveBusNotificationManager.maybeNotifyBusStarted(
+                                context = app.applicationContext,
+                                busId = busObj.busId,
+                                busNumber = busObj.busNumber,
+                                routeName = routeObj?.name ?: ""
+                            )
+                        } else if (displayState == TrackingDisplayState.INACTIVE && prevDisplayState != TrackingDisplayState.INACTIVE) {
+                            com.college.bustracker.util.LiveBusNotificationManager.cancelLiveStrip(app.applicationContext)
+                        }
                         _lastUpdateText.value = if (!isOperating || displayState == TrackingDisplayState.INACTIVE) {
                             ""
                         } else if (loc.lastUpdated > 0L) {
@@ -893,6 +926,73 @@ class StudentViewModel : ViewModel() {
         val nextIdx = result.nextStopEta?.let { n -> stops.indexOfFirst { it.stopId == n.stop.stopId } } ?: -1
         if (nextIdx > 0) {
             previousPassedStopIndex = max(previousPassedStopIndex, nextIdx - 1)
+        }
+
+        // Update Live Transit Strip & Lock Screen Notification + 5-min Pre-Arrival Reminder
+        val busObj = _selectedBus.value
+        val routeObj = _currentRoute.value
+        val userSelectedStop = _selectedStop.value
+        if (trackingState == TrackingDisplayState.ACTIVE && busObj != null) {
+            val swap = _activeSwapForStudent.value
+            val effectiveBusLabel = if (swap != null && swap.replacementBusId.isNotBlank()) {
+                val rep = swap.replacementBusId.trim()
+                if (rep.startsWith("bus", ignoreCase = true)) rep.uppercase() else "BUS ${rep.uppercase()}"
+            } else {
+                busObj.busNumber.ifBlank { busObj.busId }.uppercase()
+            }
+
+            val selectedStopEta = userSelectedStop?.let { target ->
+                result.upcomingStops.find { it.stop.stopId == target.stopId }
+            }
+
+            if (userSelectedStop != null && selectedStopEta != null) {
+                com.college.bustracker.util.LiveBusNotificationManager.maybeNotifyFiveMinArrival(
+                    context = app.applicationContext,
+                    busId = busObj.busId,
+                    busNumber = effectiveBusLabel,
+                    stopId = userSelectedStop.stopId,
+                    stopName = userSelectedStop.name,
+                    etaMinutes = selectedStopEta.etaMinutes,
+                    isPassed = selectedStopEta.isPassed,
+                    distanceFormatted = selectedStopEta.distanceFormatted
+                )
+            }
+
+            val targetEta = selectedStopEta?.takeIf { !it.isPassed } ?: result.nextStopEta
+            val passedCount = result.upcomingStops.count { it.isPassed }
+            val userStopIdx = userSelectedStop?.let { s -> stops.indexOfFirst { it.stopId == s.stopId } } ?: -1
+            val stopsAway = if (userStopIdx >= 0 && passedCount <= userStopIdx) {
+                (userStopIdx - passedCount).coerceAtLeast(0)
+            } else if (nextIdx >= 0) {
+                (nextIdx - passedCount).coerceAtLeast(0)
+            } else {
+                0
+            }
+
+            val progressPercent = com.college.bustracker.util.LiveBusNotificationManager.computeRouteProgressPercent(
+                passedCount = passedCount,
+                totalStops = stops.size
+            )
+            com.college.bustracker.util.LiveBusNotificationManager.showOrUpdateLiveStrip(
+                context = app.applicationContext,
+                data = com.college.bustracker.util.LiveBusStripData(
+                    busId = busObj.busId,
+                    busLabel = effectiveBusLabel,
+                    routeName = routeObj?.name ?: effectiveBusLabel,
+                    etaMinutes = targetEta?.etaMinutes,
+                    isArrived = result.status == EtaStatus.ARRIVED_FINAL_STOP,
+                    nextStopName = result.nextStopEta?.stop?.name ?: userSelectedStop?.name ?: "",
+                    stopsAway = stopsAway,
+                    startStopName = stops.firstOrNull()?.name ?: "Start",
+                    userStopName = userSelectedStop?.name,
+                    endStopName = stops.lastOrNull()?.name ?: "Campus",
+                    progressPercent = progressPercent,
+                    lastUpdatedLabel = _lastUpdateText.value.ifBlank { "just now" },
+                    distanceLabel = targetEta?.distanceFormatted ?: ""
+                )
+            )
+        } else if (trackingState == TrackingDisplayState.INACTIVE) {
+            com.college.bustracker.util.LiveBusNotificationManager.cancelLiveStrip(app.applicationContext)
         }
 
         android.util.Log.d(

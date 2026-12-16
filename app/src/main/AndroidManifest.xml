@@ -116,6 +116,15 @@
             </intent-filter>
         </receiver>
 
+        <!-- Notification Action Receiver (Stop Tracking from Live Transit Strip) -->
+        <receiver
+            android:name=".service.LiveBusNotificationReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.college.bustracker.ACTION_STOP_LIVE_NOTIFICATION" />
+            </intent-filter>
+        </receiver>
+
         <!-- FileProvider for exporting diagnostic reports securely -->
         <provider
             android:name="androidx.core.content.FileProvider"

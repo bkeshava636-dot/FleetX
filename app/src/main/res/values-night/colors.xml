@@ -1,0 +1,15 @@
+<resources>
+    <!-- Stitch Live Notification Tokens (Dark) -->
+    <color name="notif_card_bg">#111C30</color>
+    <color name="notif_primary">#2864EA</color>
+    <color name="notif_primary_tint">#172554</color>
+    <color name="notif_on_primary_tint">#93C5FD</color>
+    <color name="notif_text_primary">#F1F5FF</color>
+    <color name="notif_text_muted">#94A3B8</color>
+    <color name="notif_text_subtle">#64748B</color>
+    <color name="notif_outline">#26334B</color>
+    <color name="notif_subtle_bg">#1A2742</color>
+    <color name="notif_success">#22C55E</color>
+    <color name="notif_success_tint">#052E16</color>
+    <color name="notif_on_success_tint">#86EFAC</color>
+</resources>

@@ -8,4 +8,18 @@
     <color name="status_orange">#E37400</color>
     <color name="status_red">#D93025</color>
     <color name="ic_launcher_background">#FAF3E8</color>
+
+    <!-- Stitch Live Notification Tokens (Light) -->
+    <color name="notif_card_bg">#FFFFFF</color>
+    <color name="notif_primary">#155EEF</color>
+    <color name="notif_primary_tint">#EAF2FF</color>
+    <color name="notif_on_primary_tint">#1E40AF</color>
+    <color name="notif_text_primary">#14213D</color>
+    <color name="notif_text_muted">#475569</color>
+    <color name="notif_text_subtle">#64748B</color>
+    <color name="notif_outline">#DFE1F4</color>
+    <color name="notif_subtle_bg">#F1F5F9</color>
+    <color name="notif_success">#15803D</color>
+    <color name="notif_success_tint">#DCFCE7</color>
+    <color name="notif_on_success_tint">#166534</color>
 </resources>

@@ -76,6 +76,18 @@ fun AppNavHost(
         }
     }
 
+    val pendingNavigationRoute by studentViewModel.pendingNavigationRoute.collectAsState()
+    LaunchedEffect(pendingNavigationRoute) {
+        val target = pendingNavigationRoute
+        if (target == Screen.StudentMap.route) {
+            val currentRoute = navController.currentBackStackEntry?.destination?.route
+            if (currentRoute != Screen.StudentMap.route) {
+                navController.navigate(Screen.StudentMap.route)
+            }
+            studentViewModel.clearPendingNavigationRoute()
+        }
+    }
+
     val enterEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     val exitEasing = CubicBezierEasing(0.3f, 0f, 1f, 1f)
 

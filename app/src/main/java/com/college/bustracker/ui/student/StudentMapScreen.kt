@@ -831,7 +831,7 @@ fun StudentMapScreen(
 }
 }
 
-private object BusMarkerIconCache {
+internal object BusMarkerIconCache {
     private val cache = mutableMapOf<String, BitmapDescriptor>()
 
     fun getIcon(context: android.content.Context, state: TrackingDisplayState, isMoving: Boolean): BitmapDescriptor {
@@ -950,7 +950,7 @@ private object BusMarkerIconCache {
     }
 }
 
-private object StopMarkerIconCache {
+internal object StopMarkerIconCache {
     private val cache = mutableMapOf<String, BitmapDescriptor>()
 
     enum class StopState {

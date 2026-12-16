@@ -26,6 +26,7 @@ class CollegeBusApp : Application() {
         const val TRACKING_CHANNEL_ID = "tracking_service_channel"
         const val ALERTS_CHANNEL_ID = "bus_alerts_channel"
         const val ANNOUNCEMENTS_CHANNEL_ID = "announcements_channel"
+        const val LIVE_TRANSIT_CHANNEL_ID = "live_transit_strip_channel"
 
         lateinit var instance: CollegeBusApp
             private set
@@ -293,9 +294,23 @@ class CollegeBusApp : Application() {
                 enableVibration(true)
             }
 
+            // Ongoing live bus strip & lock screen card (silent updates, visible on lock screen)
+            val liveTransitChannel = NotificationChannel(
+                LIVE_TRANSIT_CHANNEL_ID,
+                getString(R.string.channel_live_transit_name),
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = getString(R.string.channel_live_transit_desc)
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+            }
+
             notificationManager.createNotificationChannel(trackingChannel)
             notificationManager.createNotificationChannel(alertsChannel)
             notificationManager.createNotificationChannel(announcementsChannel)
+            notificationManager.createNotificationChannel(liveTransitChannel)
         }
     }
 }

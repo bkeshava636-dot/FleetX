@@ -34,7 +34,16 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Badge
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CropFree
 import androidx.compose.material.icons.filled.Delete
@@ -107,7 +116,9 @@ import java.util.Locale
 fun BusPassScreen(
     viewModel: BusPassViewModel,
     onNavigateBack: () -> Unit,
-    showBackButton: Boolean = true
+    showBackButton: Boolean = true,
+    busNumberLabel: String? = null,
+    stopShortLabel: String? = null
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
@@ -135,7 +146,9 @@ fun BusPassScreen(
                 onAttachReceipt = { uri -> viewModel.attachFeeReceipt(context, uri) },
                 onDeleteReceipt = { viewModel.deleteFeeReceipt() },
                 onNavigateBack = onNavigateBack,
-                showBackButton = showBackButton
+                showBackButton = showBackButton,
+                busNumberLabel = busNumberLabel,
+                stopShortLabel = stopShortLabel
             )
         }
 
@@ -288,7 +301,9 @@ private fun BusPassIdleContent(
     onAttachReceipt: (android.net.Uri) -> Unit,
     onDeleteReceipt: () -> Unit,
     onNavigateBack: () -> Unit,
-    showBackButton: Boolean = true
+    showBackButton: Boolean = true,
+    busNumberLabel: String? = null,
+    stopShortLabel: String? = null
 ) {
     val savedPass = uiState.savedPass
     val context = LocalContext.current
@@ -345,7 +360,7 @@ private fun BusPassIdleContent(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Badge,
+                                        imageVector = Icons.Default.QrCodeScanner,
                                         contentDescription = null,
                                         tint = Color.White,
                                         modifier = Modifier.size(20.dp)
@@ -864,17 +879,37 @@ private fun BusPassIdleContent(
                                     )
                                     Spacer(modifier = Modifier.height(3.dp))
                                     Text(
-                                        text = stringResource(R.string.my_bus_pass),
+                                        text = busNumberLabel ?: stringResource(R.string.my_bus_pass),
                                         fontSize = 20.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = palette.onGraphite
                                     )
                                 }
-                                SwissMonoPill(
-                                    text = stringResource(R.string.pass_status_not_scanned),
-                                    containerColor = palette.onGraphite.copy(alpha = 0.14f),
-                                    contentColor = palette.onGraphite
-                                )
+                                if (!stopShortLabel.isNullOrBlank()) {
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(
+                                            text = stringResource(R.string.pass_stop_caption),
+                                            fontFamily = FleetXMonoFamily,
+                                            fontSize = 10.sp,
+                                            color = palette.onGraphite.copy(alpha = 0.65f),
+                                            letterSpacing = 0.6.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(3.dp))
+                                        Text(
+                                            text = stopShortLabel,
+                                            fontFamily = FleetXMonoFamily,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.onGraphite
+                                        )
+                                    }
+                                } else {
+                                    SwissMonoPill(
+                                        text = stringResource(R.string.pass_status_not_scanned),
+                                        containerColor = palette.onGraphite.copy(alpha = 0.14f),
+                                        contentColor = palette.onGraphite
+                                    )
+                                }
                             }
                         }
 
@@ -885,44 +920,24 @@ private fun BusPassIdleContent(
                         )
 
                         Column(
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp),
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(76.dp)
-                                    .background(palette.primaryTint, CircleShape),
+                                    .fillMaxWidth()
+                                    .height(190.dp)
+                                    .background(Color(0xFFF1F6FF), RoundedCornerShape(16.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Badge,
-                                    contentDescription = null,
-                                    tint = palette.primary,
-                                    modifier = Modifier.size(38.dp)
+                                SmartTransitIdIllustration(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(18.dp)
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            Text(
-                                text = stringResource(R.string.add_pass_title),
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.onSurfaceCard,
-                                textAlign = TextAlign.Center
-                            )
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            Text(
-                                text = stringResource(R.string.add_pass_desc),
-                                fontSize = 13.sp,
-                                color = palette.textMuted,
-                                textAlign = TextAlign.Center,
-                                lineHeight = 20.sp
-                            )
-
-                            Spacer(modifier = Modifier.height(22.dp))
+                            Spacer(modifier = Modifier.height(20.dp))
 
                             Button(
                                 onClick = onStartScan,
@@ -933,7 +948,7 @@ private fun BusPassIdleContent(
                                 colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
                                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)
                             ) {
-                                Icon(imageVector = Icons.Default.AddAPhoto, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Icon(imageVector = Icons.Default.QrCodeScanner, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(stringResource(R.string.scan_pass_now), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
                             }
@@ -1093,6 +1108,93 @@ private fun FrontScanConfirmedPrompt(
                     Text(stringResource(R.string.cancel), color = Color(0xFFEF4444))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SmartTransitIdIllustration(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val cardW = size.width * 0.62f
+        val cardH = cardW * 0.64f
+        val left = cx - cardW / 2f
+        val top = cy - cardH / 2f
+
+        // Subtle shadow beneath tilted card
+        drawRoundRect(
+            color = Color(0x22155EEF),
+            topLeft = Offset(cx - cardW * 0.38f, cy + cardH * 0.56f),
+            size = Size(cardW * 0.76f, 10.dp.toPx()),
+            cornerRadius = CornerRadius(999f, 999f)
+        )
+
+        rotate(degrees = 14f, pivot = Offset(cx, cy)) {
+            // Card outer dark navy border
+            drawRoundRect(
+                color = Color(0xFF0F172A),
+                topLeft = Offset(left - 2.dp.toPx(), top - 2.dp.toPx()),
+                size = Size(cardW + 4.dp.toPx(), cardH + 4.dp.toPx()),
+                cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx())
+            )
+            // Main blue gradient card body
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFF3B82F6), Color(0xFF155EEF), Color(0xFF1E3A8A)),
+                    start = Offset(left, top),
+                    end = Offset(left + cardW, top + cardH)
+                ),
+                topLeft = Offset(left, top),
+                size = Size(cardW, cardH),
+                cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx())
+            )
+            // Top dark magnetic stripe
+            drawRect(
+                color = Color(0xFF0B132B),
+                topLeft = Offset(left, top + cardH * 0.14f),
+                size = Size(cardW, cardH * 0.12f)
+            )
+            // Avatar circle on left
+            val avatarR = cardH * 0.17f
+            val avatarCenter = Offset(left + cardW * 0.22f, top + cardH * 0.48f)
+            drawCircle(
+                color = Color.White,
+                radius = avatarR,
+                center = avatarCenter
+            )
+            drawCircle(
+                color = Color(0xFF0F172A),
+                radius = avatarR * 0.35f,
+                center = Offset(avatarCenter.x, avatarCenter.y - avatarR * 0.15f)
+            )
+            // Contactless NFC waves on right
+            val waveCenter = Offset(left + cardW * 0.80f, top + cardH * 0.48f)
+            for (i in 1..3) {
+                val r = i * 5.dp.toPx()
+                drawArc(
+                    color = Color.White.copy(alpha = 0.85f),
+                    startAngle = -40f,
+                    sweepAngle = 80f,
+                    useCenter = false,
+                    topLeft = Offset(waveCenter.x - r, waveCenter.y - r),
+                    size = Size(r * 2f, r * 2f),
+                    style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+            // ID badge circle bottom-left
+            drawCircle(
+                color = Color.White.copy(alpha = 0.9f),
+                radius = cardH * 0.09f,
+                center = Offset(left + cardW * 0.16f, top + cardH * 0.78f)
+            )
+            // Bus silhouette bottom center-right
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.9f),
+                topLeft = Offset(left + cardW * 0.42f, top + cardH * 0.72f),
+                size = Size(cardW * 0.22f, cardH * 0.14f),
+                cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+            )
         }
     }
 }
