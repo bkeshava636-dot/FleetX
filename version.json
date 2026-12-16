@@ -1,8 +1,8 @@
 {
-  "versionCode": 10052,
-  "versionName": "1.0.52",
-  "downloadUrl": "https://github.com/bkeshava636-dot/FleetX/releases/download/v1.0.52/FleetX-v1.0.52.apk",
-  "sha256": "768037cd17f176ab78df72fdbb6a9bde5ce4cda8b03f4b1662fe77f0b5c9ac4b",
-  "releaseNotes": "\u2022 Complete FleetX Swiss Transit & Admin Mobile UI/UX redesign and CodeRabbit fixes (v1.0.52)",
-  "publishedAt": "2026-12-13T12:01:13Z"
+  "versionCode": 10053,
+  "versionName": "1.0.53",
+  "downloadUrl": "https://github.com/bkeshava636-dot/FleetX/releases/download/v1.0.53/FleetX-v1.0.53.apk",
+  "sha256": "5d6a8e3a31c2779a67b5660dfe966691b63fcb494bfa4b659b5c442cf0e9797c",
+  "releaseNotes": "\u2022 Student Track/Pass/Schedule UI, live notifications, and route polyline fix (v1.0.53)",
+  "publishedAt": "2026-12-16T18:29:29Z"
 }
