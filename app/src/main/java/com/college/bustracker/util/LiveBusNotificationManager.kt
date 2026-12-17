@@ -44,7 +44,8 @@ data class LiveBusStripData(
     val progressPercent: Int,
     val lastUpdatedLabel: String,
     val distanceLabel: String,
-    val userStopFraction: Float = 0.5f
+    val userStopFraction: Float = 0.5f,
+    val statusHeadlineOverride: String? = null
 )
 
 object LiveBusNotificationManager {
@@ -118,19 +119,19 @@ object LiveBusNotificationManager {
         body: String
     ) {
         if (!hasNotificationPermission(context)) return
+        val effectiveBusId = busId.ifBlank { busNumber }.trim()
+        if (effectiveBusId.isBlank()) return
         val todayIso = KolkataTimeFormatter.getTodayIso()
-        val tripKey = buildTripKey(busId.ifBlank { busNumber }, todayIso)
+        val tripKey = buildTripKey(effectiveBusId, todayIso)
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_LAST_STARTED_TRIP, tripKey).apply()
 
-        postBusStartedAlert(context, busId, busNumber, title, body)
-
         if (shouldShowLiveStrip(tripKey, prefs.getString(KEY_MUTED_TRIP_KEY, null))) {
-            val label = formatBusPill(busNumber.ifBlank { busId })
+            val label = formatBusPill(busNumber.ifBlank { effectiveBusId })
             showOrUpdateLiveStrip(
                 context = context,
                 data = LiveBusStripData(
-                    busId = busId,
+                    busId = effectiveBusId,
                     busLabel = label,
                     routeName = routeName.ifBlank { label },
                     etaMinutes = null,
@@ -141,10 +142,12 @@ object LiveBusNotificationManager {
                     endStopName = "",
                     progressPercent = 12,
                     lastUpdatedLabel = "just now",
-                    distanceLabel = ""
-                )
+                    distanceLabel = "",
+                    statusHeadlineOverride = title.ifBlank { body }.takeIf { it.isNotBlank() }
+                ),
+                onlyAlertOnce = false
             )
-            StudentLiveStripService.start(context, busId)
+            StudentLiveStripService.start(context, effectiveBusId)
         }
     }
 
@@ -161,14 +164,27 @@ object LiveBusNotificationManager {
         if (prefs.getString(KEY_LAST_STARTED_TRIP, null) == tripKey) return
 
         prefs.edit().putString(KEY_LAST_STARTED_TRIP, tripKey).apply()
-        val busLabel = formatBusPill(busNumber.ifBlank { busId })
-        val title = context.getString(R.string.notif_bus_started_alert_title, busLabel)
-        val body = if (routeName.isNotBlank()) {
-            "$routeName — ${context.getString(R.string.notif_bus_started_alert_body, busLabel)}"
-        } else {
-            context.getString(R.string.notif_bus_started_alert_body, busLabel)
+        if (shouldShowLiveStrip(tripKey, prefs.getString(KEY_MUTED_TRIP_KEY, null))) {
+            val busLabel = formatBusPill(busNumber.ifBlank { busId })
+            showOrUpdateLiveStrip(
+                context = context,
+                data = LiveBusStripData(
+                    busId = busId,
+                    busLabel = busLabel,
+                    routeName = routeName.ifBlank { busLabel },
+                    etaMinutes = null,
+                    nextStopName = "",
+                    stopsAway = 0,
+                    startStopName = "",
+                    userStopName = null,
+                    endStopName = "",
+                    progressPercent = 12,
+                    lastUpdatedLabel = "just now",
+                    distanceLabel = ""
+                ),
+                onlyAlertOnce = false
+            )
         }
-        postBusStartedAlert(context, busId, busNumber, title, body)
     }
 
     fun maybeNotifyFiveMinArrival(
@@ -214,9 +230,14 @@ object LiveBusNotificationManager {
         Log.i(TAG, "Posted 5-min arrival reminder for $busLabel at $stopName (eta=$mins min)")
     }
 
-    fun buildLiveStripNotification(context: Context, data: LiveBusStripData): Notification {
+    fun buildLiveStripNotification(
+        context: Context,
+        data: LiveBusStripData,
+        onlyAlertOnce: Boolean = true
+    ): Notification {
         val localizedCtx = LocaleHelper.getLocalizedContext(context, LocaleHelper.getSavedLanguage(context))
         val etaHeadline = when {
+            !data.statusHeadlineOverride.isNullOrBlank() -> data.statusHeadlineOverride
             data.isArrived -> localizedCtx.getString(R.string.notif_arriving_now)
             data.etaMinutes != null && data.etaMinutes <= 0 -> localizedCtx.getString(R.string.notif_arriving_now)
             data.etaMinutes != null -> localizedCtx.getString(R.string.notif_arriving_in_min, data.etaMinutes)
@@ -277,7 +298,9 @@ object LiveBusNotificationManager {
             setOnClickPendingIntent(R.id.notif_btn_stop_tracking, stopTrackingPi)
         }
 
-        return NotificationCompat.Builder(context, CollegeBusApp.LIVE_TRANSIT_CHANNEL_ID)
+        val channelId = if (!onlyAlertOnce) CollegeBusApp.ALERTS_CHANNEL_ID else CollegeBusApp.LIVE_TRANSIT_CHANNEL_ID
+        val priority = if (!onlyAlertOnce) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT
+        return NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_fleetx_bus_white)
             .setContentTitle("${data.busLabel} · $etaHeadline")
             .setContentText(subStatus)
@@ -286,14 +309,18 @@ object LiveBusNotificationManager {
             .setCustomBigContentView(expandedViews)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(priority)
             .setOngoing(true)
-            .setOnlyAlertOnce(true)
+            .setOnlyAlertOnce(onlyAlertOnce)
             .setContentIntent(openMapPi)
             .build()
     }
 
-    fun showOrUpdateLiveStrip(context: Context, data: LiveBusStripData) {
+    fun showOrUpdateLiveStrip(
+        context: Context,
+        data: LiveBusStripData,
+        onlyAlertOnce: Boolean = true
+    ) {
         if (!hasNotificationPermission(context) || data.busId.isBlank()) return
         val todayIso = KolkataTimeFormatter.getTodayIso()
         val tripKey = buildTripKey(data.busId, todayIso)
@@ -302,7 +329,7 @@ object LiveBusNotificationManager {
             return
         }
 
-        val notification = buildLiveStripNotification(context, data)
+        val notification = buildLiveStripNotification(context, data, onlyAlertOnce)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         manager.notify(LIVE_STRIP_NOTIFICATION_ID, notification)
     }

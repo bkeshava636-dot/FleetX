@@ -192,7 +192,12 @@ class StudentLiveStripService : Service() {
 
                 val stops = resolvedRoute?.stops ?: emptyList()
                 val savedStopId = StudentPreferences.getSavedStopId(applicationContext)
-                val userSelectedStop = stops.find { it.stopId == savedStopId } ?: stops.firstOrNull()
+                val savedStopOrder = StudentPreferences.getSavedStopOrder(applicationContext)
+                val userSelectedStop = when {
+                    !savedStopId.isNullOrBlank() -> stops.find { it.stopId == savedStopId }
+                    savedStopOrder > 0 -> stops.find { it.order == savedStopOrder }
+                    else -> null
+                }
 
                 val etaResult = EtaEngine.computeRouteEta(
                     busLat = loc.latitude,

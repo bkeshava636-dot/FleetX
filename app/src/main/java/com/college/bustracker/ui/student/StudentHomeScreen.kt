@@ -133,6 +133,9 @@ import androidx.compose.material.icons.filled.Phone
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -149,6 +152,7 @@ import com.college.bustracker.data.model.BusSwap
 import com.college.bustracker.data.model.LiveLocation
 import com.college.bustracker.data.model.Route
 import com.college.bustracker.data.model.TrackingDisplayState
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.horizontalScroll
 import com.college.bustracker.ui.common.DockTabItem
@@ -315,47 +319,24 @@ fun StudentHomeScreen(
         notices.count { !com.college.bustracker.data.repository.AnnouncementPreferences.isAnnouncementRead(context, it.id) }
     }
 
-    Scaffold(
-        containerColor = palette.surface,
-        bottomBar = {
-            FloatingCommuterDock(
-                tabs = listOf(
-                    DockTabItem(
-                        label = stringResource(R.string.tab_live_track),
-                        icon = Icons.Default.DirectionsBus
-                    ),
-                    DockTabItem(
-                        label = stringResource(R.string.notices),
-                        icon = Icons.Default.Description,
-                        badgeCount = unreadNoticeCount
-                    ),
-                    DockTabItem(
-                        label = stringResource(R.string.bus_pass),
-                        icon = Icons.Default.Badge
-                    ),
-                    DockTabItem(
-                        label = stringResource(R.string.tab_schedule_info),
-                        icon = Icons.Default.Schedule
-                    )
-                ),
-                selectedIndex = selectedTab,
-                onSelectTab = { selectedTab = it }
-            )
-        }
-    ) { contentPadding ->
-        Box(
+    val pagerState = rememberPagerState(initialPage = selectedTab, pageCount = { 4 })
+    LaunchedEffect(pagerState.currentPage) {
+        selectedTab = pagerState.currentPage
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.surface)
+    ) {
+        HorizontalPager(
+            state = pagerState,
+            beyondViewportPageCount = 1,
             modifier = Modifier
                 .fillMaxSize()
-                .background(palette.surface)
                 .statusBarsPadding()
-                .padding(contentPadding)
-        ) {
-            Crossfade(
-                targetState = selectedTab,
-                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-                label = "studentTabCrossfade"
-            ) { currentTab ->
-                when (currentTab) {
+        ) { currentTab ->
+            when (currentTab) {
                 0 -> {
                     // TAB 0: MAP-FIRST LIVE TRACK (Swiss / Rapido Layout)
                     val passedStopIds = remember(upcomingStopsEta) {
@@ -398,10 +379,12 @@ fun StudentHomeScreen(
                     val density = LocalDensity.current
                     val sheetDragY = remember { Animatable(0f) }
                     var sheetHeightPx by remember { mutableIntStateOf(0) }
-                    val pullDismissThresholdPx = with(density) { 105.dp.toPx() }
+                    val pullDismissThresholdPx = with(density) { 88.dp.toPx() }
+                    val pullUpMaxPx = with(density) { 64.dp.toPx() }
                     val mapBottomPaddingDp = with(density) {
                         ((sheetHeightPx - sheetDragY.value).coerceAtLeast(0f)).toDp()
                     }
+                    val pullUpProgress = ((-sheetDragY.value) / pullUpMaxPx).coerceIn(0f, 1f)
 
                     // Reset sheet offset cleanly when returning from Full Map
                     DisposableEffect(lifecycleOwner) {
@@ -754,18 +737,26 @@ fun StudentHomeScreen(
                             }
 
                         // Draggable Rounded Bottom Sheet: Live Route Strip + Driver / My Stop Bento
-                        // Pull down past threshold to smoothly reveal & open the Full-Screen Map
+                        // Extends seamlessly behind FloatingCommuterDock (zero extra layer seam).
+                        // Pull DOWN past threshold to smoothly open Full Map; pull UP for rubber-band FleetX reveal.
                         Surface(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .fillMaxWidth()
                                 .onSizeChanged { sheetHeightPx = it.height }
                                 .offset { IntOffset(0, sheetDragY.value.roundToInt()) }
-                                .pointerInput(pullDismissThresholdPx) {
+                                .pointerInput(pullDismissThresholdPx, pullUpMaxPx) {
                                     detectVerticalDragGestures(
                                         onVerticalDrag = { change, dragAmount ->
                                             change.consume()
-                                            val next = (sheetDragY.value + dragAmount).coerceAtLeast(0f)
+                                            val rawNext = sheetDragY.value + dragAmount
+                                            val next = if (rawNext < 0f) {
+                                                // Smooth rubber-band resistance when pulling UP
+                                                val damped = sheetDragY.value + (dragAmount * 0.42f)
+                                                damped.coerceIn(-pullUpMaxPx, 0f)
+                                            } else {
+                                                rawNext.coerceAtLeast(0f)
+                                            }
                                             coroutineScope.launch { sheetDragY.snapTo(next) }
                                         },
                                         onDragEnd = {
@@ -781,7 +772,7 @@ fun StudentHomeScreen(
                                                     sheetDragY.animateTo(
                                                         targetValue = 0f,
                                                         animationSpec = spring(
-                                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                                            dampingRatio = Spring.DampingRatioMediumBouncy,
                                                             stiffness = Spring.StiffnessMediumLow
                                                         )
                                                     )
@@ -793,7 +784,7 @@ fun StudentHomeScreen(
                                                 sheetDragY.animateTo(
                                                     targetValue = 0f,
                                                     animationSpec = spring(
-                                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                                        dampingRatio = Spring.DampingRatioMediumBouncy,
                                                         stiffness = Spring.StiffnessMediumLow
                                                     )
                                                 )
@@ -808,9 +799,8 @@ fun StudentHomeScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(max = 360.dp)
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp),
+                                    .navigationBarsPadding()
+                                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 92.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 // Drag handle pill
@@ -890,6 +880,45 @@ fun StudentHomeScreen(
                                         driverInfo = driverInfo,
                                         selectedStop = selectedStop
                                     )
+
+                                    // Creative Pull-Up Reveal: visible right above the dock only while pulling UP
+                                    if (pullUpProgress > 0.02f) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height((42f * pullUpProgress).dp)
+                                                .graphicsLayer {
+                                                    alpha = pullUpProgress
+                                                    scaleX = 0.92f + (0.08f * pullUpProgress)
+                                                    scaleY = 0.92f + (0.08f * pullUpProgress)
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                modifier = Modifier
+                                                    .background(palette.primaryTint, RoundedCornerShape(999.dp))
+                                                    .border(1.dp, palette.primary.copy(alpha = 0.25f), RoundedCornerShape(999.dp))
+                                                    .padding(horizontal = 14.dp, vertical = 5.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.DirectionsBus,
+                                                    contentDescription = null,
+                                                    tint = palette.primary,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = "FLEETX · SMART CAMPUS TRANSIT",
+                                                    fontFamily = FleetXMonoFamily,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = palette.primary,
+                                                    letterSpacing = 0.7.sp
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -903,7 +932,8 @@ fun StudentHomeScreen(
                             .fillMaxSize()
                             .background(palette.surface)
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .navigationBarsPadding()
+                            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 96.dp)
                     ) {
                         StudentTopHeader(
                             subtitle = "CAMPUS NOTICES",
@@ -924,40 +954,49 @@ fun StudentHomeScreen(
 
                 2 -> {
                     // TAB 2: BUS PASS
-                    if (busPassViewModel != null) {
-                        val stopShortLabel = selectedStop?.let { stop ->
-                            val firstWord = stop.name.split(" ").firstOrNull()?.uppercase() ?: stop.name.uppercase()
-                            "${stop.order.toString().padStart(2, '0')} · $firstWord"
-                        }
-                        BusPassScreen(
-                            viewModel = busPassViewModel,
-                            onNavigateBack = { selectedTab = 0 },
-                            showBackButton = false,
-                            busNumberLabel = stringResource(R.string.bus_pass_title_format, formattedBusTitle),
-                            stopShortLabel = stopShortLabel
-                        )
-                    } else {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(palette.surface)
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Badge,
-                                contentDescription = null,
-                                tint = palette.primary,
-                                modifier = Modifier.size(56.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .navigationBarsPadding()
+                            .padding(bottom = 86.dp)
+                    ) {
+                        if (busPassViewModel != null) {
+                            val stopShortLabel = selectedStop?.let { stop ->
+                                val firstWord = stop.name.split(" ").firstOrNull()?.uppercase() ?: stop.name.uppercase()
+                                "${stop.order.toString().padStart(2, '0')} · $firstWord"
+                            }
+                            BusPassScreen(
+                                viewModel = busPassViewModel,
+                                onNavigateBack = {
+                                    coroutineScope.launch { pagerState.animateScrollToPage(0) }
+                                },
+                                showBackButton = false,
+                                busNumberLabel = stringResource(R.string.bus_pass_title_format, formattedBusTitle),
+                                stopShortLabel = stopShortLabel
                             )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Button(
-                                onClick = onNavigateToBusPass,
-                                shape = RoundedCornerShape(999.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                        } else {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(palette.surface)
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
                             ) {
-                                Text(stringResource(R.string.view_scan))
+                                Icon(
+                                    imageVector = Icons.Default.Badge,
+                                    contentDescription = null,
+                                    tint = palette.primary,
+                                    modifier = Modifier.size(56.dp)
+                                )
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Button(
+                                    onClick = onNavigateToBusPass,
+                                    shape = RoundedCornerShape(999.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                                ) {
+                                    Text(stringResource(R.string.view_scan))
+                                }
                             }
                         }
                     }
@@ -970,7 +1009,8 @@ fun StudentHomeScreen(
                             .fillMaxSize()
                             .background(palette.surface)
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .navigationBarsPadding()
+                            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 96.dp)
                     ) {
                         StudentTopHeader(
                             subtitle = stringResource(R.string.route_timetable_subtitle),
@@ -1075,8 +1115,34 @@ fun StudentHomeScreen(
                     }
                 }
             }
-            }
         }
+
+        FloatingCommuterDock(
+            tabs = listOf(
+                DockTabItem(
+                    label = stringResource(R.string.tab_live_track),
+                    icon = Icons.Default.DirectionsBus
+                ),
+                DockTabItem(
+                    label = stringResource(R.string.notices),
+                    icon = Icons.Default.Description,
+                    badgeCount = unreadNoticeCount
+                ),
+                DockTabItem(
+                    label = stringResource(R.string.bus_pass),
+                    icon = Icons.Default.Badge
+                ),
+                DockTabItem(
+                    label = stringResource(R.string.tab_schedule_info),
+                    icon = Icons.Default.Schedule
+                )
+            ),
+            selectedIndex = selectedTab,
+            onSelectTab = { target ->
+                coroutineScope.launch { pagerState.animateScrollToPage(target) }
+            },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     }
 
     if (showInfoUpdatesDialog) {

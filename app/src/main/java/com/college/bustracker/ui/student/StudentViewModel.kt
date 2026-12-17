@@ -543,8 +543,8 @@ class StudentViewModel : ViewModel() {
             val chosenStop = matchingStop ?: matchingByOrder ?: matchingByName ?: sanitizedRoute.stops.first()
             _selectedStop.value = chosenStop
 
-            // If matched using order or name fallback, ensure preferences reflect the active stop ID & order
-            if (matchingByOrder != null || matchingByName != null) {
+            // Persist selection when matched by fallback or first-time default so background service stays in sync
+            if (matchingStop == null || matchingByOrder != null || matchingByName != null) {
                 StudentPreferences.saveSelection(app.applicationContext, bus.busId, chosenStop.stopId, chosenStop.order)
             }
         } else {
@@ -945,7 +945,7 @@ class StudentViewModel : ViewModel() {
                 result.upcomingStops.find { it.stop.stopId == target.stopId }
             }
 
-            if (userSelectedStop != null && selectedStopEta != null) {
+            if (userSelectedStop != null && selectedStopEta != null && !userSelectedStop.stopId.isBlank()) {
                 com.college.bustracker.util.LiveBusNotificationManager.maybeNotifyFiveMinArrival(
                     context = app.applicationContext,
                     busId = busObj.busId,
