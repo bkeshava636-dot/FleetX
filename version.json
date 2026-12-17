@@ -1,8 +1,8 @@
 {
-  "versionCode": 10053,
-  "versionName": "1.0.53",
-  "downloadUrl": "https://github.com/bkeshava636-dot/FleetX/releases/download/v1.0.53/FleetX-v1.0.53.apk",
-  "sha256": "5d6a8e3a31c2779a67b5660dfe966691b63fcb494bfa4b659b5c442cf0e9797c",
-  "releaseNotes": "\u2022 Student Track/Pass/Schedule UI, live notifications, and route polyline fix (v1.0.53)",
-  "publishedAt": "2026-12-16T18:29:29Z"
+  "versionCode": 10054,
+  "versionName": "1.0.54",
+  "downloadUrl": "https://github.com/bkeshava636-dot/FleetX/releases/download/v1.0.54/FleetX-v1.0.54.apk",
+  "sha256": "def24642b178c4a1de64c0f4a4df8b34cbc8ec4a232ca54edf3439bd5a6dc0d2",
+  "releaseNotes": "\u2022 Draggable Track sheet, stop marker sync, live strip service & Help/Report move (v1.0.54)",
+  "publishedAt": "2026-12-17T13:50:41Z"
 }
