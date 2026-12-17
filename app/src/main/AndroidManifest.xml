@@ -6,9 +6,10 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 
-    <!-- Foreground Service & Android 14+ Location Type -->
+    <!-- Foreground Service & Android 14+ Location / DataSync Types -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <!-- Network & Notifications -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -62,6 +63,11 @@
         <service
             android:name=".service.StudentContributorService"
             android:foregroundServiceType="location"
+            android:exported="false" />
+
+        <service
+            android:name=".service.StudentLiveStripService"
+            android:foregroundServiceType="dataSync"
             android:exported="false" />
 
         <!-- Firebase Cloud Messaging for targeted swap alerts -->

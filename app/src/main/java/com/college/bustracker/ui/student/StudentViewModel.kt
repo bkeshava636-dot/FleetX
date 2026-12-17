@@ -973,6 +973,11 @@ class StudentViewModel : ViewModel() {
                 passedCount = passedCount,
                 totalStops = stops.size
             )
+            val userStopFraction = if (stops.size > 1 && userStopIdx >= 0) {
+                (userStopIdx.toFloat() / (stops.size - 1).toFloat()).coerceIn(0.15f, 0.92f)
+            } else {
+                0.5f
+            }
             com.college.bustracker.util.LiveBusNotificationManager.showOrUpdateLiveStrip(
                 context = app.applicationContext,
                 data = com.college.bustracker.util.LiveBusStripData(
@@ -988,11 +993,16 @@ class StudentViewModel : ViewModel() {
                     endStopName = stops.lastOrNull()?.name ?: "Campus",
                     progressPercent = progressPercent,
                     lastUpdatedLabel = _lastUpdateText.value.ifBlank { "just now" },
-                    distanceLabel = targetEta?.distanceFormatted ?: ""
+                    distanceLabel = targetEta?.distanceFormatted ?: "",
+                    userStopFraction = userStopFraction
                 )
             )
+            if (!com.college.bustracker.util.LiveBusNotificationManager.isLiveStripMuted(app.applicationContext, busObj.busId)) {
+                com.college.bustracker.service.StudentLiveStripService.start(app.applicationContext, busObj.busId)
+            }
         } else if (trackingState == TrackingDisplayState.INACTIVE) {
             com.college.bustracker.util.LiveBusNotificationManager.cancelLiveStrip(app.applicationContext)
+            com.college.bustracker.service.StudentLiveStripService.stop(app.applicationContext)
         }
 
         android.util.Log.d(

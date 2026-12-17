@@ -1,11 +1,19 @@
 package com.college.bustracker.util
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ConfigurationInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.os.Build
 import android.util.Log
 import android.widget.RemoteViews
@@ -15,6 +23,7 @@ import com.college.bustracker.CollegeBusApp
 import com.college.bustracker.R
 import com.college.bustracker.service.LiveBusNotificationReceiver
 import com.college.bustracker.service.PushNotificationService
+import com.college.bustracker.service.StudentLiveStripService
 import com.college.bustracker.ui.MainActivity
 import java.time.Instant
 import java.time.ZoneId
@@ -34,7 +43,8 @@ data class LiveBusStripData(
     val endStopName: String,
     val progressPercent: Int,
     val lastUpdatedLabel: String,
-    val distanceLabel: String
+    val distanceLabel: String,
+    val userStopFraction: Float = 0.5f
 )
 
 object LiveBusNotificationManager {
@@ -134,6 +144,7 @@ object LiveBusNotificationManager {
                     distanceLabel = ""
                 )
             )
+            StudentLiveStripService.start(context, busId)
         }
     }
 
@@ -203,15 +214,7 @@ object LiveBusNotificationManager {
         Log.i(TAG, "Posted 5-min arrival reminder for $busLabel at $stopName (eta=$mins min)")
     }
 
-    fun showOrUpdateLiveStrip(context: Context, data: LiveBusStripData) {
-        if (!hasNotificationPermission(context) || data.busId.isBlank()) return
-        val todayIso = KolkataTimeFormatter.getTodayIso()
-        val tripKey = buildTripKey(data.busId, todayIso)
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        if (!shouldShowLiveStrip(tripKey, prefs.getString(KEY_MUTED_TRIP_KEY, null))) {
-            return
-        }
-
+    fun buildLiveStripNotification(context: Context, data: LiveBusStripData): Notification {
         val localizedCtx = LocaleHelper.getLocalizedContext(context, LocaleHelper.getSavedLanguage(context))
         val etaHeadline = when {
             data.isArrived -> localizedCtx.getString(R.string.notif_arriving_now)
@@ -237,12 +240,25 @@ object LiveBusNotificationManager {
         val openMapPi = createOpenMapPendingIntent(context, data.busId, requestCode = LIVE_STRIP_NOTIFICATION_ID)
         val stopTrackingPi = createStopTrackingPendingIntent(context, data.busId)
 
+        val collapsedStripBmp = renderRouteStripBitmap(
+            context = context,
+            progressPercent = data.progressPercent,
+            userStopFraction = data.userStopFraction,
+            isExpanded = false
+        )
+        val expandedStripBmp = renderRouteStripBitmap(
+            context = context,
+            progressPercent = data.progressPercent,
+            userStopFraction = data.userStopFraction,
+            isExpanded = true
+        )
+
         val collapsedViews = RemoteViews(context.packageName, R.layout.notification_live_bus_collapsed).apply {
             setTextViewText(R.id.notif_bus_pill, data.busLabel)
             setTextViewText(R.id.notif_route_name, data.routeName)
             setTextViewText(R.id.notif_eta_headline, etaHeadline)
             setTextViewText(R.id.notif_next_stop, nextStopLine)
-            setProgressBar(R.id.notif_progress, 100, data.progressPercent.coerceIn(5, 100), false)
+            setImageViewBitmap(R.id.notif_route_strip_image, collapsedStripBmp)
         }
 
         val expandedViews = RemoteViews(context.packageName, R.layout.notification_live_bus_expanded).apply {
@@ -251,7 +267,7 @@ object LiveBusNotificationManager {
             setTextViewText(R.id.notif_eta_headline, etaHeadline)
             setTextViewText(R.id.notif_eta_clock, clockEta)
             setTextViewText(R.id.notif_sub_status, subStatus)
-            setProgressBar(R.id.notif_progress, 100, data.progressPercent.coerceIn(5, 100), false)
+            setImageViewBitmap(R.id.notif_route_strip_image, expandedStripBmp)
             setTextViewText(R.id.notif_stop_start, data.startStopName.ifBlank { "Start" })
             setTextViewText(R.id.notif_stop_yours, data.userStopName?.ifBlank { null } ?: localizedCtx.getString(R.string.notif_your_stop))
             setTextViewText(R.id.notif_stop_end, data.endStopName.ifBlank { "Campus" })
@@ -261,7 +277,7 @@ object LiveBusNotificationManager {
             setOnClickPendingIntent(R.id.notif_btn_stop_tracking, stopTrackingPi)
         }
 
-        val notification = NotificationCompat.Builder(context, CollegeBusApp.LIVE_TRANSIT_CHANNEL_ID)
+        return NotificationCompat.Builder(context, CollegeBusApp.LIVE_TRANSIT_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_fleetx_bus_white)
             .setContentTitle("${data.busLabel} · $etaHeadline")
             .setContentText(subStatus)
@@ -275,9 +291,171 @@ object LiveBusNotificationManager {
             .setOnlyAlertOnce(true)
             .setContentIntent(openMapPi)
             .build()
+    }
 
+    fun showOrUpdateLiveStrip(context: Context, data: LiveBusStripData) {
+        if (!hasNotificationPermission(context) || data.busId.isBlank()) return
+        val todayIso = KolkataTimeFormatter.getTodayIso()
+        val tripKey = buildTripKey(data.busId, todayIso)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (!shouldShowLiveStrip(tripKey, prefs.getString(KEY_MUTED_TRIP_KEY, null))) {
+            return
+        }
+
+        val notification = buildLiveStripNotification(context, data)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         manager.notify(LIVE_STRIP_NOTIFICATION_ID, notification)
+    }
+
+    fun renderRouteStripBitmap(
+        context: Context,
+        progressPercent: Int,
+        userStopFraction: Float,
+        isExpanded: Boolean
+    ): Bitmap {
+        val width = 840
+        val height = if (isExpanded) 84 else 66
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        val nightModeFlags = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        val isDark = nightModeFlags == Configuration.UI_MODE_NIGHT_YES
+
+        val padX = 48f
+        val trackLen = width - padX * 2f
+        val cy = height / 2f
+        val trackHeight = 10f
+        val progressFrac = (progressPercent.coerceIn(5, 100)) / 100f
+        val stopFrac = userStopFraction.coerceIn(0.15f, 0.92f)
+        val busX = padX + trackLen * progressFrac
+        val stopX = padX + trackLen * stopFrac
+
+        val primaryBlue = Color.parseColor("#155EEF")
+        val trackBgColor = if (isDark) Color.parseColor("#334155") else Color.parseColor("#E2E8F0")
+        val cardSurface = if (isDark) Color.parseColor("#1E293B") else Color.WHITE
+        val borderGray = if (isDark) Color.parseColor("#475569") else Color.parseColor("#CBD5E1")
+
+        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = trackBgColor
+            style = Paint.Style.FILL
+        }
+        canvas.drawRoundRect(
+            RectF(padX, cy - trackHeight / 2f, padX + trackLen, cy + trackHeight / 2f),
+            trackHeight / 2f,
+            trackHeight / 2f,
+            trackPaint
+        )
+
+        val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = primaryBlue
+            style = Paint.Style.FILL
+        }
+        canvas.drawRoundRect(
+            RectF(padX, cy - trackHeight / 2f, busX.coerceAtLeast(padX + 8f), cy + trackHeight / 2f),
+            trackHeight / 2f,
+            trackHeight / 2f,
+            activePaint
+        )
+
+        val fillNodePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        val strokeNodePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+
+        if (isExpanded) {
+            val milestones = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
+            milestones.forEach { frac ->
+                val mx = padX + trackLen * frac
+                if (kotlin.math.abs(mx - busX) < 34f) return@forEach
+                val isUserStop = kotlin.math.abs(frac - stopFrac) < 0.13f
+                val isPassed = mx < busX
+                when {
+                    isUserStop -> {
+                        fillNodePaint.color = cardSurface
+                        canvas.drawCircle(mx, cy, 14f, fillNodePaint)
+                        strokeNodePaint.color = primaryBlue
+                        strokeNodePaint.strokeWidth = 6f
+                        canvas.drawCircle(mx, cy, 14f, strokeNodePaint)
+                    }
+                    isPassed -> {
+                        fillNodePaint.color = primaryBlue
+                        canvas.drawCircle(mx, cy, 10f, fillNodePaint)
+                    }
+                    else -> {
+                        fillNodePaint.color = cardSurface
+                        canvas.drawCircle(mx, cy, 9f, fillNodePaint)
+                        strokeNodePaint.color = borderGray
+                        strokeNodePaint.strokeWidth = 3.5f
+                        canvas.drawCircle(mx, cy, 9f, strokeNodePaint)
+                    }
+                }
+            }
+        } else {
+            if (kotlin.math.abs(stopX - busX) >= 34f) {
+                fillNodePaint.color = cardSurface
+                canvas.drawCircle(stopX, cy, 12f, fillNodePaint)
+                strokeNodePaint.color = primaryBlue
+                strokeNodePaint.strokeWidth = 5f
+                canvas.drawCircle(stopX, cy, 12f, strokeNodePaint)
+            }
+        }
+
+        // Floating Blue Bus Pill on Track
+        val pillW = if (isExpanded) 76f else 62f
+        val pillH = if (isExpanded) 46f else 38f
+        val pillRect = RectF(busX - pillW / 2f, cy - pillH / 2f, busX + pillW / 2f, cy + pillH / 2f)
+
+        val pillHalo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = cardSurface
+            style = Paint.Style.FILL
+        }
+        canvas.drawRoundRect(
+            RectF(pillRect.left - 4f, pillRect.top - 4f, pillRect.right + 4f, pillRect.bottom + 4f),
+            (pillH + 8f) / 2f,
+            (pillH + 8f) / 2f,
+            pillHalo
+        )
+
+        val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = primaryBlue
+            style = Paint.Style.FILL
+        }
+        canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillPaint)
+
+        // Crisp White Bus Silhouette inside Pill
+        val busW = pillW * 0.44f
+        val busH = pillH * 0.52f
+        val busLeft = busX - busW / 2f
+        val busTop = cy - busH / 2f
+        val whitePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
+        }
+        canvas.drawRoundRect(
+            RectF(busLeft, busTop, busLeft + busW, busTop + busH),
+            5f,
+            5f,
+            whitePaint
+        )
+        val windshieldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = primaryBlue
+            style = Paint.Style.FILL
+        }
+        canvas.drawRoundRect(
+            RectF(busLeft + 4f, busTop + 4f, busLeft + busW - 4f, busTop + busH * 0.48f),
+            2.5f,
+            2.5f,
+            windshieldPaint
+        )
+        canvas.drawCircle(busLeft + 6.5f, busTop + busH - 5f, 2.2f, windshieldPaint)
+        canvas.drawCircle(busLeft + busW - 6.5f, busTop + busH - 5f, 2.2f, windshieldPaint)
+
+        return bitmap
+    }
+
+    fun isLiveStripMuted(context: Context, busId: String): Boolean {
+        if (busId.isBlank()) return true
+        val tripKey = buildTripKey(busId, KolkataTimeFormatter.getTodayIso())
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return !shouldShowLiveStrip(tripKey, prefs.getString(KEY_MUTED_TRIP_KEY, null))
     }
 
     fun muteAndCancelLiveStrip(context: Context, busId: String?) {

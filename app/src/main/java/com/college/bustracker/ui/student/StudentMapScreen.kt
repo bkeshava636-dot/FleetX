@@ -268,9 +268,11 @@ fun StudentMapScreen(
                 }
                 Marker(
                     state = rememberMarkerState(
-                        key = "stop_${stop.stopId}",
+                        key = "stop_${stop.stopId}_${stop.latitude}_${stop.longitude}",
                         position = LatLng(stop.latitude, stop.longitude)
-                    ),
+                    ).apply {
+                        position = LatLng(stop.latitude, stop.longitude)
+                    },
                     title = "${stop.order}. ${stop.name}",
                     icon = StopMarkerIconCache.getIcon(context, stop.order, state),
                     anchor = androidx.compose.ui.geometry.Offset(0.5f, 0.5f),

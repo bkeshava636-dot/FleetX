@@ -2,9 +2,12 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/notif_card_bg"
+    android:background="@android:color/transparent"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:paddingStart="2dp"
+    android:paddingTop="2dp"
+    android:paddingEnd="2dp"
+    android:paddingBottom="2dp">
 
     <!-- Header Row -->
     <LinearLayout
@@ -14,8 +17,8 @@
         android:orientation="horizontal">
 
         <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
             android:background="@drawable/bg_notif_bus_icon"
             android:contentDescription="@null"
             android:padding="4dp"
@@ -24,7 +27,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="6dp"
             android:text="@string/app_name"
             android:textColor="@color/notif_text_primary"
             android:textSize="13sp"
@@ -37,13 +40,13 @@
             android:layout_marginStart="6dp"
             android:background="@drawable/bg_notif_pill_primary_tint"
             android:fontFamily="monospace"
-            android:paddingStart="8dp"
+            android:paddingStart="7dp"
             android:paddingTop="2dp"
-            android:paddingEnd="8dp"
+            android:paddingEnd="7dp"
             android:paddingBottom="2dp"
             android:text="BUS 01"
             android:textColor="@color/notif_on_primary_tint"
-            android:textSize="11sp"
+            android:textSize="10sp"
             android:textStyle="bold" />
 
         <TextView
@@ -65,10 +68,10 @@
             android:background="@drawable/bg_notif_pill_live"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="8dp"
-            android:paddingTop="3dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="3dp">
+            android:paddingStart="7dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="7dp"
+            android:paddingBottom="2dp">
 
             <ImageView
                 android:layout_width="6dp"
@@ -92,7 +95,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="8dp"
         android:gravity="bottom"
         android:orientation="horizontal">
 
@@ -105,7 +108,7 @@
             android:maxLines="1"
             android:text="Arriving in 4 min"
             android:textColor="@color/notif_text_primary"
-            android:textSize="20sp"
+            android:textSize="19sp"
             android:textStyle="bold" />
 
         <TextView
@@ -131,22 +134,20 @@
         android:textColor="@color/notif_text_muted"
         android:textSize="12sp" />
 
-    <!-- Horizontal Route Progress Strip -->
-    <ProgressBar
-        android:id="@+id/notif_progress"
-        style="?android:attr/progressBarStyleHorizontal"
+    <!-- Visual Route Progress Strip with Milestone Dots & Floating Bus Pill -->
+    <ImageView
+        android:id="@+id/notif_route_strip_image"
         android:layout_width="match_parent"
-        android:layout_height="6dp"
-        android:layout_marginTop="10dp"
-        android:max="100"
-        android:progress="45"
-        android:progressDrawable="@drawable/progress_notif_route" />
+        android:layout_height="30dp"
+        android:layout_marginTop="8dp"
+        android:contentDescription="@null"
+        android:scaleType="fitXY" />
 
     <!-- 3-Column Stop Labels -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:orientation="horizontal">
 
         <TextView
@@ -182,24 +183,23 @@
             android:ellipsize="end"
             android:gravity="end"
             android:maxLines="1"
-            android:text="BITM"
+            android:text="Campus"
             android:textColor="@color/notif_text_subtle"
             android:textSize="10sp" />
     </LinearLayout>
 
-    <!-- Divider -->
-    <ImageView
+    <!-- Thin Divider -->
+    <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginTop="10dp"
-        android:background="@color/notif_outline"
-        android:contentDescription="@null" />
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="6dp"
+        android:background="@color/notif_outline" />
 
     <!-- Footer Metadata -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
         android:orientation="horizontal">
 
         <TextView
@@ -219,7 +219,7 @@
             android:layout_height="wrap_content"
             android:fontFamily="monospace"
             android:text="1.2 km away"
-            android:textColor="@color/notif_text_muted"
+            android:textColor="@color/notif_text_primary"
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -228,34 +228,36 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="8dp"
         android:orientation="horizontal">
 
-        <TextView
+        <Button
             android:id="@+id/notif_btn_view_map"
             android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginEnd="6dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="8dp"
             android:layout_weight="1"
             android:background="@drawable/bg_notif_btn_primary"
-            android:gravity="center"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
             android:text="@string/notif_view_on_map"
+            android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textSize="12sp"
             android:textStyle="bold" />
 
-        <TextView
+        <Button
             android:id="@+id/notif_btn_stop_tracking"
             android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginStart="6dp"
+            android:layout_height="34dp"
             android:layout_weight="1"
             android:background="@drawable/bg_notif_btn_subtle"
-            android:gravity="center"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
             android:text="@string/notif_stop_tracking"
+            android:textAllCaps="false"
             android:textColor="@color/notif_text_primary"
             android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
-
 </LinearLayout>

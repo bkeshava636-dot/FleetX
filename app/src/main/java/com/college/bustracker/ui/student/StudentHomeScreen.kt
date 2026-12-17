@@ -2,7 +2,11 @@ package com.college.bustracker.ui.student
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,16 +15,20 @@ import com.college.bustracker.ui.common.fleetXCardMotion
 import com.college.bustracker.ui.common.fleetXTouchTarget
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -125,7 +133,12 @@ import androidx.compose.material.icons.filled.Phone
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -382,30 +395,43 @@ fun StudentHomeScreen(
                     }
 
                     val availableUpdate by com.college.bustracker.update.AppUpdateManager.instance.availableUpdateInfo.collectAsState()
+                    val density = LocalDensity.current
+                    val sheetDragY = remember { Animatable(0f) }
+                    var sheetHeightPx by remember { mutableIntStateOf(0) }
+                    val pullDismissThresholdPx = with(density) { 105.dp.toPx() }
+                    val mapBottomPaddingDp = with(density) {
+                        ((sheetHeightPx - sheetDragY.value).coerceAtLeast(0f)).toDp()
+                    }
 
-                    Column(
+                    // Reset sheet offset cleanly when returning from Full Map
+                    DisposableEffect(lifecycleOwner) {
+                        val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                                coroutineScope.launch { sheetDragY.snapTo(0f) }
+                            }
+                        }
+                        lifecycleOwner.lifecycle.addObserver(obs)
+                        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+                    }
+
+                    Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(palette.surface)
                     ) {
-                        // Top Map Viewport (~55% of available height)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 240.dp)
-                                .fillMaxWidth()
+                        // Full-bleed Map Viewport behind the draggable bottom sheet
+                        GoogleMap(
+                            modifier = Modifier.fillMaxSize(),
+                            cameraPositionState = cameraPositionState,
+                            properties = MapProperties(mapType = mapType),
+                            contentPadding = PaddingValues(bottom = mapBottomPaddingDp),
+                            uiSettings = MapUiSettings(
+                                zoomControlsEnabled = false,
+                                compassEnabled = false,
+                                mapToolbarEnabled = false,
+                                myLocationButtonEnabled = false
+                            )
                         ) {
-                            GoogleMap(
-                                modifier = Modifier.fillMaxSize(),
-                                cameraPositionState = cameraPositionState,
-                                properties = MapProperties(mapType = mapType),
-                                uiSettings = MapUiSettings(
-                                    zoomControlsEnabled = false,
-                                    compassEnabled = false,
-                                    mapToolbarEnabled = false,
-                                    myLocationButtonEnabled = false
-                                )
-                            ) {
                                 val roadPoints = if (routeRoadPolyline.isNotEmpty()) {
                                     routeRoadPolyline
                                 } else {
@@ -437,9 +463,11 @@ fun StudentHomeScreen(
                                     }
                                     Marker(
                                         state = rememberMarkerState(
-                                            key = "home_stop_${stop.stopId}",
+                                            key = "home_stop_${stop.stopId}_${stop.latitude}_${stop.longitude}",
                                             position = LatLng(stop.latitude, stop.longitude)
-                                        ),
+                                        ).apply {
+                                            position = LatLng(stop.latitude, stop.longitude)
+                                        },
                                         title = "${stop.order}. ${stop.name}",
                                         icon = StopMarkerIconCache.getIcon(context, stop.order, state),
                                         anchor = androidx.compose.ui.geometry.Offset(0.5f, 0.5f),
@@ -616,7 +644,11 @@ fun StudentHomeScreen(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                    .padding(
+                                        start = 12.dp,
+                                        end = 12.dp,
+                                        bottom = mapBottomPaddingDp + 12.dp
+                                    ),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -720,22 +752,65 @@ fun StudentHomeScreen(
                                     }
                                 }
                             }
-                        }
 
-                        // Rounded Bottom Sheet: Live Route Strip + Driver / My Stop Bento
+                        // Draggable Rounded Bottom Sheet: Live Route Strip + Driver / My Stop Bento
+                        // Pull down past threshold to smoothly reveal & open the Full-Screen Map
                         Surface(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .onSizeChanged { sheetHeightPx = it.height }
+                                .offset { IntOffset(0, sheetDragY.value.roundToInt()) }
+                                .pointerInput(pullDismissThresholdPx) {
+                                    detectVerticalDragGestures(
+                                        onVerticalDrag = { change, dragAmount ->
+                                            change.consume()
+                                            val next = (sheetDragY.value + dragAmount).coerceAtLeast(0f)
+                                            coroutineScope.launch { sheetDragY.snapTo(next) }
+                                        },
+                                        onDragEnd = {
+                                            coroutineScope.launch {
+                                                if (sheetDragY.value > pullDismissThresholdPx) {
+                                                    val targetY = (sheetHeightPx.toFloat()).coerceAtLeast(pullDismissThresholdPx * 2f)
+                                                    sheetDragY.animateTo(
+                                                        targetValue = targetY,
+                                                        animationSpec = tween(durationMillis = 160, easing = FastOutLinearInEasing)
+                                                    )
+                                                    onNavigateToMap()
+                                                } else {
+                                                    sheetDragY.animateTo(
+                                                        targetValue = 0f,
+                                                        animationSpec = spring(
+                                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                                            stiffness = Spring.StiffnessMediumLow
+                                                        )
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        onDragCancel = {
+                                            coroutineScope.launch {
+                                                sheetDragY.animateTo(
+                                                    targetValue = 0f,
+                                                    animationSpec = spring(
+                                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                                        stiffness = Spring.StiffnessMediumLow
+                                                    )
+                                                )
+                                            }
+                                        }
+                                    )
+                                },
                             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
                             color = palette.surface,
-                            border = BorderStroke(1.dp, palette.outline),
-                            shadowElevation = 10.dp
+                            shadowElevation = 14.dp
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(max = 360.dp)
                                     .verticalScroll(rememberScrollState())
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 // Drag handle pill
@@ -963,12 +1038,7 @@ fun StudentHomeScreen(
                         // Automatic Student Transit Backup Card
                         AutomaticStudentTransitBackupCard(
                             viewModel = viewModel,
-                            selectedBus = selectedBus,
-                            onReportIssue = {
-                                feedbackInitialType = com.college.bustracker.data.model.StudentFeedback.TYPE_BUS
-                                feedbackPreselectedBusId = selectedBus?.busId
-                                showFeedbackDialog = true
-                            }
+                            selectedBus = selectedBus
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -1257,6 +1327,62 @@ fun StudentHomeScreen(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = if (isKn) "KN" else "EN",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(palette.outline))
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Row 4: Report Issue or App Feedback
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.report_issue_or_feedback),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.onSurfaceCard,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.report_issue_subtitle),
+                                fontSize = 12.sp,
+                                color = palette.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        OutlinedButton(
+                            onClick = {
+                                showInfoUpdatesDialog = false
+                                feedbackInitialType = com.college.bustracker.data.model.StudentFeedback.TYPE_BUS
+                                feedbackPreselectedBusId = selectedBus?.busId
+                                showFeedbackDialog = true
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            border = BorderStroke(1.dp, palette.outlineStrong),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.onSurfaceCard),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            modifier = Modifier.height(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Feedback,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.action_report),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -3839,15 +3965,23 @@ private fun DriverInfoCard(
     val palette = FleetXTheme.colors
 
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Max),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Driver Card (Bento Left / Full if no stop selected)
         SwissCard(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
             cornerRadius = 18.dp
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .padding(14.dp)
+            ) {
                 Text(
                     text = stringResource(R.string.driver_caps),
                     fontFamily = FleetXMonoFamily,
@@ -3930,12 +4064,18 @@ private fun DriverInfoCard(
         // My Boarding Stop Bento Card (Right) when selected
         if (selectedStop != null) {
             SwissCard(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
                 cornerRadius = 18.dp,
                 containerColor = palette.primaryTint,
                 borderColor = palette.primary.copy(alpha = 0.28f)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .padding(14.dp)
+                ) {
                     Text(
                         text = "MY STOP",
                         fontFamily = FleetXMonoFamily,

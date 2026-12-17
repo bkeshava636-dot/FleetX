@@ -762,4 +762,6 @@
     <string name="version_status_update_format">v%1$s (%2$d) · ಅಪ್‌ಡೇಟ್ v%3$s</string>
     <string name="version_status_failed_format">v%1$s (%2$d) · ಪರಿಶೀಲನೆ ವಿಫಲವಾಗಿದೆ</string>
     <string name="version_status_latest_format">v%1$s (%2$d) · ಇತ್ತೀಚಿನದು</string>
+    <string name="report_issue_subtitle">ಬಸ್, ಮಾರ್ಗ ಅಥವಾ ಆ್ಯಪ್ ಪ್ರತಿಕ್ರಿಯೆ</string>
+    <string name="action_report">ವರದಿ ಮಾಡಿ</string>
 </resources>

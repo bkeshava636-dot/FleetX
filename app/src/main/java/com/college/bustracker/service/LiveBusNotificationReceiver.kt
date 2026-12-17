@@ -18,6 +18,7 @@ class LiveBusNotificationReceiver : BroadcastReceiver() {
         if (intent?.action == ACTION_STOP_LIVE_NOTIFICATION) {
             val busId = intent.getStringExtra(PushNotificationService.EXTRA_BUS_ID)
             LiveBusNotificationManager.muteAndCancelLiveStrip(context, busId)
+            StudentLiveStripService.stop(context)
         }
     }
 }
