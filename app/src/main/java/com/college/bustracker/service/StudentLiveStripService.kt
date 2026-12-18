@@ -166,13 +166,17 @@ class StudentLiveStripService : Service() {
                 Log.w(TAG, "Initial route resolve failed: ${e.message}")
             }
 
+            val serviceStartMs = System.currentTimeMillis()
+            var hasSeenActiveEmission = false
+
             app.trackingRepository.getLiveLocationFlow(busId).collect { loc ->
                 if (loc == null) return@collect
                 lastLoc = loc
 
                 val isOperating = ScheduleHelper.isWithinOperatingWindow(OperatingScheduleService.getSchedule()) &&
                     CollegeCalendarService.isWorkingDay()
-                if (!isOperating) {
+                val pastStartupGrace = (System.currentTimeMillis() - serviceStartMs) > 20_000L
+                if (!isOperating && (hasSeenActiveEmission || pastStartupGrace)) {
                     stopSelfCleanly()
                     return@collect
                 }
@@ -185,8 +189,14 @@ class StudentLiveStripService : Service() {
                     else -> TrackingDisplayState.INACTIVE
                 }
 
+                if (displayState == TrackingDisplayState.ACTIVE) {
+                    hasSeenActiveEmission = true
+                }
+
                 if (displayState == TrackingDisplayState.INACTIVE) {
-                    stopSelfCleanly()
+                    if (hasSeenActiveEmission || pastStartupGrace) {
+                        stopSelfCleanly()
+                    }
                     return@collect
                 }
 

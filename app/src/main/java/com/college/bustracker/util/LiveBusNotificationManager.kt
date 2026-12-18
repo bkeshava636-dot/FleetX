@@ -340,18 +340,18 @@ object LiveBusNotificationManager {
         userStopFraction: Float,
         isExpanded: Boolean
     ): Bitmap {
-        val width = 840
-        val height = if (isExpanded) 84 else 66
+        val width = 480
+        val height = if (isExpanded) 48 else 38
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
         val nightModeFlags = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         val isDark = nightModeFlags == Configuration.UI_MODE_NIGHT_YES
 
-        val padX = 48f
+        val padX = 28f
         val trackLen = width - padX * 2f
         val cy = height / 2f
-        val trackHeight = 10f
+        val trackHeight = 6f
         val progressFrac = (progressPercent.coerceIn(5, 100)) / 100f
         val stopFrac = userStopFraction.coerceIn(0.15f, 0.92f)
         val busX = padX + trackLen * progressFrac
@@ -391,43 +391,43 @@ object LiveBusNotificationManager {
             val milestones = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
             milestones.forEach { frac ->
                 val mx = padX + trackLen * frac
-                if (kotlin.math.abs(mx - busX) < 34f) return@forEach
+                if (kotlin.math.abs(mx - busX) < 20f) return@forEach
                 val isUserStop = kotlin.math.abs(frac - stopFrac) < 0.13f
                 val isPassed = mx < busX
                 when {
                     isUserStop -> {
                         fillNodePaint.color = cardSurface
-                        canvas.drawCircle(mx, cy, 14f, fillNodePaint)
+                        canvas.drawCircle(mx, cy, 8f, fillNodePaint)
                         strokeNodePaint.color = primaryBlue
-                        strokeNodePaint.strokeWidth = 6f
-                        canvas.drawCircle(mx, cy, 14f, strokeNodePaint)
+                        strokeNodePaint.strokeWidth = 3.5f
+                        canvas.drawCircle(mx, cy, 8f, strokeNodePaint)
                     }
                     isPassed -> {
                         fillNodePaint.color = primaryBlue
-                        canvas.drawCircle(mx, cy, 10f, fillNodePaint)
+                        canvas.drawCircle(mx, cy, 5.5f, fillNodePaint)
                     }
                     else -> {
                         fillNodePaint.color = cardSurface
-                        canvas.drawCircle(mx, cy, 9f, fillNodePaint)
+                        canvas.drawCircle(mx, cy, 5f, fillNodePaint)
                         strokeNodePaint.color = borderGray
-                        strokeNodePaint.strokeWidth = 3.5f
-                        canvas.drawCircle(mx, cy, 9f, strokeNodePaint)
+                        strokeNodePaint.strokeWidth = 2f
+                        canvas.drawCircle(mx, cy, 5f, strokeNodePaint)
                     }
                 }
             }
         } else {
-            if (kotlin.math.abs(stopX - busX) >= 34f) {
+            if (kotlin.math.abs(stopX - busX) >= 20f) {
                 fillNodePaint.color = cardSurface
-                canvas.drawCircle(stopX, cy, 12f, fillNodePaint)
+                canvas.drawCircle(stopX, cy, 7f, fillNodePaint)
                 strokeNodePaint.color = primaryBlue
-                strokeNodePaint.strokeWidth = 5f
-                canvas.drawCircle(stopX, cy, 12f, strokeNodePaint)
+                strokeNodePaint.strokeWidth = 3f
+                canvas.drawCircle(stopX, cy, 7f, strokeNodePaint)
             }
         }
 
         // Floating Blue Bus Pill on Track
-        val pillW = if (isExpanded) 76f else 62f
-        val pillH = if (isExpanded) 46f else 38f
+        val pillW = if (isExpanded) 44f else 36f
+        val pillH = if (isExpanded) 26f else 22f
         val pillRect = RectF(busX - pillW / 2f, cy - pillH / 2f, busX + pillW / 2f, cy + pillH / 2f)
 
         val pillHalo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -435,9 +435,9 @@ object LiveBusNotificationManager {
             style = Paint.Style.FILL
         }
         canvas.drawRoundRect(
-            RectF(pillRect.left - 4f, pillRect.top - 4f, pillRect.right + 4f, pillRect.bottom + 4f),
-            (pillH + 8f) / 2f,
-            (pillH + 8f) / 2f,
+            RectF(pillRect.left - 2.5f, pillRect.top - 2.5f, pillRect.right + 2.5f, pillRect.bottom + 2.5f),
+            (pillH + 5f) / 2f,
+            (pillH + 5f) / 2f,
             pillHalo
         )
 
@@ -458,8 +458,8 @@ object LiveBusNotificationManager {
         }
         canvas.drawRoundRect(
             RectF(busLeft, busTop, busLeft + busW, busTop + busH),
-            5f,
-            5f,
+            3f,
+            3f,
             whitePaint
         )
         val windshieldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -467,13 +467,13 @@ object LiveBusNotificationManager {
             style = Paint.Style.FILL
         }
         canvas.drawRoundRect(
-            RectF(busLeft + 4f, busTop + 4f, busLeft + busW - 4f, busTop + busH * 0.48f),
-            2.5f,
-            2.5f,
+            RectF(busLeft + 2.5f, busTop + 2.5f, busLeft + busW - 2.5f, busTop + busH * 0.48f),
+            1.5f,
+            1.5f,
             windshieldPaint
         )
-        canvas.drawCircle(busLeft + 6.5f, busTop + busH - 5f, 2.2f, windshieldPaint)
-        canvas.drawCircle(busLeft + busW - 6.5f, busTop + busH - 5f, 2.2f, windshieldPaint)
+        canvas.drawCircle(busLeft + 4f, busTop + busH - 3f, 1.3f, windshieldPaint)
+        canvas.drawCircle(busLeft + busW - 4f, busTop + busH - 3f, 1.3f, windshieldPaint)
 
         return bitmap
     }

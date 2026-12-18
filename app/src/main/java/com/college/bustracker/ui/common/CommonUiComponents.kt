@@ -1,6 +1,9 @@
 package com.college.bustracker.ui.common
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -9,17 +12,23 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
@@ -423,9 +432,19 @@ fun FloatingCommuterDock(
     tabs: List<DockTabItem>,
     selectedIndex: Int,
     onSelectTab: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    selectedPositionFraction: Float = selectedIndex.toFloat()
 ) {
     val palette = FleetXTheme.colors
+    val clampedTarget = selectedPositionFraction.coerceIn(0f, (tabs.size - 1).coerceAtLeast(0).toFloat())
+    val animatedFraction by animateFloatAsState(
+        targetValue = clampedTarget,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "dockSlidingPill"
+    )
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -440,40 +459,62 @@ fun FloatingCommuterDock(
             border = BorderStroke(1.dp, palette.outline),
             shadowElevation = 10.dp
         ) {
-            Row(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(4.dp)
-                    .selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
             ) {
-                tabs.forEachIndexed { index, item ->
-                    val isSelected = selectedIndex == index
-                    val bgColor by animateColorAsState(
-                        targetValue = if (isSelected) palette.primary else Color.Transparent,
-                        animationSpec = tween(durationMillis = 150),
-                        label = "dockBg"
-                    )
-                    val contentColor by animateColorAsState(
-                        targetValue = if (isSelected) Color.White else palette.textMuted,
-                        animationSpec = tween(durationMillis = 150),
-                        label = "dockFg"
-                    )
+                val tabCount = tabs.size.coerceAtLeast(1)
+                val gapDp = 4.dp
+                val totalGap = gapDp * (tabCount - 1)
+                val slotWidth = (maxWidth - totalGap) / tabCount
 
+                // Smoothly sliding active pill behind the tab items
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                ) {
+                    val stepPx = with(androidx.compose.ui.platform.LocalDensity.current) {
+                        (slotWidth + gapDp).toPx()
+                    }
                     Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(bgColor, RoundedCornerShape(999.dp))
-                            .selectable(
-                                selected = isSelected,
-                                role = Role.Tab,
-                                onClick = { onSelectTab(index) }
-                            )
-                            .padding(vertical = 8.dp, horizontal = 4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
+                            .offset { IntOffset(x = (stepPx * animatedFraction).roundToInt(), y = 0) }
+                            .width(slotWidth)
+                            .fillMaxHeight()
+                            .background(palette.primary, RoundedCornerShape(999.dp))
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max)
+                        .selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(gapDp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    tabs.forEachIndexed { index, item ->
+                        val isSelected = selectedIndex == index
+                        val contentColor by animateColorAsState(
+                            targetValue = if (isSelected) Color.White else palette.textMuted,
+                            animationSpec = tween(durationMillis = 160),
+                            label = "dockFg"
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(999.dp))
+                                .selectable(
+                                    selected = isSelected,
+                                    role = Role.Tab,
+                                    onClick = { onSelectTab(index) }
+                                )
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
@@ -507,6 +548,7 @@ fun FloatingCommuterDock(
                     }
                 }
             }
+        }
         }
     }
 }

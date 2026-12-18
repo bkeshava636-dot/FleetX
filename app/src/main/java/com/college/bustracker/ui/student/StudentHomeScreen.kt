@@ -1,15 +1,19 @@
 package com.college.bustracker.ui.student
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import com.college.bustracker.ui.common.FleetXMotion
 import com.college.bustracker.ui.common.fleetXCardMotion
 import com.college.bustracker.ui.common.fleetXTouchTarget
@@ -40,8 +44,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.animation.animateContentSize
+import androidx.compose.material.icons.filled.CloseFullscreen
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.SystemUpdate
@@ -320,8 +326,15 @@ fun StudentHomeScreen(
     }
 
     val pagerState = rememberPagerState(initialPage = selectedTab, pageCount = { 4 })
+    var isFullMapExpanded by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(pagerState.currentPage) {
         selectedTab = pagerState.currentPage
+        if (pagerState.currentPage != 0 && isFullMapExpanded) {
+            isFullMapExpanded = false
+        }
+    }
+    BackHandler(enabled = isFullMapExpanded) {
+        isFullMapExpanded = false
     }
 
     Box(
@@ -331,7 +344,8 @@ fun StudentHomeScreen(
     ) {
         HorizontalPager(
             state = pagerState,
-            beyondViewportPageCount = 1,
+            beyondViewportPageCount = 3,
+            userScrollEnabled = pagerState.currentPage != 0 && !isFullMapExpanded,
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
@@ -344,8 +358,9 @@ fun StudentHomeScreen(
                     }
                     var mapType by remember { mutableStateOf(MapType.NORMAL) }
                     val mapStops = remember(stops) { stops.filter { it.hasCoordinates } }
-                    val fallbackCenter = remember(mapStops) {
-                        mapStops.firstOrNull()?.let { LatLng(it.latitude, it.longitude) }
+                    val fallbackCenter = remember(selectedStop, mapStops) {
+                        selectedStop?.takeIf { it.hasCoordinates }?.let { LatLng(it.latitude, it.longitude) }
+                            ?: mapStops.firstOrNull()?.let { LatLng(it.latitude, it.longitude) }
                             ?: LatLng(15.1394, 76.9214)
                     }
                     val cameraPositionState = rememberCameraPositionState {
@@ -356,22 +371,44 @@ fun StudentHomeScreen(
                         } else {
                             fallbackCenter
                         }
-                        position = CameraPosition.fromLatLngZoom(target, 14f)
+                        position = CameraPosition.fromLatLngZoom(target, 14.5f)
                     }
                     var centeredBusIdForLive by remember { mutableStateOf<String?>(null) }
-                    var centeredBusIdForFallback by remember { mutableStateOf<String?>(null) }
-                    LaunchedEffect(selectedBus?.busId, liveLoc?.latitude, liveLoc?.longitude, trackingState, mapStops) {
+                    var centeredTargetKeyForFallback by remember { mutableStateOf<String?>(null) }
+                    LaunchedEffect(
+                        selectedBus?.busId,
+                        selectedStop?.stopId,
+                        liveLoc?.latitude,
+                        liveLoc?.longitude,
+                        trackingState,
+                        mapStops
+                    ) {
                         val busId = selectedBus?.busId ?: return@LaunchedEffect
                         val lat = liveLoc?.latitude ?: 0.0
                         val lng = liveLoc?.longitude ?: 0.0
                         if (lat != 0.0 && lng != 0.0 && trackingState != TrackingDisplayState.INACTIVE) {
                             if (centeredBusIdForLive != busId) {
+                                val isInitial = centeredBusIdForLive == null && centeredTargetKeyForFallback == null
                                 centeredBusIdForLive = busId
-                                cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lng), 14f), 500)
+                                val update = CameraUpdateFactory.newLatLngZoom(LatLng(lat, lng), 14.5f)
+                                if (isInitial) {
+                                    cameraPositionState.move(update)
+                                } else {
+                                    cameraPositionState.animate(update, 450)
+                                }
                             }
-                        } else if (mapStops.isNotEmpty() && centeredBusIdForFallback != busId && centeredBusIdForLive != busId) {
-                            centeredBusIdForFallback = busId
-                            cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(fallbackCenter, 14f), 500)
+                        } else if (mapStops.isNotEmpty() || selectedStop?.hasCoordinates == true) {
+                            val stopKey = "${busId}_${selectedStop?.stopId ?: ""}_${fallbackCenter.latitude}_${fallbackCenter.longitude}"
+                            if (centeredTargetKeyForFallback != stopKey && centeredBusIdForLive != busId) {
+                                val isInitial = centeredTargetKeyForFallback == null && centeredBusIdForLive == null
+                                centeredTargetKeyForFallback = stopKey
+                                val update = CameraUpdateFactory.newLatLngZoom(fallbackCenter, 14.5f)
+                                if (isInitial) {
+                                    cameraPositionState.move(update)
+                                } else {
+                                    cameraPositionState.animate(update, 450)
+                                }
+                            }
                         }
                     }
 
@@ -381,20 +418,21 @@ fun StudentHomeScreen(
                     var sheetHeightPx by remember { mutableIntStateOf(0) }
                     val pullDismissThresholdPx = with(density) { 88.dp.toPx() }
                     val pullUpMaxPx = with(density) { 64.dp.toPx() }
+                    val sheetVisibilityProgress by animateFloatAsState(
+                        targetValue = if (isFullMapExpanded) 0f else 1f,
+                        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                        label = "sheetVisibility"
+                    )
+                    val totalSheetOffsetPx = ((1f - sheetVisibilityProgress) * sheetHeightPx.toFloat()) + sheetDragY.value
                     val mapBottomPaddingDp = with(density) {
-                        ((sheetHeightPx - sheetDragY.value).coerceAtLeast(0f)).toDp()
+                        ((sheetHeightPx - totalSheetOffsetPx).coerceAtLeast(0f)).toDp()
                     }
-                    val pullUpProgress = ((-sheetDragY.value) / pullUpMaxPx).coerceIn(0f, 1f)
+                    val pullUpProgress = if (isFullMapExpanded) 0f else ((-sheetDragY.value) / pullUpMaxPx).coerceIn(0f, 1f)
 
-                    // Reset sheet offset cleanly when returning from Full Map
-                    DisposableEffect(lifecycleOwner) {
-                        val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
-                            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                                coroutineScope.launch { sheetDragY.snapTo(0f) }
-                            }
+                    LaunchedEffect(isFullMapExpanded) {
+                        if (!isFullMapExpanded && sheetDragY.value != 0f) {
+                            sheetDragY.snapTo(0f)
                         }
-                        lifecycleOwner.lifecycle.addObserver(obs)
-                        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
                     }
 
                     Box(
@@ -490,6 +528,8 @@ fun StudentHomeScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Surface(
+                                    onClick = { if (isFullMapExpanded) isFullMapExpanded = false },
+                                    enabled = isFullMapExpanded,
                                     shape = RoundedCornerShape(999.dp),
                                     color = palette.surfaceCard.copy(alpha = 0.94f),
                                     border = BorderStroke(1.dp, palette.outline),
@@ -506,8 +546,8 @@ fun StudentHomeScreen(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Default.DirectionsBus,
-                                                contentDescription = null,
+                                                imageVector = if (isFullMapExpanded) Icons.AutoMirrored.Filled.ArrowBack else Icons.Default.DirectionsBus,
+                                                contentDescription = if (isFullMapExpanded) stringResource(R.string.back) else null,
                                                 tint = Color.White,
                                                 modifier = Modifier.size(16.dp)
                                             )
@@ -515,20 +555,22 @@ fun StudentHomeScreen(
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Column {
                                             Text(
-                                                text = "FleetX",
+                                                text = if (isFullMapExpanded) formattedBusTitle else "FleetX",
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = palette.onSurfaceCard,
                                                 lineHeight = 14.sp
                                             )
                                             Text(
-                                                text = stringResource(R.string.live_map_subtitle),
+                                                text = if (isFullMapExpanded) (route?.name ?: stringResource(R.string.live_map_subtitle)) else stringResource(R.string.live_map_subtitle),
                                                 fontFamily = FleetXMonoFamily,
                                                 fontSize = 9.sp,
                                                 fontWeight = FontWeight.Medium,
                                                 color = palette.textMuted,
                                                 letterSpacing = 0.6.sp,
-                                                lineHeight = 10.sp
+                                                lineHeight = 10.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
@@ -717,7 +759,7 @@ fun StudentHomeScreen(
                                     }
 
                                     Surface(
-                                        onClick = onNavigateToMap,
+                                        onClick = { isFullMapExpanded = !isFullMapExpanded },
                                         shape = CircleShape,
                                         color = palette.surfaceCard.copy(alpha = 0.94f),
                                         border = BorderStroke(1.dp, palette.outline),
@@ -726,7 +768,7 @@ fun StudentHomeScreen(
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
-                                                imageVector = Icons.Default.OpenInFull,
+                                                imageVector = if (isFullMapExpanded) Icons.Default.CloseFullscreen else Icons.Default.OpenInFull,
                                                 contentDescription = stringResource(R.string.expand_full_map),
                                                 tint = palette.onSurfaceCard,
                                                 modifier = Modifier.size(17.dp)
@@ -744,8 +786,9 @@ fun StudentHomeScreen(
                                 .align(Alignment.BottomCenter)
                                 .fillMaxWidth()
                                 .onSizeChanged { sheetHeightPx = it.height }
-                                .offset { IntOffset(0, sheetDragY.value.roundToInt()) }
-                                .pointerInput(pullDismissThresholdPx, pullUpMaxPx) {
+                                .offset { IntOffset(0, totalSheetOffsetPx.roundToInt()) }
+                                .pointerInput(pullDismissThresholdPx, pullUpMaxPx, isFullMapExpanded) {
+                                    if (isFullMapExpanded) return@pointerInput
                                     detectVerticalDragGestures(
                                         onVerticalDrag = { change, dragAmount ->
                                             change.consume()
@@ -762,12 +805,11 @@ fun StudentHomeScreen(
                                         onDragEnd = {
                                             coroutineScope.launch {
                                                 if (sheetDragY.value > pullDismissThresholdPx) {
-                                                    val targetY = (sheetHeightPx.toFloat()).coerceAtLeast(pullDismissThresholdPx * 2f)
+                                                    isFullMapExpanded = true
                                                     sheetDragY.animateTo(
-                                                        targetValue = targetY,
-                                                        animationSpec = tween(durationMillis = 160, easing = FastOutLinearInEasing)
+                                                        targetValue = 0f,
+                                                        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
                                                     )
-                                                    onNavigateToMap()
                                                 } else {
                                                     sheetDragY.animateTo(
                                                         targetValue = 0f,
@@ -1117,32 +1159,39 @@ fun StudentHomeScreen(
             }
         }
 
-        FloatingCommuterDock(
-            tabs = listOf(
-                DockTabItem(
-                    label = stringResource(R.string.tab_live_track),
-                    icon = Icons.Default.DirectionsBus
-                ),
-                DockTabItem(
-                    label = stringResource(R.string.notices),
-                    icon = Icons.Default.Description,
-                    badgeCount = unreadNoticeCount
-                ),
-                DockTabItem(
-                    label = stringResource(R.string.bus_pass),
-                    icon = Icons.Default.Badge
-                ),
-                DockTabItem(
-                    label = stringResource(R.string.tab_schedule_info),
-                    icon = Icons.Default.Schedule
-                )
-            ),
-            selectedIndex = selectedTab,
-            onSelectTab = { target ->
-                coroutineScope.launch { pagerState.animateScrollToPage(target) }
-            },
+        AnimatedVisibility(
+            visible = !isFullMapExpanded,
+            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(tween(180)),
+            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(tween(160)),
             modifier = Modifier.align(Alignment.BottomCenter)
-        )
+        ) {
+            FloatingCommuterDock(
+                tabs = listOf(
+                    DockTabItem(
+                        label = stringResource(R.string.tab_live_track),
+                        icon = Icons.Default.DirectionsBus
+                    ),
+                    DockTabItem(
+                        label = stringResource(R.string.notices),
+                        icon = Icons.Default.Description,
+                        badgeCount = unreadNoticeCount
+                    ),
+                    DockTabItem(
+                        label = stringResource(R.string.bus_pass),
+                        icon = Icons.Default.Badge
+                    ),
+                    DockTabItem(
+                        label = stringResource(R.string.tab_schedule_info),
+                        icon = Icons.Default.Schedule
+                    )
+                ),
+                selectedIndex = selectedTab,
+                selectedPositionFraction = pagerState.currentPage + pagerState.currentPageOffsetFraction,
+                onSelectTab = { target ->
+                    coroutineScope.launch { pagerState.animateScrollToPage(target) }
+                }
+            )
+        }
     }
 
     if (showInfoUpdatesDialog) {

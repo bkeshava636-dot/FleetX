@@ -543,8 +543,9 @@ class StudentViewModel : ViewModel() {
             val chosenStop = matchingStop ?: matchingByOrder ?: matchingByName ?: sanitizedRoute.stops.first()
             _selectedStop.value = chosenStop
 
-            // Persist selection when matched by fallback or first-time default so background service stays in sync
-            if (matchingStop == null || matchingByOrder != null || matchingByName != null) {
+            // Persist selection ONLY when matched by fallback or when no stop was previously saved;
+            // never overwrite an existing saved stop if routes/seed load before Firestore matches.
+            if (matchingByOrder != null || matchingByName != null || (savedStopId.isNullOrBlank() && savedStopOrder <= 0)) {
                 StudentPreferences.saveSelection(app.applicationContext, bus.busId, chosenStop.stopId, chosenStop.order)
             }
         } else {
