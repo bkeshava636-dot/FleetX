@@ -1,8 +1,8 @@
 {
-  "versionCode": 10058,
-  "versionName": "1.0.58",
-  "downloadUrl": "https://github.com/bkeshava636-dot/FleetX/releases/download/v1.0.58/FleetX-v1.0.58.apk",
-  "sha256": "6b266f9ee55f022bf75adc3010a95a359dc63776e8a43bea36637e7377dc4ace",
-  "releaseNotes": "\u2022 Allow live driver manual tracking updates on Student Dashboard & Live Route Strip (v1.0.58)",
-  "publishedAt": "2026-12-18T14:28:58Z"
+  "versionCode": 10059,
+  "versionName": "1.0.59",
+  "downloadUrl": "https://github.com/bkeshava636-dot/FleetX/releases/download/v1.0.59/FleetX-v1.0.59.apk",
+  "sha256": "99ba2380efe887fe7d725dd55a89c35d4c1ef4cb4695ca7e004514b444eb8d95",
+  "releaseNotes": "\u2022 Crisp notification strip & stop ETA, exact Bus Pass art & golden-hour #FleetX pull-up scene (v1.0.59)",
+  "publishedAt": "2026-12-18T15:25:32Z"
 }
