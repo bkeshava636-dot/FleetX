@@ -855,7 +855,7 @@ private fun BusPassIdleContent(
 
             } else {
                 // SWISS TICKET-STUB EMPTY STATE
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(36.dp))
                 SwissCard(cornerRadius = 22.dp) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(
@@ -1118,19 +1118,22 @@ private fun SmartTransitIdIllustration(modifier: Modifier = Modifier) {
         val cx = size.width / 2f
         val cy = size.height / 2f
         val cardW = size.width * 0.62f
-        val cardH = cardW * 0.64f
+        val cardH = cardW * 0.63f
         val left = cx - cardW / 2f
         val top = cy - cardH / 2f
 
-        // Subtle shadow beneath tilted card
-        drawRoundRect(
-            color = Color(0x22155EEF),
-            topLeft = Offset(cx - cardW * 0.38f, cy + cardH * 0.56f),
-            size = Size(cardW * 0.76f, 10.dp.toPx()),
-            cornerRadius = CornerRadius(999f, 999f)
+        // Soft elliptical drop shadow beneath tilted card
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0x30155EEF), Color(0x00155EEF)),
+                center = Offset(cx, cy + cardH * 0.62f),
+                radius = cardW * 0.45f
+            ),
+            topLeft = Offset(cx - cardW * 0.40f, cy + cardH * 0.54f),
+            size = Size(cardW * 0.80f, 14.dp.toPx())
         )
 
-        rotate(degrees = 14f, pivot = Offset(cx, cy)) {
+        rotate(degrees = 18f, pivot = Offset(cx, cy)) {
             // Card outer dark navy border
             drawRoundRect(
                 color = Color(0xFF0F172A),
@@ -1141,7 +1144,7 @@ private fun SmartTransitIdIllustration(modifier: Modifier = Modifier) {
             // Main blue gradient card body
             drawRoundRect(
                 brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFF3B82F6), Color(0xFF155EEF), Color(0xFF1E3A8A)),
+                    colors = listOf(Color(0xFF3B82F6), Color(0xFF1D4ED8), Color(0xFF1E3A8A)),
                     start = Offset(left, top),
                     end = Offset(left + cardW, top + cardH)
                 ),
@@ -1149,51 +1152,105 @@ private fun SmartTransitIdIllustration(modifier: Modifier = Modifier) {
                 size = Size(cardW, cardH),
                 cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx())
             )
+            // Glossy diagonal sheen across card
+            val sheenPath = Path().apply {
+                moveTo(left + cardW * 0.25f, top)
+                lineTo(left + cardW * 0.62f, top)
+                lineTo(left + cardW * 0.34f, top + cardH)
+                lineTo(left + cardW * 0.05f, top + cardH)
+                close()
+            }
+            drawPath(
+                path = sheenPath,
+                color = Color.White.copy(alpha = 0.14f)
+            )
             // Top dark magnetic stripe
             drawRect(
                 color = Color(0xFF0B132B),
-                topLeft = Offset(left, top + cardH * 0.14f),
-                size = Size(cardW, cardH * 0.12f)
+                topLeft = Offset(left, top + cardH * 0.12f),
+                size = Size(cardW, cardH * 0.13f)
             )
-            // Avatar circle on left
-            val avatarR = cardH * 0.17f
-            val avatarCenter = Offset(left + cardW * 0.22f, top + cardH * 0.48f)
+            // Avatar circle on left with head + shoulders silhouette
+            val avatarR = cardH * 0.16f
+            val avatarCenter = Offset(left + cardW * 0.22f, top + cardH * 0.46f)
+            drawCircle(
+                color = Color(0xFF0F172A),
+                radius = avatarR + 1.5.dp.toPx(),
+                center = avatarCenter
+            )
             drawCircle(
                 color = Color.White,
                 radius = avatarR,
                 center = avatarCenter
             )
             drawCircle(
-                color = Color(0xFF0F172A),
-                radius = avatarR * 0.35f,
-                center = Offset(avatarCenter.x, avatarCenter.y - avatarR * 0.15f)
+                color = Color(0xFF334155),
+                radius = avatarR * 0.32f,
+                center = Offset(avatarCenter.x, avatarCenter.y - avatarR * 0.18f)
             )
-            // Contactless NFC waves on right
+            drawArc(
+                color = Color(0xFF334155),
+                startAngle = 195f,
+                sweepAngle = 150f,
+                useCenter = true,
+                topLeft = Offset(avatarCenter.x - avatarR * 0.56f, avatarCenter.y + avatarR * 0.12f),
+                size = Size(avatarR * 1.12f, avatarR * 0.85f)
+            )
+
+            // Warm Amber/Gold Contactless NFC Waves on right
             val waveCenter = Offset(left + cardW * 0.80f, top + cardH * 0.48f)
             for (i in 1..3) {
-                val r = i * 5.dp.toPx()
+                val r = i * 4.5.dp.toPx()
                 drawArc(
-                    color = Color.White.copy(alpha = 0.85f),
-                    startAngle = -40f,
-                    sweepAngle = 80f,
+                    color = Color(0xFFFBBF24).copy(alpha = 0.92f),
+                    startAngle = -42f,
+                    sweepAngle = 84f,
                     useCenter = false,
                     topLeft = Offset(waveCenter.x - r, waveCenter.y - r),
                     size = Size(r * 2f, r * 2f),
                     style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
                 )
             }
-            // ID badge circle bottom-left
+
+            // Bottom-left ID emblem circle
+            val idCenter = Offset(left + cardW * 0.15f, top + cardH * 0.78f)
             drawCircle(
-                color = Color.White.copy(alpha = 0.9f),
-                radius = cardH * 0.09f,
-                center = Offset(left + cardW * 0.16f, top + cardH * 0.78f)
+                color = Color.White.copy(alpha = 0.95f),
+                radius = cardH * 0.085f,
+                center = idCenter
             )
-            // Bus silhouette bottom center-right
+            drawCircle(
+                color = Color(0xFF155EEF),
+                radius = cardH * 0.035f,
+                center = idCenter
+            )
+
+            // Bottom skyline silhouettes: mini bus, coach bus, campus building
+            val baseBottom = top + cardH * 0.86f
+            // Mini bus
             drawRoundRect(
                 color = Color.White.copy(alpha = 0.9f),
-                topLeft = Offset(left + cardW * 0.42f, top + cardH * 0.72f),
-                size = Size(cardW * 0.22f, cardH * 0.14f),
-                cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                topLeft = Offset(left + cardW * 0.30f, baseBottom - cardH * 0.11f),
+                size = Size(cardW * 0.09f, cardH * 0.10f),
+                cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+            )
+            // Coach bus
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.95f),
+                topLeft = Offset(left + cardW * 0.42f, baseBottom - cardH * 0.13f),
+                size = Size(cardW * 0.14f, cardH * 0.12f),
+                cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx())
+            )
+            // Campus arch + building
+            drawRect(
+                color = Color.White.copy(alpha = 0.85f),
+                topLeft = Offset(left + cardW * 0.60f, baseBottom - cardH * 0.14f),
+                size = Size(cardW * 0.12f, cardH * 0.13f)
+            )
+            drawRect(
+                color = Color.White.copy(alpha = 0.9f),
+                topLeft = Offset(left + cardW * 0.74f, baseBottom - cardH * 0.22f),
+                size = Size(cardW * 0.11f, cardH * 0.21f)
             )
         }
     }

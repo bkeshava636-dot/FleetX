@@ -248,20 +248,30 @@ object LiveBusNotificationManager {
             else -> localizedCtx.getString(R.string.notif_bus_started_headline)
         }
 
-        val nextStopLine = if (data.nextStopName.isNotBlank()) {
-            localizedCtx.getString(R.string.notif_next_stop_format, data.nextStopName)
-        } else {
-            data.routeName
-        }
+        val clockEta = formatArrivalClockTime(data.etaMinutes)
+        val userStop = data.userStopName?.trim()?.takeIf { it.isNotBlank() }
 
-        val subStatus = when {
-            data.stopsAway > 0 && data.nextStopName.isNotBlank() ->
-                localizedCtx.getString(R.string.notif_stops_away_format, data.stopsAway, data.nextStopName)
-            data.nextStopName.isNotBlank() -> nextStopLine
+        val nextStopLine = when {
+            userStop != null && clockEta.isNotBlank() -> "$userStop · $clockEta"
+            userStop != null -> userStop
+            data.nextStopName.isNotBlank() && clockEta.isNotBlank() ->
+                "${localizedCtx.getString(R.string.notif_next_stop_format, data.nextStopName)} · $clockEta"
+            data.nextStopName.isNotBlank() ->
+                localizedCtx.getString(R.string.notif_next_stop_format, data.nextStopName)
             else -> data.routeName
         }
 
-        val clockEta = formatArrivalClockTime(data.etaMinutes)
+        val subStatus = when {
+            data.stopsAway > 0 && userStop != null ->
+                "${data.stopsAway} stops away · To $userStop"
+            userStop != null && data.nextStopName.isNotBlank() ->
+                "To $userStop · ${localizedCtx.getString(R.string.notif_next_stop_format, data.nextStopName)}"
+            data.stopsAway > 0 && data.nextStopName.isNotBlank() ->
+                localizedCtx.getString(R.string.notif_stops_away_format, data.stopsAway, data.nextStopName)
+            data.nextStopName.isNotBlank() ->
+                localizedCtx.getString(R.string.notif_next_stop_format, data.nextStopName)
+            else -> data.routeName
+        }
         val openMapPi = createOpenMapPendingIntent(context, data.busId, requestCode = LIVE_STRIP_NOTIFICATION_ID)
         val stopTrackingPi = createStopTrackingPendingIntent(context, data.busId)
 
@@ -344,15 +354,15 @@ object LiveBusNotificationManager {
         userStopFraction: Float,
         isExpanded: Boolean
     ): Bitmap {
-        val width = 480
-        val height = if (isExpanded) 48 else 38
+        val width = 600
+        val height = if (isExpanded) 52 else 44
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
         val nightModeFlags = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         val isDark = nightModeFlags == Configuration.UI_MODE_NIGHT_YES
 
-        val padX = 28f
+        val padX = 34f
         val trackLen = width - padX * 2f
         val cy = height / 2f
         val trackHeight = 6f
@@ -429,9 +439,9 @@ object LiveBusNotificationManager {
             }
         }
 
-        // Floating Blue Bus Pill on Track
-        val pillW = if (isExpanded) 44f else 36f
-        val pillH = if (isExpanded) 26f else 22f
+        // Floating Blue Bus Pill on Track (true 1:1 proportions with fitCenter)
+        val pillW = if (isExpanded) 46f else 38f
+        val pillH = if (isExpanded) 30f else 24f
         val pillRect = RectF(busX - pillW / 2f, cy - pillH / 2f, busX + pillW / 2f, cy + pillH / 2f)
 
         val pillHalo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -451,19 +461,18 @@ object LiveBusNotificationManager {
         }
         canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillPaint)
 
-        // Crisp White Bus Silhouette inside Pill
-        val busW = pillW * 0.44f
-        val busH = pillH * 0.52f
-        val busLeft = busX - busW / 2f
-        val busTop = cy - busH / 2f
+        // Crisp 1:1 White Bus Silhouette inside Pill
+        val busSize = if (isExpanded) 18f else 14f
+        val busLeft = busX - busSize / 2f
+        val busTop = cy - busSize / 2f
         val whitePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             style = Paint.Style.FILL
         }
         canvas.drawRoundRect(
-            RectF(busLeft, busTop, busLeft + busW, busTop + busH),
-            3f,
-            3f,
+            RectF(busLeft, busTop, busLeft + busSize, busTop + busSize),
+            3.5f,
+            3.5f,
             whitePaint
         )
         val windshieldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -471,13 +480,13 @@ object LiveBusNotificationManager {
             style = Paint.Style.FILL
         }
         canvas.drawRoundRect(
-            RectF(busLeft + 2.5f, busTop + 2.5f, busLeft + busW - 2.5f, busTop + busH * 0.48f),
+            RectF(busLeft + 2.5f, busTop + 2.5f, busLeft + busSize - 2.5f, busTop + busSize * 0.50f),
             1.5f,
             1.5f,
             windshieldPaint
         )
-        canvas.drawCircle(busLeft + 4f, busTop + busH - 3f, 1.3f, windshieldPaint)
-        canvas.drawCircle(busLeft + busW - 4f, busTop + busH - 3f, 1.3f, windshieldPaint)
+        canvas.drawCircle(busLeft + 4f, busTop + busSize - 3.2f, 1.4f, windshieldPaint)
+        canvas.drawCircle(busLeft + busSize - 4f, busTop + busSize - 3.2f, 1.4f, windshieldPaint)
 
         return bitmap
     }

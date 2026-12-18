@@ -138,10 +138,10 @@
     <ImageView
         android:id="@+id/notif_route_strip_image"
         android:layout_width="match_parent"
-        android:layout_height="30dp"
+        android:layout_height="32dp"
         android:layout_marginTop="8dp"
         android:contentDescription="@null"
-        android:scaleType="fitXY" />
+        android:scaleType="fitCenter" />
 
     <!-- 3-Column Stop Labels -->
     <LinearLayout

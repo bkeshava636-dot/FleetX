@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -4286,13 +4287,13 @@ private fun UpdateReminderBanner(
 private fun AnimatedCartoonBusReveal(progress: Float) {
     val palette = FleetXTheme.colors
     val clamped = progress.coerceIn(0f, 1f)
-    val infiniteTransition = rememberInfiniteTransition(label = "cartoonBusScene")
+    val infiniteTransition = rememberInfiniteTransition(label = "fleetxPullUpScene")
 
     val wheelAngle by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 700, easing = LinearEasing),
+            animation = tween(durationMillis = 650, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "wheelSpin"
@@ -4301,7 +4302,7 @@ private fun AnimatedCartoonBusReveal(progress: Float) {
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = LinearEasing),
+            animation = tween(durationMillis = 800, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "roadScroll"
@@ -4310,36 +4311,41 @@ private fun AnimatedCartoonBusReveal(progress: Float) {
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 650, easing = LinearEasing),
+            animation = tween(durationMillis = 700, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "busBounce"
+        label = "coachBounce"
     )
     val cloudDrift by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 5000, easing = LinearEasing),
+            animation = tween(durationMillis = 6000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "cloudDrift"
     )
 
-    val skyTop = if (palette.isDark) Color(0xFF0F1C36) else Color(0xFFEAF2FF)
-    val hillColor = if (palette.isDark) Color(0xFF172B4D) else Color(0xFFD6E6FF)
-    val roadColor = if (palette.isDark) Color(0xFF1E293B) else Color(0xFF334155)
-    val cloudColor = if (palette.isDark) Color(0xFF334155).copy(alpha = 0.6f) else Color.White.copy(alpha = 0.9f)
+    val skyColors = if (palette.isDark) {
+        listOf(Color(0xFF1E1B4B), Color(0xFF312E81), Color(0xFF4C1D95), Color(0xFF7C2D12))
+    } else {
+        listOf(Color(0xFF93A5E8), Color(0xFFBFAFE6), Color(0xFFF3C6A5), Color(0xFFFDE0B8))
+    }
+    val farMountainColor = if (palette.isDark) Color(0xFF312E81).copy(alpha = 0.65f) else Color(0xFF9FA8DA).copy(alpha = 0.55f)
+    val nearMountainColor = if (palette.isDark) Color(0xFF1E293B).copy(alpha = 0.85f) else Color(0xFF7986CB).copy(alpha = 0.55f)
+    val skylineColor = if (palette.isDark) Color(0xFF1E293B).copy(alpha = 0.7f) else Color(0xFF8C9EFF).copy(alpha = 0.30f)
+    val treeFoliageDark = if (palette.isDark) Color(0xFF14532D) else Color(0xFF3F6212)
+    val treeFoliageLight = if (palette.isDark) Color(0xFF166534) else Color(0xFF65A30D)
+    val roadTopColor = if (palette.isDark) Color(0xFF0F172A) else Color(0xFF334155)
+    val roadBottomColor = if (palette.isDark) Color(0xFF020617) else Color(0xFF1E293B)
     val busBlue = palette.primary
-    val busCream = if (palette.isDark) Color(0xFFF8FAFC) else Color(0xFFFFFFFF)
-    val windowTint = if (palette.isDark) Color(0xFFBAE6FD) else Color(0xFFDBEAFE)
-    val accentAmber = Color(0xFFF59E0B)
+    val warmGold = Color(0xFFFBBF24)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height((140f * clamped).dp)
+            .height((148f * clamped).dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(skyTop)
             .border(1.dp, palette.outline, RoundedCornerShape(18.dp))
             .graphicsLayer { alpha = (clamped * 1.25f).coerceIn(0f, 1f) }
     ) {
@@ -4348,39 +4354,91 @@ private fun AnimatedCartoonBusReveal(progress: Float) {
             val h = size.height
             if (w <= 0f || h <= 0f) return@Canvas
 
-            val roadTop = h * 0.72f
+            val roadTop = h * 0.74f
             val roadH = h - roadTop
 
-            // 1. Drifting Cartoon Clouds
-            val c1x = ((w * 0.25f - cloudDrift * w * 0.5f) + w * 1.2f) % (w * 1.2f) - w * 0.1f
-            val c2x = ((w * 0.72f - cloudDrift * w * 0.35f) + w * 1.2f) % (w * 1.2f) - w * 0.1f
-            listOf(Pair(c1x, h * 0.22f), Pair(c2x, h * 0.16f)).forEach { (cx, cy) ->
-                drawCircle(cloudColor, radius = 14f, center = Offset(cx, cy))
-                drawCircle(cloudColor, radius = 18f, center = Offset(cx + 16f, cy - 4f))
-                drawCircle(cloudColor, radius = 13f, center = Offset(cx + 32f, cy))
+            // 1. Golden-hour / twilight gradient sky + horizon sun glow
+            drawRect(
+                brush = Brush.verticalGradient(colors = skyColors, startY = 0f, endY = roadTop),
+                topLeft = Offset.Zero,
+                size = Size(w, roadTop)
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x66FDE68A), Color(0x00FDE68A)),
+                    center = Offset(w * 0.56f, roadTop - h * 0.08f),
+                    radius = w * 0.42f
+                ),
+                center = Offset(w * 0.56f, roadTop - h * 0.08f),
+                radius = w * 0.42f
+            )
+
+            // 2. Soft sunlit clouds
+            val c1x = ((w * 0.28f - cloudDrift * w * 0.45f) + w * 1.25f) % (w * 1.25f) - w * 0.12f
+            val c2x = ((w * 0.75f - cloudDrift * w * 0.30f) + w * 1.25f) % (w * 1.25f) - w * 0.12f
+            val cloudTint = if (palette.isDark) Color(0x44CBD5E1) else Color(0x88FFF7ED)
+            listOf(Pair(c1x, h * 0.18f), Pair(c2x, h * 0.13f)).forEach { (cx, cy) ->
+                drawRoundRect(cloudTint, topLeft = Offset(cx, cy), size = Size(68f, 14f), cornerRadius = CornerRadius(999f, 999f))
+                drawCircle(cloudTint, radius = 14f, center = Offset(cx + 22f, cy + 2f))
+                drawCircle(cloudTint, radius = 11f, center = Offset(cx + 42f, cy + 4f))
             }
 
-            // 2. Rolling Campus Hills
-            val hillPath = Path().apply {
+            // 3. Layered mountain ridges & hazy campus/city skyline
+            val farHill = Path().apply {
                 moveTo(0f, roadTop)
-                quadraticTo(w * 0.22f, roadTop - h * 0.24f, w * 0.48f, roadTop)
-                quadraticTo(w * 0.74f, roadTop - h * 0.28f, w, roadTop)
+                lineTo(0f, roadTop - h * 0.18f)
+                quadraticTo(w * 0.18f, roadTop - h * 0.34f, w * 0.42f, roadTop - h * 0.16f)
+                quadraticTo(w * 0.68f, roadTop - h * 0.32f, w, roadTop - h * 0.14f)
                 lineTo(w, roadTop)
                 close()
             }
-            drawPath(hillPath, color = hillColor)
+            drawPath(farHill, color = farMountainColor)
 
-            // 3. Road & Scrolling Dashes
-            drawRect(color = roadColor, topLeft = Offset(0f, roadTop), size = Size(w, roadH))
-            val dashW = 28f
+            val bWidths = listOf(18f, 24f, 15f, 28f, 20f, 16f, 26f, 22f)
+            val bHeights = listOf(28f, 44f, 24f, 52f, 34f, 22f, 46f, 30f)
+            var bx = w * 0.46f
+            for (i in bWidths.indices) {
+                if (bx > w * 0.92f) break
+                drawRect(
+                    color = skylineColor,
+                    topLeft = Offset(bx, roadTop - bHeights[i]),
+                    size = Size(bWidths[i], bHeights[i])
+                )
+                bx += bWidths[i] + 4f
+            }
+
+            val nearHill = Path().apply {
+                moveTo(0f, roadTop)
+                lineTo(0f, roadTop - h * 0.12f)
+                quadraticTo(w * 0.25f, roadTop - h * 0.24f, w * 0.56f, roadTop - h * 0.08f)
+                quadraticTo(w * 0.80f, roadTop - h * 0.16f, w, roadTop - h * 0.06f)
+                lineTo(w, roadTop)
+                close()
+            }
+            drawPath(nearHill, color = nearMountainColor)
+
+            // 4. Sunlit Foliage Trees (Left & Right)
+            listOf(Triple(w * 0.09f, 32f, 24f), Triple(w * 0.93f, 28f, 20f)).forEach { (tx, trunkH, crownR) ->
+                drawLine(Color(0xFF451A03), Offset(tx, roadTop), Offset(tx, roadTop - trunkH), strokeWidth = 5f, cap = StrokeCap.Round)
+                drawCircle(treeFoliageDark, radius = crownR, center = Offset(tx, roadTop - trunkH - crownR * 0.45f))
+                drawCircle(treeFoliageLight, radius = crownR * 0.72f, center = Offset(tx - crownR * 0.2f, roadTop - trunkH - crownR * 0.65f))
+            }
+
+            // 5. Asphalt Road, Curb & Scrolling Dashes
+            drawRect(
+                brush = Brush.verticalGradient(colors = listOf(roadTopColor, roadBottomColor), startY = roadTop, endY = h),
+                topLeft = Offset(0f, roadTop),
+                size = Size(w, roadH)
+            )
+            drawLine(Color.White.copy(alpha = 0.25f), Offset(0f, roadTop), Offset(w, roadTop), strokeWidth = 2f)
+            val dashW = 30f
             val dashGap = 24f
             val step = dashW + dashGap
-            val offsetPx = roadPhase * step
-            var dx = -offsetPx
-            val dashY = roadTop + roadH * 0.52f
+            var dx = -(roadPhase * step)
+            val dashY = roadTop + roadH * 0.55f
             while (dx < w) {
                 drawLine(
-                    color = Color.White.copy(alpha = 0.75f),
+                    color = Color.White.copy(alpha = 0.65f),
                     start = Offset(dx, dashY),
                     end = Offset(dx + dashW, dashY),
                     strokeWidth = 3.5f,
@@ -4389,140 +4447,148 @@ private fun AnimatedCartoonBusReveal(progress: Float) {
                 dx += step
             }
 
-            // 4. Bus Stop Sign & Waving Cartoon Student (Right side)
-            val stopX = w * 0.84f
-            val poleTop = roadTop - h * 0.36f
-            drawLine(
-                color = Color(0xFF64748B),
-                start = Offset(stopX, roadTop),
-                end = Offset(stopX, poleTop),
-                strokeWidth = 4f,
-                cap = StrokeCap.Round
+            // 6. Warmly Lit Glass Bus-Stop Shelter & Waiting Student (Right)
+            val shelterW = 94f
+            val shelterH = 68f
+            val shelterX = w * 0.74f
+            val shelterBottom = roadTop + 2f
+            val shelterTop = shelterBottom - shelterH
+
+            // Warm amber interior glow
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x66FBBF24), Color(0x00FBBF24)),
+                    center = Offset(shelterX + shelterW * 0.5f, shelterTop + shelterH * 0.45f),
+                    radius = shelterW * 0.7f
+                ),
+                topLeft = Offset(shelterX, shelterTop),
+                size = Size(shelterW, shelterH)
             )
+            // Glass back panel + roof + posts
+            drawRect(Color(0x28FFFFFF), topLeft = Offset(shelterX + 6f, shelterTop + 8f), size = Size(shelterW - 12f, shelterH - 10f))
+            drawLine(Color(0xFF475569), Offset(shelterX + 6f, shelterTop + 6f), Offset(shelterX + 6f, shelterBottom), strokeWidth = 4f)
+            drawLine(Color(0xFF475569), Offset(shelterX + shelterW - 6f, shelterTop + 6f), Offset(shelterX + shelterW - 6f, shelterBottom), strokeWidth = 4f)
             drawRoundRect(
-                color = busBlue,
-                topLeft = Offset(stopX - 11f, poleTop - 10f),
-                size = Size(22f, 16f),
+                color = Color(0xFF334155),
+                topLeft = Offset(shelterX - 4f, shelterTop),
+                size = Size(shelterW + 8f, 9f),
                 cornerRadius = CornerRadius(4f, 4f)
             )
-            drawCircle(color = Color.White, radius = 3.5f, center = Offset(stopX, poleTop - 2f))
+            // Warm interior ceiling strip
+            drawLine(warmGold.copy(alpha = 0.85f), Offset(shelterX + 12f, shelterTop + 10f), Offset(shelterX + shelterW - 12f, shelterTop + 10f), strokeWidth = 3f)
+            // Waiting student silhouette
+            val stuX = shelterX + shelterW * 0.5f
+            drawCircle(Color(0xFF1E293B), radius = 5.5f, center = Offset(stuX, shelterBottom - 36f))
+            drawRoundRect(Color(0xFF1E293B), topLeft = Offset(stuX - 5f, shelterBottom - 30f), size = Size(10f, 18f), cornerRadius = CornerRadius(4f, 4f))
+            drawLine(Color(0xFF0F172A), Offset(stuX - 2.5f, shelterBottom - 12f), Offset(stuX - 2.5f, shelterBottom), strokeWidth = 3f)
+            drawLine(Color(0xFF0F172A), Offset(stuX + 2.5f, shelterBottom - 12f), Offset(stuX + 2.5f, shelterBottom), strokeWidth = 3f)
 
-            val stuX = stopX - 24f
-            val stuFootY = roadTop - 2f
-            // Student torso + head
-            drawRoundRect(
-                color = accentAmber,
-                topLeft = Offset(stuX - 6f, stuFootY - 22f),
-                size = Size(12f, 14f),
-                cornerRadius = CornerRadius(5f, 5f)
-            )
-            drawCircle(color = Color(0xFFFCD34D), radius = 6.5f, center = Offset(stuX, stuFootY - 29f))
-            // Legs
-            drawLine(Color(0xFF1E293B), Offset(stuX - 3f, stuFootY - 8f), Offset(stuX - 3f, stuFootY), strokeWidth = 3f, cap = StrokeCap.Round)
-            drawLine(Color(0xFF1E293B), Offset(stuX + 3f, stuFootY - 8f), Offset(stuX + 3f, stuFootY), strokeWidth = 3f, cap = StrokeCap.Round)
-            // Waving arm
-            val waveAngle = sin(bouncePhase) * 8f
-            drawLine(
-                color = accentAmber,
-                start = Offset(stuX - 5f, stuFootY - 19f),
-                end = Offset(stuX - 15f, stuFootY - 28f + waveAngle),
-                strokeWidth = 3.5f,
-                cap = StrokeCap.Round
-            )
+            // Blue bus-stop sign pole
+            val poleX = shelterX + shelterW + 10f
+            val poleTop = shelterTop - 16f
+            drawLine(Color(0xFF475569), Offset(poleX, shelterBottom), Offset(poleX, poleTop), strokeWidth = 3.5f)
+            drawRoundRect(busBlue, topLeft = Offset(poleX - 11f, poleTop - 8f), size = Size(22f, 20f), cornerRadius = CornerRadius(5f, 5f))
+            drawRoundRect(Color.White, topLeft = Offset(poleX - 5.5f, poleTop - 3f), size = Size(11f, 10f), cornerRadius = CornerRadius(2.5f, 2.5f))
 
-            // 5. Cartoon College Bus (drives forward with pull progress + gentle suspension bounce)
-            val busW = 128f
-            val busH = 62f
-            val busX = (w * 0.08f) + (w * 0.36f * clamped)
-            val bounceY = sin(bouncePhase) * 2.5f
-            val wheelR = 13f
-            val busBottom = roadTop - 6f + bounceY
+            // 7. Modern FleetX White-and-Blue Coach Bus with Glowing Speed Trails
+            val busW = 196f
+            val busH = 68f
+            val busX = (w * 0.14f) + (w * 0.18f * clamped)
+            val bounceY = sin(bouncePhase) * 1.6f
+            val busBottom = roadTop + 2f + bounceY
             val busTop = busBottom - busH
 
-            // Animated little exhaust puffs behind bus
-            for (i in 0..2) {
-                val puffShift = ((roadPhase + i * 0.33f) % 1f)
-                val puffX = busX - 10f - puffShift * 38f
-                val puffY = busBottom - 8f - puffShift * 14f
-                val puffAlpha = (1f - puffShift) * 0.45f
-                drawCircle(
-                    color = Color.White.copy(alpha = puffAlpha),
-                    radius = 4f + puffShift * 5f,
-                    center = Offset(puffX, puffY)
+            // Glowing amber horizontal speed trails behind coach
+            for (i in 0..3) {
+                val trailY = busTop + 16f + i * 13f
+                val trailLen = 58f + (i % 2) * 26f
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(Color(0x00FBBF24), warmGold.copy(alpha = 0.72f)),
+                        startX = busX - trailLen,
+                        endX = busX
+                    ),
+                    start = Offset(busX - trailLen, trailY),
+                    end = Offset(busX, trailY),
+                    strokeWidth = 3f,
+                    cap = StrokeCap.Round
                 )
             }
 
-            // Headlight beam
-            val beamPath = Path().apply {
+            // Headlight beam ahead of coach
+            val beam = Path().apply {
                 moveTo(busX + busW, busBottom - 16f)
-                lineTo(busX + busW + 46f, busBottom - 26f)
-                lineTo(busX + busW + 46f, busBottom - 4f)
+                lineTo(busX + busW + 58f, busBottom - 26f)
+                lineTo(busX + busW + 58f, busBottom - 4f)
                 close()
             }
-            drawPath(beamPath, color = accentAmber.copy(alpha = 0.22f))
+            drawPath(beam, color = Color(0x38FDE68A))
 
-            // Bus body (cream top + FleetX blue lower stripe)
+            // Ground shadow under coach
             drawRoundRect(
-                color = busCream,
+                color = Color(0x66020617),
+                topLeft = Offset(busX + 6f, roadTop - 2f),
+                size = Size(busW - 10f, 8f),
+                cornerRadius = CornerRadius(999f, 999f)
+            )
+
+            // Sleek white coach body
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFFFFFFFF), Color(0xFFE2E8F0)),
+                    startY = busTop,
+                    endY = busBottom
+                ),
                 topLeft = Offset(busX, busTop),
                 size = Size(busW, busH),
                 cornerRadius = CornerRadius(14f, 14f)
             )
+            // FleetX blue lower swoop accent
             drawRoundRect(
                 color = busBlue,
-                topLeft = Offset(busX, busTop + busH * 0.54f),
-                size = Size(busW, busH * 0.46f),
-                cornerRadius = CornerRadius(10f, 10f)
+                topLeft = Offset(busX, busTop + busH * 0.56f),
+                size = Size(busW * 0.96f, busH * 0.24f),
+                cornerRadius = CornerRadius(8f, 8f)
+            )
+            // Panoramic tinted side windows + curved front windshield
+            drawRoundRect(
+                color = Color(0xFF0F172A),
+                topLeft = Offset(busX + 10f, busTop + 9f),
+                size = Size(busW - 38f, 23f),
+                cornerRadius = CornerRadius(6f, 6f)
             )
             drawRoundRect(
-                color = busBlue,
-                topLeft = Offset(busX, busTop),
-                size = Size(busW, busH),
-                cornerRadius = CornerRadius(14f, 14f),
-                style = Stroke(width = 2.5f)
-            )
-
-            // Cartoon windows
-            for (i in 0..2) {
-                drawRoundRect(
-                    color = windowTint,
-                    topLeft = Offset(busX + 12f + i * 30f, busTop + 10f),
-                    size = Size(23f, 19f),
-                    cornerRadius = CornerRadius(5f, 5f)
-                )
-            }
-            // Front windshield
-            drawRoundRect(
-                color = windowTint,
-                topLeft = Offset(busX + busW - 24f, busTop + 9f),
-                size = Size(18f, 22f),
+                color = Color(0xFF1E293B),
+                topLeft = Offset(busX + busW - 24f, busTop + 8f),
+                size = Size(18f, 32f),
                 cornerRadius = CornerRadius(5f, 5f)
             )
-            // Headlight
-            drawCircle(accentAmber, radius = 4.5f, center = Offset(busX + busW - 4f, busBottom - 15f))
+            // Window divider mullions
+            for (m in 1..4) {
+                val mx = busX + 10f + m * ((busW - 38f) / 5f)
+                drawLine(Color(0xFFCBD5E1), Offset(mx, busTop + 9f), Offset(mx, busTop + 32f), strokeWidth = 2f)
+            }
+            // LED Headlight
+            drawCircle(Color(0xFFFEF08A), radius = 4f, center = Offset(busX + busW - 4f, busBottom - 14f))
 
-            // Spinning Spoked Wheels
-            listOf(busX + 28f, busX + busW - 28f).forEach { wx ->
-                val wy = roadTop - wheelR + 3f
-                drawCircle(color = Color(0xFF0F172A), radius = wheelR, center = Offset(wx, wy))
-                drawCircle(color = Color(0xFFE2E8F0), radius = wheelR * 0.52f, center = Offset(wx, wy))
+            // Spinning Alloy Wheels
+            val wheelR = 12f
+            listOf(busX + 42f, busX + busW - 38f).forEach { wx ->
+                val wy = roadTop - 2f
+                drawCircle(Color(0xFF0F172A), radius = wheelR, center = Offset(wx, wy))
+                drawCircle(Color(0xFFCBD5E1), radius = wheelR * 0.54f, center = Offset(wx, wy))
                 rotate(degrees = wheelAngle, pivot = Offset(wx, wy)) {
-                    for (spoke in 0..2) {
-                        val rad = (spoke * 60.0) * PI / 180.0
+                    for (s in 0..2) {
+                        val rad = (s * 60.0) * PI / 180.0
                         val sx = (cos(rad) * wheelR * 0.48f).toFloat()
                         val sy = (sin(rad) * wheelR * 0.48f).toFloat()
-                        drawLine(
-                            color = Color(0xFF475569),
-                            start = Offset(wx - sx, wy - sy),
-                            end = Offset(wx + sx, wy + sy),
-                            strokeWidth = 2f
-                        )
+                        drawLine(Color(0xFF475569), Offset(wx - sx, wy - sy), Offset(wx + sx, wy + sy), strokeWidth = 2f)
                     }
                 }
             }
         }
 
-        // Minimal #FleetX Badge in Top-Left Corner
+        // Frosted #FleetX Pill Badge in Top-Left Corner
         Text(
             text = "#FleetX",
             fontFamily = FleetXMonoFamily,
@@ -4532,8 +4598,8 @@ private fun AnimatedCartoonBusReveal(progress: Float) {
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(10.dp)
-                .background(palette.surfaceCard.copy(alpha = 0.85f), RoundedCornerShape(999.dp))
-                .padding(horizontal = 10.dp, vertical = 3.dp)
+                .background(palette.surfaceCard.copy(alpha = 0.88f), RoundedCornerShape(999.dp))
+                .padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
 }
