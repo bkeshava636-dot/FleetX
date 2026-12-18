@@ -1,8 +1,8 @@
 {
-  "versionCode": 10057,
-  "versionName": "1.0.57",
-  "downloadUrl": "https://github.com/bkeshava636-dot/FleetX/releases/download/v1.0.57/FleetX-v1.0.57.apk",
-  "sha256": "47db9f502d2c8a77587c519ea55134e6e931744d2a89d87cbda49008df200a2f",
-  "releaseNotes": "\u2022 RemoteViews divider crash fix and animated cartoon bus pull-up reveal (v1.0.57)",
-  "publishedAt": "2026-12-18T13:44:29Z"
+  "versionCode": 10058,
+  "versionName": "1.0.58",
+  "downloadUrl": "https://github.com/bkeshava636-dot/FleetX/releases/download/v1.0.58/FleetX-v1.0.58.apk",
+  "sha256": "6b266f9ee55f022bf75adc3010a95a359dc63776e8a43bea36637e7377dc4ace",
+  "releaseNotes": "\u2022 Allow live driver manual tracking updates on Student Dashboard & Live Route Strip (v1.0.58)",
+  "publishedAt": "2026-12-18T14:28:58Z"
 }
