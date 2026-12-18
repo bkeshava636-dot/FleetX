@@ -1,8 +1,8 @@
 {
-  "versionCode": 10055,
-  "versionName": "1.0.55",
-  "downloadUrl": "https://github.com/bkeshava636-dot/FleetX/releases/download/v1.0.55/FleetX-v1.0.55.apk",
-  "sha256": "4db37ff4d37bab23210042f028547df5f1b59c510bb5951a98336d3a88c8aa2c",
-  "releaseNotes": "\u2022 Swipeable tabs, seamless Track sheet pull-down/up, single live strip & 5-min stop reminder fix (v1.0.55)",
-  "publishedAt": "2026-12-17T14:25:59Z"
+  "versionCode": 10056,
+  "versionName": "1.0.56",
+  "downloadUrl": "https://github.com/bkeshava636-dot/FleetX/releases/download/v1.0.56/FleetX-v1.0.56.apk",
+  "sha256": "ecfc5453c9386e4aeade8b73af2ddd891e8b6589ee6db8b9a756e6cba8b2caa6",
+  "releaseNotes": "\u2022 Half-screen map pan, in-place full-map expand, stop persistence, sliding dock pill & live strip fix (v1.0.56)",
+  "publishedAt": "2026-12-18T12:38:42Z"
 }
