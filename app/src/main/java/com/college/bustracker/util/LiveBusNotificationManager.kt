@@ -124,7 +124,10 @@ object LiveBusNotificationManager {
         val todayIso = KolkataTimeFormatter.getTodayIso()
         val tripKey = buildTripKey(effectiveBusId, todayIso)
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().putString(KEY_LAST_STARTED_TRIP, tripKey).apply()
+        prefs.edit()
+            .putString(KEY_LAST_STARTED_TRIP, tripKey)
+            .remove(KEY_MUTED_TRIP_KEY)
+            .apply()
 
         if (shouldShowLiveStrip(tripKey, prefs.getString(KEY_MUTED_TRIP_KEY, null))) {
             val label = formatBusPill(busNumber.ifBlank { effectiveBusId })
@@ -184,6 +187,7 @@ object LiveBusNotificationManager {
                 ),
                 onlyAlertOnce = false
             )
+            StudentLiveStripService.start(context, busId)
         }
     }
 

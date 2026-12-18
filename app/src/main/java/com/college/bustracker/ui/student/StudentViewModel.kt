@@ -670,7 +670,12 @@ class StudentViewModel : ViewModel() {
                     if (isNewData) {
                         _liveLocation.value = loc
                         val isOperating = ScheduleHelper.isWithinOperatingWindow(OperatingScheduleService.getSchedule()) && CollegeCalendarService.isWorkingDay()
-                        val displayState = if (!isOperating) {
+                        val hasFreshActiveLive = loc.trackingStatus == "ACTIVE" &&
+                                !loc.isStale(nowMillis = serverNow) &&
+                                loc.latitude != 0.0 &&
+                                loc.longitude != 0.0
+                        val isEffectivelyOperating = isOperating || hasFreshActiveLive
+                        val displayState = if (!isEffectivelyOperating) {
                             TrackingDisplayState.INACTIVE
                         } else {
                             loc.getDisplayState(serverNow, isWithinOperatingWindow = true)
@@ -680,6 +685,7 @@ class StudentViewModel : ViewModel() {
                         val busObj = _selectedBus.value
                         val routeObj = _currentRoute.value
                         if (displayState == TrackingDisplayState.ACTIVE && prevDisplayState != TrackingDisplayState.ACTIVE && busObj != null) {
+                            com.college.bustracker.util.LiveBusNotificationManager.unmuteLiveStrip(app.applicationContext)
                             com.college.bustracker.util.LiveBusNotificationManager.maybeNotifyBusStarted(
                                 context = app.applicationContext,
                                 busId = busObj.busId,
@@ -689,14 +695,14 @@ class StudentViewModel : ViewModel() {
                         } else if (displayState == TrackingDisplayState.INACTIVE && prevDisplayState != TrackingDisplayState.INACTIVE) {
                             com.college.bustracker.util.LiveBusNotificationManager.cancelLiveStrip(app.applicationContext)
                         }
-                        _lastUpdateText.value = if (!isOperating || displayState == TrackingDisplayState.INACTIVE) {
+                        _lastUpdateText.value = if (!isEffectivelyOperating || displayState == TrackingDisplayState.INACTIVE) {
                             ""
                         } else if (loc.lastUpdated > 0L) {
                             ScheduleHelper.formatRelativeTime(loc.lastUpdated)
                         } else {
                             ""
                         }
-                        if (isOperating) {
+                        if (isEffectivelyOperating) {
                             updateEtaCalculation(loc, force = false)
                         } else {
                             _routeEtaResult.value = null

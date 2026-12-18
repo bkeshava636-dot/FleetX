@@ -175,16 +175,20 @@ class StudentLiveStripService : Service() {
 
                 val isOperating = ScheduleHelper.isWithinOperatingWindow(OperatingScheduleService.getSchedule()) &&
                     CollegeCalendarService.isWorkingDay()
+                val serverNow = app.trackingRepository.getEstimatedServerTime()
+                val isFresh = !loc.isStale(nowMillis = serverNow)
+                val hasFreshActiveLive = loc.trackingStatus == "ACTIVE" &&
+                    isFresh &&
+                    loc.latitude != 0.0 &&
+                    loc.longitude != 0.0
                 val pastStartupGrace = (System.currentTimeMillis() - serviceStartMs) > 20_000L
-                if (!isOperating && (hasSeenActiveEmission || pastStartupGrace)) {
+                if (!isOperating && !hasFreshActiveLive && (hasSeenActiveEmission || pastStartupGrace)) {
                     stopSelfCleanly()
                     return@collect
                 }
 
-                val serverNow = app.trackingRepository.getEstimatedServerTime()
-                val isFresh = !loc.isStale(nowMillis = serverNow)
                 val displayState = when {
-                    loc.trackingStatus == "ACTIVE" && isFresh && loc.latitude != 0.0 && loc.longitude != 0.0 -> TrackingDisplayState.ACTIVE
+                    hasFreshActiveLive -> TrackingDisplayState.ACTIVE
                     loc.trackingStatus == "ACTIVE" && !isFresh -> TrackingDisplayState.STALE
                     else -> TrackingDisplayState.INACTIVE
                 }
