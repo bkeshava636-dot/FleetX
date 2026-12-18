@@ -6,10 +6,27 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -417,7 +434,7 @@ fun StudentHomeScreen(
                     val sheetDragY = remember { Animatable(0f) }
                     var sheetHeightPx by remember { mutableIntStateOf(0) }
                     val pullDismissThresholdPx = with(density) { 88.dp.toPx() }
-                    val pullUpMaxPx = with(density) { 64.dp.toPx() }
+                    val pullUpMaxPx = with(density) { 156.dp.toPx() }
                     val sheetVisibilityProgress by animateFloatAsState(
                         targetValue = if (isFullMapExpanded) 0f else 1f,
                         animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
@@ -794,8 +811,9 @@ fun StudentHomeScreen(
                                             change.consume()
                                             val rawNext = sheetDragY.value + dragAmount
                                             val next = if (rawNext < 0f) {
-                                                // Smooth rubber-band resistance when pulling UP
-                                                val damped = sheetDragY.value + (dragAmount * 0.42f)
+                                                // Smooth progressive rubber-band resistance when pulling UP
+                                                val factor = if (sheetDragY.value < -pullUpMaxPx * 0.55f) 0.25f else 0.45f
+                                                val damped = sheetDragY.value + (dragAmount * factor)
                                                 damped.coerceIn(-pullUpMaxPx, 0f)
                                             } else {
                                                 rawNext.coerceAtLeast(0f)
@@ -923,43 +941,9 @@ fun StudentHomeScreen(
                                         selectedStop = selectedStop
                                     )
 
-                                    // Creative Pull-Up Reveal: visible right above the dock only while pulling UP
+                                    // Animated Cartoon Bus Pull-Up Reveal: visible right above the dock while pulling UP
                                     if (pullUpProgress > 0.02f) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height((42f * pullUpProgress).dp)
-                                                .graphicsLayer {
-                                                    alpha = pullUpProgress
-                                                    scaleX = 0.92f + (0.08f * pullUpProgress)
-                                                    scaleY = 0.92f + (0.08f * pullUpProgress)
-                                                },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                modifier = Modifier
-                                                    .background(palette.primaryTint, RoundedCornerShape(999.dp))
-                                                    .border(1.dp, palette.primary.copy(alpha = 0.25f), RoundedCornerShape(999.dp))
-                                                    .padding(horizontal = 14.dp, vertical = 5.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.DirectionsBus,
-                                                    contentDescription = null,
-                                                    tint = palette.primary,
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                                Text(
-                                                    text = "FLEETX · SMART CAMPUS TRANSIT",
-                                                    fontFamily = FleetXMonoFamily,
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = palette.primary,
-                                                    letterSpacing = 0.7.sp
-                                                )
-                                            }
-                                        }
+                                        AnimatedCartoonBusReveal(progress = pullUpProgress)
                                     }
                                 }
                             }
@@ -4295,5 +4279,261 @@ private fun UpdateReminderBanner(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun AnimatedCartoonBusReveal(progress: Float) {
+    val palette = FleetXTheme.colors
+    val clamped = progress.coerceIn(0f, 1f)
+    val infiniteTransition = rememberInfiniteTransition(label = "cartoonBusScene")
+
+    val wheelAngle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 700, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "wheelSpin"
+    )
+    val roadPhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "roadScroll"
+    )
+    val bouncePhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 650, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "busBounce"
+    )
+    val cloudDrift by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 5000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "cloudDrift"
+    )
+
+    val skyTop = if (palette.isDark) Color(0xFF0F1C36) else Color(0xFFEAF2FF)
+    val hillColor = if (palette.isDark) Color(0xFF172B4D) else Color(0xFFD6E6FF)
+    val roadColor = if (palette.isDark) Color(0xFF1E293B) else Color(0xFF334155)
+    val cloudColor = if (palette.isDark) Color(0xFF334155).copy(alpha = 0.6f) else Color.White.copy(alpha = 0.9f)
+    val busBlue = palette.primary
+    val busCream = if (palette.isDark) Color(0xFFF8FAFC) else Color(0xFFFFFFFF)
+    val windowTint = if (palette.isDark) Color(0xFFBAE6FD) else Color(0xFFDBEAFE)
+    val accentAmber = Color(0xFFF59E0B)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height((140f * clamped).dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(skyTop)
+            .border(1.dp, palette.outline, RoundedCornerShape(18.dp))
+            .graphicsLayer { alpha = (clamped * 1.25f).coerceIn(0f, 1f) }
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            if (w <= 0f || h <= 0f) return@Canvas
+
+            val roadTop = h * 0.72f
+            val roadH = h - roadTop
+
+            // 1. Drifting Cartoon Clouds
+            val c1x = ((w * 0.25f - cloudDrift * w * 0.5f) + w * 1.2f) % (w * 1.2f) - w * 0.1f
+            val c2x = ((w * 0.72f - cloudDrift * w * 0.35f) + w * 1.2f) % (w * 1.2f) - w * 0.1f
+            listOf(Pair(c1x, h * 0.22f), Pair(c2x, h * 0.16f)).forEach { (cx, cy) ->
+                drawCircle(cloudColor, radius = 14f, center = Offset(cx, cy))
+                drawCircle(cloudColor, radius = 18f, center = Offset(cx + 16f, cy - 4f))
+                drawCircle(cloudColor, radius = 13f, center = Offset(cx + 32f, cy))
+            }
+
+            // 2. Rolling Campus Hills
+            val hillPath = Path().apply {
+                moveTo(0f, roadTop)
+                quadraticTo(w * 0.22f, roadTop - h * 0.24f, w * 0.48f, roadTop)
+                quadraticTo(w * 0.74f, roadTop - h * 0.28f, w, roadTop)
+                lineTo(w, roadTop)
+                close()
+            }
+            drawPath(hillPath, color = hillColor)
+
+            // 3. Road & Scrolling Dashes
+            drawRect(color = roadColor, topLeft = Offset(0f, roadTop), size = Size(w, roadH))
+            val dashW = 28f
+            val dashGap = 24f
+            val step = dashW + dashGap
+            val offsetPx = roadPhase * step
+            var dx = -offsetPx
+            val dashY = roadTop + roadH * 0.52f
+            while (dx < w) {
+                drawLine(
+                    color = Color.White.copy(alpha = 0.75f),
+                    start = Offset(dx, dashY),
+                    end = Offset(dx + dashW, dashY),
+                    strokeWidth = 3.5f,
+                    cap = StrokeCap.Round
+                )
+                dx += step
+            }
+
+            // 4. Bus Stop Sign & Waving Cartoon Student (Right side)
+            val stopX = w * 0.84f
+            val poleTop = roadTop - h * 0.36f
+            drawLine(
+                color = Color(0xFF64748B),
+                start = Offset(stopX, roadTop),
+                end = Offset(stopX, poleTop),
+                strokeWidth = 4f,
+                cap = StrokeCap.Round
+            )
+            drawRoundRect(
+                color = busBlue,
+                topLeft = Offset(stopX - 11f, poleTop - 10f),
+                size = Size(22f, 16f),
+                cornerRadius = CornerRadius(4f, 4f)
+            )
+            drawCircle(color = Color.White, radius = 3.5f, center = Offset(stopX, poleTop - 2f))
+
+            val stuX = stopX - 24f
+            val stuFootY = roadTop - 2f
+            // Student torso + head
+            drawRoundRect(
+                color = accentAmber,
+                topLeft = Offset(stuX - 6f, stuFootY - 22f),
+                size = Size(12f, 14f),
+                cornerRadius = CornerRadius(5f, 5f)
+            )
+            drawCircle(color = Color(0xFFFCD34D), radius = 6.5f, center = Offset(stuX, stuFootY - 29f))
+            // Legs
+            drawLine(Color(0xFF1E293B), Offset(stuX - 3f, stuFootY - 8f), Offset(stuX - 3f, stuFootY), strokeWidth = 3f, cap = StrokeCap.Round)
+            drawLine(Color(0xFF1E293B), Offset(stuX + 3f, stuFootY - 8f), Offset(stuX + 3f, stuFootY), strokeWidth = 3f, cap = StrokeCap.Round)
+            // Waving arm
+            val waveAngle = sin(bouncePhase) * 8f
+            drawLine(
+                color = accentAmber,
+                start = Offset(stuX - 5f, stuFootY - 19f),
+                end = Offset(stuX - 15f, stuFootY - 28f + waveAngle),
+                strokeWidth = 3.5f,
+                cap = StrokeCap.Round
+            )
+
+            // 5. Cartoon College Bus (drives forward with pull progress + gentle suspension bounce)
+            val busW = 128f
+            val busH = 62f
+            val busX = (w * 0.08f) + (w * 0.36f * clamped)
+            val bounceY = sin(bouncePhase) * 2.5f
+            val wheelR = 13f
+            val busBottom = roadTop - 6f + bounceY
+            val busTop = busBottom - busH
+
+            // Animated little exhaust puffs behind bus
+            for (i in 0..2) {
+                val puffShift = ((roadPhase + i * 0.33f) % 1f)
+                val puffX = busX - 10f - puffShift * 38f
+                val puffY = busBottom - 8f - puffShift * 14f
+                val puffAlpha = (1f - puffShift) * 0.45f
+                drawCircle(
+                    color = Color.White.copy(alpha = puffAlpha),
+                    radius = 4f + puffShift * 5f,
+                    center = Offset(puffX, puffY)
+                )
+            }
+
+            // Headlight beam
+            val beamPath = Path().apply {
+                moveTo(busX + busW, busBottom - 16f)
+                lineTo(busX + busW + 46f, busBottom - 26f)
+                lineTo(busX + busW + 46f, busBottom - 4f)
+                close()
+            }
+            drawPath(beamPath, color = accentAmber.copy(alpha = 0.22f))
+
+            // Bus body (cream top + FleetX blue lower stripe)
+            drawRoundRect(
+                color = busCream,
+                topLeft = Offset(busX, busTop),
+                size = Size(busW, busH),
+                cornerRadius = CornerRadius(14f, 14f)
+            )
+            drawRoundRect(
+                color = busBlue,
+                topLeft = Offset(busX, busTop + busH * 0.54f),
+                size = Size(busW, busH * 0.46f),
+                cornerRadius = CornerRadius(10f, 10f)
+            )
+            drawRoundRect(
+                color = busBlue,
+                topLeft = Offset(busX, busTop),
+                size = Size(busW, busH),
+                cornerRadius = CornerRadius(14f, 14f),
+                style = Stroke(width = 2.5f)
+            )
+
+            // Cartoon windows
+            for (i in 0..2) {
+                drawRoundRect(
+                    color = windowTint,
+                    topLeft = Offset(busX + 12f + i * 30f, busTop + 10f),
+                    size = Size(23f, 19f),
+                    cornerRadius = CornerRadius(5f, 5f)
+                )
+            }
+            // Front windshield
+            drawRoundRect(
+                color = windowTint,
+                topLeft = Offset(busX + busW - 24f, busTop + 9f),
+                size = Size(18f, 22f),
+                cornerRadius = CornerRadius(5f, 5f)
+            )
+            // Headlight
+            drawCircle(accentAmber, radius = 4.5f, center = Offset(busX + busW - 4f, busBottom - 15f))
+
+            // Spinning Spoked Wheels
+            listOf(busX + 28f, busX + busW - 28f).forEach { wx ->
+                val wy = roadTop - wheelR + 3f
+                drawCircle(color = Color(0xFF0F172A), radius = wheelR, center = Offset(wx, wy))
+                drawCircle(color = Color(0xFFE2E8F0), radius = wheelR * 0.52f, center = Offset(wx, wy))
+                rotate(degrees = wheelAngle, pivot = Offset(wx, wy)) {
+                    for (spoke in 0..2) {
+                        val rad = (spoke * 60.0) * PI / 180.0
+                        val sx = (cos(rad) * wheelR * 0.48f).toFloat()
+                        val sy = (sin(rad) * wheelR * 0.48f).toFloat()
+                        drawLine(
+                            color = Color(0xFF475569),
+                            start = Offset(wx - sx, wy - sy),
+                            end = Offset(wx + sx, wy + sy),
+                            strokeWidth = 2f
+                        )
+                    }
+                }
+            }
+        }
+
+        // Minimal #FleetX Badge in Top-Left Corner
+        Text(
+            text = "#FleetX",
+            fontFamily = FleetXMonoFamily,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = palette.primary,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(10.dp)
+                .background(palette.surfaceCard.copy(alpha = 0.85f), RoundedCornerShape(999.dp))
+                .padding(horizontal = 10.dp, vertical = 3.dp)
+        )
     }
 }

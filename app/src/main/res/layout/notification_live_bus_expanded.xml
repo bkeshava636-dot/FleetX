@@ -188,13 +188,14 @@
             android:textSize="10sp" />
     </LinearLayout>
 
-    <!-- Thin Divider -->
-    <View
+    <!-- Thin Divider (ImageView is @RemoteView-safe; View is not) -->
+    <ImageView
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:layout_marginTop="8dp"
         android:layout_marginBottom="6dp"
-        android:background="@color/notif_outline" />
+        android:background="@color/notif_outline"
+        android:contentDescription="@null" />
 
     <!-- Footer Metadata -->
     <LinearLayout
