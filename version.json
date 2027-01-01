@@ -1,8 +1,8 @@
 {
-  "versionCode": 10061,
-  "versionName": "1.0.61",
-  "downloadUrl": "https://github.com/bkeshava636-dot/FleetX/releases/download/v1.0.61/FleetX-v1.0.61.apk",
-  "sha256": "0cf5f4a7ea57058d269d401b25208f264069b257040b8d89c7f90336d5f1258b",
-  "releaseNotes": "\u2022 Call ServiceCompat.startForeground before early returns in StudentLiveStripService (v1.0.61)\n\u2022 Liquid Glass UI, live strip & 5-min reminder fixes, EN/KN instant switch, APK cleanup, error reporting (v1.0.60)",
-  "publishedAt": "2027-01-01T08:43:10Z"
+  "versionCode": 10062,
+  "versionName": "1.0.62",
+  "downloadUrl": "https://github.com/bkeshava636-dot/FleetX/releases/download/v1.0.62/FleetX-v1.0.62.apk",
+  "sha256": "d51905f2747eb98782dcc1670bb9e0ccf3e23d0e7e915be1dd37cd888792f19d",
+  "releaseNotes": "\u2022 Real Haze GPU backdrop blur & Fresnel Liquid Glass dock (v1.0.62)\n\u2022 Update README.md badges and highlights for v1.0.61",
+  "publishedAt": "2027-01-01T09:12:51Z"
 }
