@@ -1,8 +1,8 @@
 {
-  "versionCode": 10060,
-  "versionName": "1.0.60",
-  "downloadUrl": "https://github.com/bkeshava636-dot/FleetX/releases/download/v1.0.60/FleetX-v1.0.60.apk",
-  "sha256": "fba672095886d941bed848675c599c1bf0d8f8c8126ba26c67c03a0ffb21b970",
-  "releaseNotes": "\u2022 Liquid Glass UI, live strip & 5-min reminder fixes, EN/KN instant switch, APK cleanup, error reporting (v1.0.60)",
-  "publishedAt": "2027-01-01T08:20:05Z"
+  "versionCode": 10061,
+  "versionName": "1.0.61",
+  "downloadUrl": "https://github.com/bkeshava636-dot/FleetX/releases/download/v1.0.61/FleetX-v1.0.61.apk",
+  "sha256": "0cf5f4a7ea57058d269d401b25208f264069b257040b8d89c7f90336d5f1258b",
+  "releaseNotes": "\u2022 Call ServiceCompat.startForeground before early returns in StudentLiveStripService (v1.0.61)\n\u2022 Liquid Glass UI, live strip & 5-min reminder fixes, EN/KN instant switch, APK cleanup, error reporting (v1.0.60)",
+  "publishedAt": "2027-01-01T08:43:10Z"
 }
