@@ -90,26 +90,16 @@ class StudentLiveStripService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopSelfCleanly()
-            return START_NOT_STICKY
-        }
-
-        val busId = intent?.getStringExtra(EXTRA_BUS_ID)?.takeIf { it.isNotBlank() }
+        val rawBusId = intent?.getStringExtra(EXTRA_BUS_ID)?.takeIf { it.isNotBlank() }
             ?: StudentPreferences.getSavedBusId(applicationContext)
             ?: ""
 
-        if (busId.isBlank() ||
-            !LiveBusNotificationManager.hasNotificationPermission(applicationContext) ||
-            LiveBusNotificationManager.isLiveStripMuted(applicationContext, busId)
-        ) {
-            stopSelfCleanly()
-            return START_NOT_STICKY
-        }
-
-        val busPill = if (busId.startsWith("bus", ignoreCase = true)) busId.uppercase() else "BUS ${busId.uppercase()}"
+        // Always satisfy Android's startForegroundService() -> startForeground() contract immediately
+        // before any early-return or stopSelf(), preventing ForegroundServiceDidNotStartInTimeException.
+        val safeBusId = rawBusId.ifBlank { "BUS" }
+        val busPill = if (safeBusId.startsWith("bus", ignoreCase = true)) safeBusId.uppercase() else "BUS ${safeBusId.uppercase()}"
         val initialData = lastStripData ?: LiveBusStripData(
-            busId = busId,
+            busId = safeBusId,
             busLabel = busPill,
             routeName = busPill,
             etaMinutes = null,
@@ -122,15 +112,31 @@ class StudentLiveStripService : Service() {
             lastUpdatedLabel = "just now",
             distanceLabel = ""
         )
-        startForeground(
+        val fgType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        } else {
+            0
+        }
+        androidx.core.app.ServiceCompat.startForeground(
+            this,
             LiveBusNotificationManager.LIVE_STRIP_NOTIFICATION_ID,
-            LiveBusNotificationManager.buildLiveStripNotification(applicationContext, initialData)
+            LiveBusNotificationManager.buildLiveStripNotification(applicationContext, initialData),
+            fgType
         )
 
-        if (!busId.equals(lastBusId, ignoreCase = true) || trackingJob?.isActive != true) {
-            lastBusId = busId
-            currentActiveBusId = busId
-            startObservingBus(busId)
+        if (intent?.action == ACTION_STOP ||
+            rawBusId.isBlank() ||
+            !LiveBusNotificationManager.hasNotificationPermission(applicationContext) ||
+            LiveBusNotificationManager.isLiveStripMuted(applicationContext, rawBusId)
+        ) {
+            stopSelfCleanly()
+            return START_NOT_STICKY
+        }
+
+        if (!rawBusId.equals(lastBusId, ignoreCase = true) || trackingJob?.isActive != true) {
+            lastBusId = rawBusId
+            currentActiveBusId = rawBusId
+            startObservingBus(rawBusId)
         }
 
         return START_NOT_STICKY
