@@ -13,6 +13,29 @@ import { parseRouteDocument, computeRouteStopStats, naturalRouteSort } from './r
 
 // Real-time GPS freshness threshold: 90 seconds (synchronized with Android LiveLocation.isStale)
 export const GPS_STALE_THRESHOLD_MS = 90_000;
+const DASHBOARD_CACHE_KEY = 'fleetx_dashboard_stats_v1';
+const DASHBOARD_CACHE_TTL_MS = 5 * 60 * 1000;
+
+export function getCachedDashboardMetrics(): DashboardStats | null {
+  try {
+    const raw = sessionStorage.getItem(DASHBOARD_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as DashboardStats;
+    if (!parsed || typeof parsed.lastUpdatedMs !== 'number') return null;
+    if (Date.now() - parsed.lastUpdatedMs > DASHBOARD_CACHE_TTL_MS) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedDashboardMetrics(stats: DashboardStats): void {
+  try {
+    sessionStorage.setItem(DASHBOARD_CACHE_KEY, JSON.stringify(stats));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export interface DashboardListenerCallbacks {
   onData: (stats: DashboardStats) => void;
@@ -21,31 +44,47 @@ export interface DashboardListenerCallbacks {
 
 /**
  * Subscribes to all operational streams required by the Transit Dashboard.
- * Efficiently aggregates metrics in real-time and returns a cleanup function
- * that disposes all 6 listeners upon component unmount.
+ * Coalesces bursts with a 150ms trailing flush and hydrates immediately from sessionStorage.
  */
 export function subscribeToDashboardMetrics(callbacks: DashboardListenerCallbacks): () => void {
   const { onData, onError } = callbacks;
 
+  const cached = getCachedDashboardMetrics();
   // Intermediate state store
-  const state = {
-    totalBuses: 0,
-    activeBuses: 0,
-    totalDrivers: 0,
-    activeRoutes: 0,
-    totalStops: 0,
-    stopsWithCoordinates: 0,
-    stopsMissingCoordinates: 0,
-    transmittingBuses: 0,
-    pendingStopSubmissions: 0,
-    pendingDriverRequests: 0,
-    lastUpdatedMs: Date.now(),
-  };
+  const state: DashboardStats = cached
+    ? { ...cached }
+    : {
+        totalBuses: 0,
+        activeBuses: 0,
+        totalDrivers: 0,
+        activeRoutes: 0,
+        totalStops: 0,
+        stopsWithCoordinates: 0,
+        stopsMissingCoordinates: 0,
+        transmittingBuses: 0,
+        pendingStopSubmissions: 0,
+        pendingDriverRequests: 0,
+        lastUpdatedMs: Date.now(),
+      };
+
+  let flushTimer: ReturnType<typeof setTimeout> | null = null;
+  let disposed = false;
 
   const notify = () => {
-    state.lastUpdatedMs = Date.now();
-    onData({ ...state });
+    if (disposed || flushTimer !== null) return;
+    flushTimer = setTimeout(() => {
+      flushTimer = null;
+      if (disposed) return;
+      state.lastUpdatedMs = Date.now();
+      const snapshot = { ...state };
+      writeCachedDashboardMetrics(snapshot);
+      onData(snapshot);
+    }, 150);
   };
+
+  if (cached) {
+    onData({ ...cached });
+  }
 
   const unsubscribes: Array<() => void> = [];
 
@@ -199,8 +238,10 @@ export function subscribeToDashboardMetrics(callbacks: DashboardListenerCallback
           }
         });
 
-        state.transmittingBuses = activeGpsCount;
-        notify();
+        if (state.transmittingBuses !== activeGpsCount) {
+          state.transmittingBuses = activeGpsCount;
+          notify();
+        }
       },
       (err) => {
         console.warn('[dashboardService] RTDB live_locations listener note:', err);
@@ -216,6 +257,11 @@ export function subscribeToDashboardMetrics(callbacks: DashboardListenerCallback
 
   // Return master cleanup callback
   return () => {
+    disposed = true;
+    if (flushTimer !== null) {
+      clearTimeout(flushTimer);
+      flushTimer = null;
+    }
     unsubscribes.forEach((unsub) => {
       try {
         unsub();

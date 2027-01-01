@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bus,
@@ -15,7 +15,10 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useAdminAuth } from '../../context/AdminAuthContext';
-import { subscribeToDashboardMetrics } from '../../services/dashboardService';
+import {
+  getCachedDashboardMetrics,
+  subscribeToDashboardMetrics,
+} from '../../services/dashboardService';
 import {
   subscribeToBusSwaps,
   subscribeToTemporaryAssignments,
@@ -28,15 +31,18 @@ import { ErrorState } from '../../components/common/ErrorState';
 export const AdminDashboard: React.FC = () => {
   const { profile } = useAdminAuth();
 
-  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const initialStats = useMemo(() => getCachedDashboardMetrics(), []);
+  const [stats, setStats] = useState<DashboardStats | null>(initialStats);
   const [activeSwaps, setActiveSwaps] = useState<BusSwapRecord[]>([]);
   const [activeReplacements, setActiveReplacements] = useState<TemporaryAssignmentRecord[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(!initialStats);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [lastSyncTime, setLastSyncTime] = useState<string>('Connecting...');
+  const [lastSyncTime, setLastSyncTime] = useState<string>(
+    initialStats ? new Date(initialStats.lastUpdatedMs).toLocaleTimeString() : 'Connecting...'
+  );
 
   useEffect(() => {
-    setIsLoading(true);
+    if (!initialStats) setIsLoading(true);
     setErrorMessage(null);
 
     const unsubscribe = subscribeToDashboardMetrics({
@@ -69,9 +75,13 @@ export const AdminDashboard: React.FC = () => {
     };
   }, []);
 
-  const coveragePercent = stats && stats.totalStops > 0
-    ? Math.round((stats.stopsWithCoordinates / stats.totalStops) * 100)
-    : 0;
+  const coveragePercent = useMemo(
+    () =>
+      stats && stats.totalStops > 0
+        ? Math.round((stats.stopsWithCoordinates / stats.totalStops) * 100)
+        : 0,
+    [stats]
+  );
 
   return (
     <div className="space-y-6">
