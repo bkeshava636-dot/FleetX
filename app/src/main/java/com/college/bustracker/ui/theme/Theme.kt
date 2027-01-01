@@ -112,11 +112,16 @@ val DarkFleetXColors = FleetXColorPalette(
 )
 
 val LocalFleetXColors = staticCompositionLocalOf { LightFleetXColors }
+val LocalLiquidGlassEnabled = staticCompositionLocalOf { true }
 
 object FleetXTheme {
     val colors: FleetXColorPalette
         @Composable
         get() = LocalFleetXColors.current
+
+    val liquidGlassEnabled: Boolean
+        @Composable
+        get() = LocalLiquidGlassEnabled.current
 }
 
 /**
@@ -129,6 +134,9 @@ object FleetXThemeController {
     private val _darkOverride = MutableStateFlow<Boolean?>(null)
     val darkOverride: StateFlow<Boolean?> = _darkOverride.asStateFlow()
 
+    private val _liquidGlassEnabled = MutableStateFlow(true)
+    val liquidGlassEnabled: StateFlow<Boolean> = _liquidGlassEnabled.asStateFlow()
+
     fun init(context: Context) {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         _darkOverride.value = when (prefs.getInt(KEY_OVERRIDE_DARK, -1)) {
@@ -136,6 +144,16 @@ object FleetXThemeController {
             1 -> true
             else -> null
         }
+        _liquidGlassEnabled.value = com.college.bustracker.data.repository.StudentPreferences.isLiquidGlassEnabled(context)
+    }
+
+    fun setLiquidGlass(context: Context, enabled: Boolean) {
+        _liquidGlassEnabled.value = enabled
+        com.college.bustracker.data.repository.StudentPreferences.setLiquidGlassEnabled(context, enabled)
+    }
+
+    fun toggleLiquidGlass(context: Context) {
+        setLiquidGlass(context, !_liquidGlassEnabled.value)
     }
 
     fun toggle(context: Context, currentlyDark: Boolean) {
@@ -199,12 +217,16 @@ private val DarkColorScheme = darkColorScheme(
 @Composable
 fun CollegeBusTrackerTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    liquidGlassEnabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val palette = if (darkTheme) DarkFleetXColors else LightFleetXColors
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
-    CompositionLocalProvider(LocalFleetXColors provides palette) {
+    CompositionLocalProvider(
+        LocalFleetXColors provides palette,
+        LocalLiquidGlassEnabled provides liquidGlassEnabled
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,

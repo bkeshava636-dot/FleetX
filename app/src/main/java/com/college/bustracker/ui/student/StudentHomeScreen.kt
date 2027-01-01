@@ -120,6 +120,8 @@ import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberMarkerState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.college.bustracker.R
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -545,12 +547,9 @@ fun StudentHomeScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Surface(
-                                    onClick = { if (isFullMapExpanded) isFullMapExpanded = false },
-                                    enabled = isFullMapExpanded,
+                                com.college.bustracker.ui.common.LiquidGlassSurface(
+                                    onClick = if (isFullMapExpanded) ({ isFullMapExpanded = false }) else null,
                                     shape = RoundedCornerShape(999.dp),
-                                    color = palette.surfaceCard.copy(alpha = 0.94f),
-                                    border = BorderStroke(1.dp, palette.outline),
                                     shadowElevation = 4.dp
                                 ) {
                                     Row(
@@ -600,15 +599,13 @@ fun StudentHomeScreen(
                                 ) {
                                     SwissThemeToggleButton()
 
-                                    Surface(
+                                    com.college.bustracker.ui.common.LiquidGlassSurface(
                                         onClick = { showInfoUpdatesDialog = true },
                                         shape = CircleShape,
-                                        color = palette.surfaceCard.copy(alpha = 0.94f),
-                                        border = BorderStroke(1.dp, palette.outline),
                                         shadowElevation = 4.dp,
                                         modifier = Modifier.size(38.dp)
                                     ) {
-                                        Box(contentAlignment = Alignment.Center) {
+                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = Icons.Default.Info,
                                                 contentDescription = stringResource(R.string.updates_and_info),
@@ -727,7 +724,7 @@ fun StudentHomeScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Surface(
+                                    com.college.bustracker.ui.common.LiquidGlassSurface(
                                         onClick = {
                                             coroutineScope.launch {
                                                 val lat = liveLoc?.latitude ?: 0.0
@@ -741,12 +738,10 @@ fun StudentHomeScreen(
                                             }
                                         },
                                         shape = CircleShape,
-                                        color = palette.surfaceCard.copy(alpha = 0.94f),
-                                        border = BorderStroke(1.dp, palette.outline),
                                         shadowElevation = 4.dp,
                                         modifier = Modifier.size(38.dp)
                                     ) {
-                                        Box(contentAlignment = Alignment.Center) {
+                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = Icons.Default.MyLocation,
                                                 contentDescription = stringResource(R.string.recenter_map),
@@ -756,17 +751,15 @@ fun StudentHomeScreen(
                                         }
                                     }
 
-                                    Surface(
+                                    com.college.bustracker.ui.common.LiquidGlassSurface(
                                         onClick = {
                                             mapType = if (mapType == MapType.NORMAL) MapType.HYBRID else MapType.NORMAL
                                         },
                                         shape = CircleShape,
-                                        color = palette.surfaceCard.copy(alpha = 0.94f),
-                                        border = BorderStroke(1.dp, palette.outline),
                                         shadowElevation = 4.dp,
                                         modifier = Modifier.size(38.dp)
                                     ) {
-                                        Box(contentAlignment = Alignment.Center) {
+                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = Icons.Default.Layers,
                                                 contentDescription = stringResource(R.string.map_layer_toggle),
@@ -776,15 +769,13 @@ fun StudentHomeScreen(
                                         }
                                     }
 
-                                    Surface(
+                                    com.college.bustracker.ui.common.LiquidGlassSurface(
                                         onClick = { isFullMapExpanded = !isFullMapExpanded },
                                         shape = CircleShape,
-                                        color = palette.surfaceCard.copy(alpha = 0.94f),
-                                        border = BorderStroke(1.dp, palette.outline),
                                         shadowElevation = 4.dp,
                                         modifier = Modifier.size(38.dp)
                                     ) {
-                                        Box(contentAlignment = Alignment.Center) {
+                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = if (isFullMapExpanded) Icons.Default.CloseFullscreen else Icons.Default.OpenInFull,
                                                 contentDescription = stringResource(R.string.expand_full_map),
@@ -854,7 +845,22 @@ fun StudentHomeScreen(
                                     )
                                 },
                             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                            color = palette.surface,
+                            color = if (FleetXTheme.liquidGlassEnabled) {
+                                palette.surface.copy(alpha = 0.88f)
+                            } else {
+                                palette.surface
+                            },
+                            border = if (FleetXTheme.liquidGlassEnabled) {
+                                BorderStroke(
+                                    1.dp,
+                                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = if (palette.isDark) 0.22f else 0.78f),
+                                            Color.Transparent
+                                        )
+                                    )
+                                )
+                            } else null,
                             shadowElevation = 14.dp
                         ) {
                             Column(
@@ -874,7 +880,7 @@ fun StudentHomeScreen(
                                 )
 
                                 if (isLoadingBuses) {
-                                    LoadingCard(message = stringResource(R.string.loading_fleet))
+                                    com.college.bustracker.ui.common.TrackTabSkeleton()
                                 } else if (buses.isEmpty()) {
                                     EmptyStateCard(
                                         title = stringResource(R.string.no_active_buses_title),
@@ -1437,7 +1443,47 @@ fun StudentHomeScreen(
                     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(palette.outline))
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Row 4: Report Issue or App Feedback
+                    // Row 4: Liquid Glass UI Toggle
+                    val isLiquidGlass = FleetXTheme.liquidGlassEnabled
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.liquid_glass_title),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.onSurfaceCard,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.liquid_glass_subtitle),
+                                fontSize = 12.sp,
+                                color = palette.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        val liquidGlassDesc = stringResource(R.string.liquid_glass_title)
+                        androidx.compose.material3.Switch(
+                            checked = isLiquidGlass,
+                            onCheckedChange = { enabled ->
+                                com.college.bustracker.ui.theme.FleetXThemeController.setLiquidGlass(context, enabled)
+                            },
+                            modifier = Modifier.semantics { contentDescription = liquidGlassDesc }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(palette.outline))
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Row 5: Report Issue or App Feedback
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1740,8 +1786,9 @@ private fun StudentNoticesCard(
     onSelectNotice: (com.college.bustracker.data.model.Announcement) -> Unit
 ) {
     val dateFmt = remember { java.text.SimpleDateFormat("dd MMM, hh:mm a", java.util.Locale.getDefault()) }
-    val isKannada = LocalContext.current.resources.configuration.locales[0].language == "kn"
-    var showAllNotices by remember { mutableStateOf(false) }
+    val currentLang by com.college.bustracker.util.LocaleHelper.currentLanguage.collectAsState()
+    val isKannada = currentLang == com.college.bustracker.util.LocaleHelper.LANGUAGE_KN
+    var pageLimit by remember { mutableIntStateOf(20) }
     var selectedFilter by remember { mutableIntStateOf(0) } // 0=All, 1=Emergency, 2=Important, 3=General
     val palette = FleetXTheme.colors
 
@@ -1765,7 +1812,9 @@ private fun StudentNoticesCard(
             else -> notices
         }
     }
-    val visibleNotices = if (showAllNotices) filteredNotices else filteredNotices.take(10)
+    val visibleNotices = remember(filteredNotices, pageLimit) {
+        filteredNotices.take(pageLimit)
+    }
 
     Column(
         modifier = Modifier
@@ -1823,7 +1872,7 @@ private fun StudentNoticesCard(
                     border = if (isSelected) null else BorderStroke(1.dp, palette.outline),
                     modifier = Modifier.clickable {
                         selectedFilter = idx
-                        showAllNotices = false
+                        pageLimit = 20
                     }
                 ) {
                     Text(
@@ -1933,13 +1982,19 @@ private fun StudentNoticesCard(
                 }
             }
 
-            if (filteredNotices.size > 10) {
+            val remainingNotices = (filteredNotices.size - visibleNotices.size).coerceAtLeast(0)
+            if (remainingNotices > 0) {
+                com.college.bustracker.ui.common.PaginatedLoadMoreButton(
+                    remainingCount = remainingNotices,
+                    onLoadMore = { pageLimit += 20 }
+                )
+            } else if (pageLimit > 20 && filteredNotices.size > 20) {
                 TextButton(
-                    onClick = { showAllNotices = !showAllNotices },
+                    onClick = { pageLimit = 20 },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = if (showAllNotices) stringResource(R.string.show_less) else stringResource(R.string.show_all_count, filteredNotices.size),
+                        text = stringResource(R.string.show_less),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = palette.primary

@@ -205,20 +205,21 @@ private fun BusesSubScreen(
 ) {
     val palette = FleetXTheme.colors
     var searchQuery by remember { mutableStateOf("") }
+    val debouncedQuery = com.college.bustracker.ui.common.rememberDebouncedState(searchQuery)
     var selectedFilter by remember { mutableStateOf("All") }
     val routeNameById = remember(routes) {
         routes.associateBy({ it.routeId }, { it.name })
     }
 
-    val filteredBuses = remember(buses, routes, searchQuery, selectedFilter) {
+    val filteredBuses = remember(buses, routes, debouncedQuery, selectedFilter) {
         buses.filter { bus ->
             val resolvedRouteName = routeNameById[bus.routeId] ?: ""
-            val matchesSearch = searchQuery.isBlank() ||
-                bus.busNumber.contains(searchQuery, ignoreCase = true) ||
-                bus.busId.contains(searchQuery, ignoreCase = true) ||
-                bus.routeId.contains(searchQuery, ignoreCase = true) ||
-                resolvedRouteName.contains(searchQuery, ignoreCase = true) ||
-                (bus.driverName ?: "").contains(searchQuery, ignoreCase = true)
+            val matchesSearch = debouncedQuery.isBlank() ||
+                bus.busNumber.contains(debouncedQuery, ignoreCase = true) ||
+                bus.busId.contains(debouncedQuery, ignoreCase = true) ||
+                bus.routeId.contains(debouncedQuery, ignoreCase = true) ||
+                resolvedRouteName.contains(debouncedQuery, ignoreCase = true) ||
+                (bus.driverName ?: "").contains(debouncedQuery, ignoreCase = true)
             val matchesFilter = when (selectedFilter) {
                 "Active" -> bus.active
                 "Unassigned" -> bus.driverId.isNullOrBlank()

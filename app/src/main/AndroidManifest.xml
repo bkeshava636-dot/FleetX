@@ -122,12 +122,13 @@
             </intent-filter>
         </receiver>
 
-        <!-- Notification Action Receiver (Stop Tracking from Live Transit Strip) -->
+        <!-- Notification Action Receiver (Stop Tracking & Background Wake Check for Live Transit Strip) -->
         <receiver
             android:name=".service.LiveBusNotificationReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="com.college.bustracker.ACTION_STOP_LIVE_NOTIFICATION" />
+                <action android:name="com.college.bustracker.ACTION_WAKE_CHECK_LIVE_STRIP" />
             </intent-filter>
         </receiver>
 

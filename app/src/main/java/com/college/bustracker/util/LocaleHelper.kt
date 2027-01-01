@@ -57,11 +57,15 @@ object LocaleHelper {
         getPrefs(context).edit().putString(KEY_LANGUAGE, cleanLang).apply()
         _currentLanguage.value = cleanLang
         applyLocale(context, cleanLang)
+        context.applicationContext?.let { appCtx ->
+            if (appCtx !== context) {
+                applyLocale(appCtx, cleanLang)
+            }
+        }
     }
 
     fun isKannada(context: Context? = null): Boolean {
-        return _currentLanguage.value == LANGUAGE_KN ||
-                (context != null && getSavedLanguage(context) == LANGUAGE_KN)
+        return _currentLanguage.value == LANGUAGE_KN
     }
 
     /**

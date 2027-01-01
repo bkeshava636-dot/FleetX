@@ -763,5 +763,12 @@
     <string name="version_status_failed_format">v%1$s (%2$d) · ಪರಿಶೀಲನೆ ವಿಫಲವಾಗಿದೆ</string>
     <string name="version_status_latest_format">v%1$s (%2$d) · ಇತ್ತೀಚಿನದು</string>
     <string name="report_issue_subtitle">ಬಸ್, ಮಾರ್ಗ ಅಥವಾ ಆ್ಯಪ್ ಪ್ರತಿಕ್ರಿಯೆ</string>
+    <string name="liquid_glass_title">ಲಿಕ್ವಿಡ್ ಗ್ಲಾಸ್ UI</string>
+    <string name="liquid_glass_subtitle">ಅರೆಪಾರದರ್ಶಕ ಗ್ಲಾಸ್ ನ್ಯಾವಿಗೇಷನ್ ಮತ್ತು ಓವರ್‌ಲೇಗಳು</string>
+    <string name="load_more_remaining">ಇನ್ನಷ್ಟು ಲೋಡ್ ಮಾಡಿ (%1$d ಉಳಿದಿವೆ)</string>
+    <string name="crash_queued_title">ಸಮಸ್ಯೆಯನ್ನು ಆಡಳಿತಕ್ಕೆ ಕಳುಹಿಸಲಾಗಿದೆ</string>
+    <string name="crash_queued_body">FleetX ಅನಿರೀಕ್ಷಿತ ದೋಷದಿಂದ ಚೇತರಿಸಿಕೊಂಡಿದೆ ಮತ್ತು ಅದನ್ನು ಸರಿಪಡಿಸಲು ಆಡಳಿತಕ್ಕೆ ವರದಿಯನ್ನು ಸಿದ್ಧಪಡಿಸಿದೆ.</string>
+    <string name="notif_at_my_stop_format">ಇಲ್ಲಿ: %1$s · ನನ್ನ ನಿಲ್ದಾಣ: %2$s</string>
+    <string name="notif_at_next_stop_format">ಇಲ್ಲಿ: %1$s · ಮುಂದಿನ ನಿಲ್ದಾಣ: %2$s</string>
     <string name="action_report">ವರದಿ ಮಾಡಿ</string>
 </resources>

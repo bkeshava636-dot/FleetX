@@ -985,6 +985,10 @@ class StudentViewModel : ViewModel() {
             } else {
                 0.5f
             }
+            val currentStopName = result.upcomingStops.lastOrNull { it.isPassed }?.stop?.name
+                ?: stops.firstOrNull()?.name
+                ?: ""
+            val isUserStopPassed = selectedStopEta?.isPassed == true
             com.college.bustracker.util.LiveBusNotificationManager.showOrUpdateLiveStrip(
                 context = app.applicationContext,
                 data = com.college.bustracker.util.LiveBusStripData(
@@ -994,6 +998,8 @@ class StudentViewModel : ViewModel() {
                     etaMinutes = targetEta?.etaMinutes,
                     isArrived = result.status == EtaStatus.ARRIVED_FINAL_STOP,
                     nextStopName = result.nextStopEta?.stop?.name ?: userSelectedStop?.name ?: "",
+                    currentStopName = currentStopName,
+                    isUserStopPassed = isUserStopPassed,
                     stopsAway = stopsAway,
                     startStopName = stops.firstOrNull()?.name ?: "Start",
                     userStopName = userSelectedStop?.name,
@@ -1051,7 +1057,18 @@ class StudentViewModel : ViewModel() {
             if (result.isSuccess) {
                 onComplete(true, null)
             } else {
-                onComplete(false, result.exceptionOrNull()?.message ?: "Failed to submit report")
+                val err = result.exceptionOrNull()
+                com.college.bustracker.error.AppErrorReporter.reportError(
+                    context = app.applicationContext,
+                    source = com.college.bustracker.error.AppErrorReport.SOURCE_UI_ERROR,
+                    userRole = com.college.bustracker.error.AppErrorReport.ROLE_STUDENT,
+                    screen = "StudentFeedback",
+                    summary = err?.message ?: "Failed to submit feedback",
+                    throwable = err,
+                    busId = feedback.busId,
+                    routeId = feedback.routeId
+                )
+                onComplete(false, com.college.bustracker.error.AppErrorReporter.sanitizeUserMessage("Unable to submit right now. This issue was reported to Admin."))
             }
         }
     }

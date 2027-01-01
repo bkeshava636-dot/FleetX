@@ -23,15 +23,19 @@ class BusPassStorage(
     companion object {
         private const val TAG = "BusPassStorage"
         private const val DIR_NAME = "bus_pass"
-        private const val FILE_FRONT = "pass_front.jpg"
-        private const val FILE_BACK = "pass_back.jpg"
-        private const val FILE_RECEIPT = "fee_receipt.jpg"
+        private const val FILE_FRONT = "pass_front.webp"
+        private const val FILE_BACK = "pass_back.webp"
+        private const val FILE_RECEIPT = "fee_receipt.webp"
         private const val FILE_METADATA = "pass_metadata.json"
-        private const val FILE_DRAFT_FRONT = "draft_front.jpg"
+        private const val FILE_DRAFT_FRONT = "draft_front.webp"
+        private const val LEGACY_FILE_FRONT = "pass_front.jpg"
+        private const val LEGACY_FILE_BACK = "pass_back.jpg"
+        private const val LEGACY_FILE_RECEIPT = "fee_receipt.jpg"
+        private const val LEGACY_FILE_DRAFT_FRONT = "draft_front.jpg"
 
-        // Compression target: ~500 KB - 1 MB while maintaining crisp text
-        private const val TARGET_COMPRESSION_QUALITY = 90
-        private const val MIN_COMPRESSION_QUALITY = 75
+        // Compression target: ~250-500 KB WebP while maintaining crisp text
+        private const val TARGET_COMPRESSION_QUALITY = 88
+        private const val MIN_COMPRESSION_QUALITY = 72
     }
 
     private val storageDir: File
@@ -43,13 +47,19 @@ class BusPassStorage(
             return dir
         }
 
+    private fun resolvePassFile(primaryName: String, legacyName: String): File {
+        val primary = File(storageDir, primaryName)
+        if (primary.exists() && primary.length() > 0L) return primary
+        return File(storageDir, legacyName)
+    }
+
     /**
      * Loads the existing saved bus pass, or null if not present or incomplete.
      */
     fun loadBusPass(): BusPass? {
         return try {
-            val frontFile = File(storageDir, FILE_FRONT)
-            val backFile = File(storageDir, FILE_BACK)
+            val frontFile = resolvePassFile(FILE_FRONT, LEGACY_FILE_FRONT)
+            val backFile = resolvePassFile(FILE_BACK, LEGACY_FILE_BACK)
             val metaFile = File(storageDir, FILE_METADATA)
 
             if (!frontFile.exists() || !backFile.exists() || frontFile.length() == 0L || backFile.length() == 0L) {
@@ -90,7 +100,7 @@ class BusPassStorage(
                 }
             }
 
-            val receiptFile = File(storageDir, FILE_RECEIPT)
+            val receiptFile = resolvePassFile(FILE_RECEIPT, LEGACY_FILE_RECEIPT)
             val hasReceipt = receiptFile.exists() && receiptFile.length() > 0L
 
             val pass = BusPass(
@@ -117,8 +127,8 @@ class BusPassStorage(
      */
     fun saveBusPass(frontBitmap: Bitmap, backBitmap: Bitmap): Result<BusPass> {
         return try {
-            val tempFront = File(storageDir, "temp_front_${System.currentTimeMillis()}.jpg")
-            val tempBack = File(storageDir, "temp_back_${System.currentTimeMillis()}.jpg")
+            val tempFront = File(storageDir, "temp_front_${System.currentTimeMillis()}.webp")
+            val tempBack = File(storageDir, "temp_back_${System.currentTimeMillis()}.webp")
 
             // 1. Write front to temp
             writeBitmapSafely(frontBitmap, tempFront)
@@ -145,6 +155,8 @@ class BusPassStorage(
 
             if (finalFront.exists()) finalFront.delete()
             if (finalBack.exists()) finalBack.delete()
+            File(storageDir, LEGACY_FILE_FRONT).takeIf { it.exists() }?.delete()
+            File(storageDir, LEGACY_FILE_BACK).takeIf { it.exists() }?.delete()
 
             if (!tempFront.renameTo(finalFront)) {
                 // Fallback copy if rename fails across partitions
@@ -206,7 +218,7 @@ class BusPassStorage(
      */
     fun loadDraftFront(): Bitmap? {
         return try {
-            val draftFile = File(storageDir, FILE_DRAFT_FRONT)
+            val draftFile = resolvePassFile(FILE_DRAFT_FRONT, LEGACY_FILE_DRAFT_FRONT)
             if (draftFile.exists() && draftFile.length() > 0L) {
                 BitmapFactory.decodeFile(draftFile.absolutePath)
             } else null
@@ -217,16 +229,14 @@ class BusPassStorage(
     }
 
     fun hasDraftFront(): Boolean {
-        val draftFile = File(storageDir, FILE_DRAFT_FRONT)
+        val draftFile = resolvePassFile(FILE_DRAFT_FRONT, LEGACY_FILE_DRAFT_FRONT)
         return draftFile.exists() && draftFile.length() > 0L
     }
 
     fun clearDraft() {
         try {
-            val draftFile = File(storageDir, FILE_DRAFT_FRONT)
-            if (draftFile.exists()) {
-                draftFile.delete()
-            }
+            File(storageDir, FILE_DRAFT_FRONT).takeIf { it.exists() }?.delete()
+            File(storageDir, LEGACY_FILE_DRAFT_FRONT).takeIf { it.exists() }?.delete()
         } catch (ignored: Exception) {}
     }
 
@@ -235,8 +245,19 @@ class BusPassStorage(
      */
     fun saveFeeReceipt(bitmap: Bitmap): Result<String> {
         return try {
+            val tempReceipt = File(storageDir, "temp_receipt_${System.currentTimeMillis()}.webp")
+            writeBitmapSafely(bitmap, tempReceipt)
+            if (!tempReceipt.exists() || tempReceipt.length() == 0L) {
+                tempReceipt.delete()
+                return Result.failure(IOException("Failed to write fee receipt image."))
+            }
             val receiptFile = File(storageDir, FILE_RECEIPT)
-            writeBitmapSafely(bitmap, receiptFile)
+            if (receiptFile.exists()) receiptFile.delete()
+            if (!tempReceipt.renameTo(receiptFile)) {
+                tempReceipt.copyTo(receiptFile, overwrite = true)
+                tempReceipt.delete()
+            }
+            File(storageDir, LEGACY_FILE_RECEIPT).takeIf { it.exists() }?.delete()
             Result.success(receiptFile.absolutePath)
         } catch (e: Exception) {
             Log.e(TAG, "Error saving fee receipt: ${e.message}", e)
@@ -249,10 +270,8 @@ class BusPassStorage(
      */
     fun deleteFeeReceipt(): Result<Unit> {
         return try {
-            val receiptFile = File(storageDir, FILE_RECEIPT)
-            if (receiptFile.exists()) {
-                receiptFile.delete()
-            }
+            File(storageDir, FILE_RECEIPT).takeIf { it.exists() }?.delete()
+            File(storageDir, LEGACY_FILE_RECEIPT).takeIf { it.exists() }?.delete()
             Result.success(Unit)
         } catch (e: Exception) {
             Log.e(TAG, "Error deleting fee receipt: ${e.message}", e)
@@ -268,12 +287,18 @@ class BusPassStorage(
             val frontFile = File(storageDir, FILE_FRONT)
             val backFile = File(storageDir, FILE_BACK)
             val receiptFile = File(storageDir, FILE_RECEIPT)
+            val legacyFront = File(storageDir, LEGACY_FILE_FRONT)
+            val legacyBack = File(storageDir, LEGACY_FILE_BACK)
+            val legacyReceipt = File(storageDir, LEGACY_FILE_RECEIPT)
             val metaFile = File(storageDir, FILE_METADATA)
 
             var deleted = true
             if (frontFile.exists()) deleted = frontFile.delete() && deleted
             if (backFile.exists()) deleted = backFile.delete() && deleted
+            if (legacyFront.exists()) deleted = legacyFront.delete() && deleted
+            if (legacyBack.exists()) deleted = legacyBack.delete() && deleted
             if (receiptFile.exists()) receiptFile.delete()
+            if (legacyReceipt.exists()) legacyReceipt.delete()
             if (metaFile.exists()) metaFile.delete()
             clearDraft()
 
@@ -317,13 +342,19 @@ class BusPassStorage(
     private fun writeBitmapSafely(bitmap: Bitmap, targetFile: File) {
         var quality = TARGET_COMPRESSION_QUALITY
         val stream = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.JPEG, quality, stream)
+        val format = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            Bitmap.CompressFormat.WEBP_LOSSY
+        } else {
+            @Suppress("DEPRECATION")
+            Bitmap.CompressFormat.WEBP
+        }
+        bitmap.compress(format, quality, stream)
 
-        // If larger than 1.5 MB, gradually decrease quality down to MIN_COMPRESSION_QUALITY
-        while (stream.size() > 1_500_000 && quality > MIN_COMPRESSION_QUALITY) {
+        // If larger than 1.0 MB, gradually decrease quality down to MIN_COMPRESSION_QUALITY
+        while (stream.size() > 1_000_000 && quality > MIN_COMPRESSION_QUALITY) {
             stream.reset()
             quality -= 5
-            bitmap.compress(Bitmap.CompressFormat.JPEG, quality, stream)
+            bitmap.compress(format, quality, stream)
         }
 
         FileOutputStream(targetFile).use { fos ->

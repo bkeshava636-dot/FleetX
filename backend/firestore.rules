@@ -205,6 +205,33 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
+    // App Error Reports: Anyone using the app (students have no login, drivers/admins may be logged in)
+    // can submit an error report with strict schema validation; only active Admins can read, update, or delete.
+    match /app_error_reports/{errorId} {
+      allow create: if request.resource.data.keys().hasOnly([
+          'errorId', 'source', 'userRole', 'busId', 'routeId', 'screen',
+          'summary', 'stackTrace', 'appVersion', 'deviceModel', 'androidVersion',
+          'isAutoReported', 'userNote', 'timestamp', 'status'
+        ]) &&
+        request.resource.data.errorId == errorId &&
+        request.resource.data.errorId is string && request.resource.data.errorId.size() <= 64 &&
+        request.resource.data.source in ['CRASH', 'UI_ERROR', 'NETWORK', 'UPDATE', 'REPORTED'] &&
+        request.resource.data.userRole in ['STUDENT', 'DRIVER', 'ADMIN', 'UNKNOWN'] &&
+        request.resource.data.busId is string && request.resource.data.busId.size() <= 128 &&
+        request.resource.data.routeId is string && request.resource.data.routeId.size() <= 128 &&
+        request.resource.data.screen is string && request.resource.data.screen.size() <= 128 &&
+        request.resource.data.summary is string && request.resource.data.summary.size() > 0 && request.resource.data.summary.size() <= 300 &&
+        request.resource.data.stackTrace is string && request.resource.data.stackTrace.size() <= 4000 &&
+        request.resource.data.appVersion is string && request.resource.data.appVersion.size() <= 128 &&
+        request.resource.data.deviceModel is string && request.resource.data.deviceModel.size() <= 128 &&
+        request.resource.data.androidVersion is string && request.resource.data.androidVersion.size() <= 128 &&
+        request.resource.data.isAutoReported is bool &&
+        request.resource.data.userNote is string && request.resource.data.userNote.size() <= 1000 &&
+        request.resource.data.timestamp is int &&
+        request.resource.data.status == 'NEW';
+      allow read, update, delete: if isAdmin();
+    }
+
     // Bus Swap History: readable by authenticated users; created/updated by owner driver or admin; deleted by admin
     match /bus_swap_history/{historyId} {
       allow read: if isUserActive();

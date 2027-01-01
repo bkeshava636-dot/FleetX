@@ -272,6 +272,10 @@ class StudentLiveStripService : Service() {
                     0.5f
                 }
 
+                val currentStopName = etaResult.upcomingStops.lastOrNull { it.isPassed }?.stop?.name
+                    ?: stops.firstOrNull()?.name
+                    ?: ""
+                val isUserStopPassed = selectedStopEta?.isPassed == true
                 val updatedText = if (loc.lastUpdated > 0L) ScheduleHelper.formatRelativeTime(loc.lastUpdated) else "just now"
                 val stripData = LiveBusStripData(
                     busId = busId,
@@ -280,6 +284,8 @@ class StudentLiveStripService : Service() {
                     etaMinutes = targetEta?.etaMinutes,
                     isArrived = etaResult.status == EtaStatus.ARRIVED_FINAL_STOP,
                     nextStopName = etaResult.nextStopEta?.stop?.name ?: userSelectedStop?.name ?: "",
+                    currentStopName = currentStopName,
+                    isUserStopPassed = isUserStopPassed,
                     stopsAway = stopsAway,
                     startStopName = stops.firstOrNull()?.name ?: "Start",
                     userStopName = userSelectedStop?.name,

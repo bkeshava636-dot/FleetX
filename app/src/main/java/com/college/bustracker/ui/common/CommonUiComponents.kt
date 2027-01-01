@@ -1,10 +1,23 @@
 package com.college.bustracker.ui.common
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -168,21 +181,42 @@ fun SwissThemeToggleButton(
     val palette = FleetXTheme.colors
     val icon = if (palette.isDark) Icons.Default.LightMode else Icons.Default.DarkMode
     val desc = if (palette.isDark) "Switch to light theme" else "Switch to dark theme"
-    Box(
-        modifier = modifier
-            .size(38.dp)
-            .clip(CircleShape)
-            .background(containerColor, CircleShape)
-            .border(1.dp, borderColor, CircleShape)
-            .clickable { FleetXThemeController.toggle(context, palette.isDark) },
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = desc,
-            tint = contentColor,
-            modifier = Modifier.size(18.dp)
-        )
+    if (FleetXTheme.liquidGlassEnabled) {
+        LiquidGlassSurface(
+            modifier = modifier.size(38.dp),
+            shape = CircleShape,
+            shadowElevation = 4.dp,
+            onClick = { FleetXThemeController.toggle(context, palette.isDark) }
+        ) {
+            Box(
+                modifier = Modifier.size(38.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = desc,
+                    tint = contentColor,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    } else {
+        Box(
+            modifier = modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(containerColor, CircleShape)
+                .border(1.dp, borderColor, CircleShape)
+                .clickable { FleetXThemeController.toggle(context, palette.isDark) },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = desc,
+                tint = contentColor,
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }
 
@@ -427,6 +461,109 @@ data class DockTabItem(
     val badgeCount: Int = 0
 )
 
+/**
+ * Reusable Liquid Glass container (frosted translucent backdrop, top-rim specular border,
+ * and subtle inner sheen) that gracefully falls back to a crisp Swiss Transit surface
+ * when the user turns Liquid Glass OFF in Help & Support.
+ */
+@Composable
+fun LiquidGlassSurface(
+    modifier: Modifier = Modifier,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(999.dp),
+    shadowElevation: Dp = 10.dp,
+    highOpacity: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
+    val palette = FleetXTheme.colors
+    val liquidGlass = FleetXTheme.liquidGlassEnabled
+
+    val bgColor = when {
+        liquidGlass && highOpacity ->
+            if (palette.isDark) palette.surfaceCard.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.92f)
+        liquidGlass ->
+            if (palette.isDark) palette.surfaceCard.copy(alpha = 0.84f) else Color.White.copy(alpha = 0.86f)
+        else ->
+            if (palette.isDark) palette.surfaceCard.copy(alpha = 0.96f) else Color.White.copy(alpha = 0.96f)
+    }
+
+    val borderBrush = if (liquidGlass) {
+        Brush.verticalGradient(
+            colors = if (palette.isDark) {
+                listOf(
+                    Color.White.copy(alpha = 0.26f),
+                    Color.White.copy(alpha = 0.08f),
+                    palette.outline.copy(alpha = 0.70f)
+                )
+            } else {
+                listOf(
+                    Color.White.copy(alpha = 0.85f),
+                    Color.White.copy(alpha = 0.35f),
+                    palette.outline.copy(alpha = 0.55f)
+                )
+            }
+        )
+    } else {
+        Brush.verticalGradient(listOf(palette.outline, palette.outline))
+    }
+
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            modifier = modifier,
+            shape = shape,
+            color = bgColor,
+            border = BorderStroke(1.dp, borderBrush),
+            shadowElevation = if (liquidGlass) shadowElevation + 4.dp else shadowElevation
+        ) {
+            Box(propagateMinConstraints = true) {
+                if (liquidGlass) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = if (palette.isDark) 0.09f else 0.32f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+                }
+                content()
+            }
+        }
+        return
+    }
+
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = bgColor,
+        border = BorderStroke(1.dp, borderBrush),
+        shadowElevation = if (liquidGlass) shadowElevation + 4.dp else shadowElevation
+    ) {
+        Box(propagateMinConstraints = true) {
+            if (liquidGlass) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = if (palette.isDark) 0.09f else 0.32f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+            }
+            content()
+        }
+    }
+}
+
 @Composable
 fun FloatingCommuterDock(
     tabs: List<DockTabItem>,
@@ -436,15 +573,20 @@ fun FloatingCommuterDock(
     selectedPositionFraction: Float = selectedIndex.toFloat()
 ) {
     val palette = FleetXTheme.colors
+    val liquidGlass = FleetXTheme.liquidGlassEnabled
     val clampedTarget = selectedPositionFraction.coerceIn(0f, (tabs.size - 1).coerceAtLeast(0).toFloat())
     val animatedFraction by animateFloatAsState(
         targetValue = clampedTarget,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
+            dampingRatio = if (liquidGlass) 0.78f else Spring.DampingRatioNoBouncy,
+            stiffness = if (liquidGlass) 380f else Spring.StiffnessMediumLow
         ),
         label = "dockSlidingPill"
     )
+    val travel = kotlin.math.abs(clampedTarget - animatedFraction)
+    val pillScaleX = if (liquidGlass) 1f + (travel * 0.16f).coerceAtMost(0.22f) else 1f
+    val pillScaleY = if (liquidGlass) 1f - (travel * 0.06f).coerceAtMost(0.08f) else 1f
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -452,12 +594,11 @@ fun FloatingCommuterDock(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        Surface(
+        LiquidGlassSurface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(999.dp),
-            color = if (palette.isDark) palette.surfaceCard.copy(alpha = 0.96f) else Color.White.copy(alpha = 0.96f),
-            border = BorderStroke(1.dp, palette.outline),
-            shadowElevation = 10.dp
+            shadowElevation = 10.dp,
+            highOpacity = true
         ) {
             BoxWithConstraints(
                 modifier = Modifier
@@ -469,7 +610,7 @@ fun FloatingCommuterDock(
                 val totalGap = gapDp * (tabCount - 1)
                 val slotWidth = (maxWidth - totalGap) / tabCount
 
-                // Smoothly sliding active pill behind the tab items
+                // Smoothly sliding active pill behind the tab items (with liquid droplet stretch when enabled)
                 Box(
                     modifier = Modifier
                         .matchParentSize()
@@ -477,13 +618,43 @@ fun FloatingCommuterDock(
                     val stepPx = with(androidx.compose.ui.platform.LocalDensity.current) {
                         (slotWidth + gapDp).toPx()
                     }
-                    Box(
-                        modifier = Modifier
-                            .offset { IntOffset(x = (stepPx * animatedFraction).roundToInt(), y = 0) }
-                            .width(slotWidth)
-                            .fillMaxHeight()
-                            .background(palette.primary, RoundedCornerShape(999.dp))
-                    )
+                    val pillModifier = Modifier
+                        .offset { IntOffset(x = (stepPx * animatedFraction).roundToInt(), y = 0) }
+                        .width(slotWidth)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            scaleX = pillScaleX
+                            scaleY = pillScaleY
+                        }
+                    if (liquidGlass) {
+                        Box(
+                            modifier = pillModifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            palette.primary.copy(alpha = 0.86f),
+                                            palette.primary.copy(alpha = 0.98f)
+                                        )
+                                    )
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.White.copy(alpha = 0.50f),
+                                            Color.Transparent
+                                        )
+                                    ),
+                                    shape = RoundedCornerShape(999.dp)
+                                )
+                        )
+                    } else {
+                        Box(
+                            modifier = pillModifier
+                                .background(palette.primary, RoundedCornerShape(999.dp))
+                        )
+                    }
                 }
 
                 Row(
@@ -498,8 +669,16 @@ fun FloatingCommuterDock(
                         val isSelected = selectedIndex == index
                         val contentColor by animateColorAsState(
                             targetValue = if (isSelected) Color.White else palette.textMuted,
-                            animationSpec = tween(durationMillis = 160),
+                            animationSpec = tween(durationMillis = if (liquidGlass) 220 else 160),
                             label = "dockFg"
+                        )
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (liquidGlass && isSelected) 1.09f else 1.0f,
+                            animationSpec = spring(
+                                dampingRatio = 0.72f,
+                                stiffness = 420f
+                            ),
+                            label = "dockIconScale"
                         )
 
                         Box(
@@ -524,7 +703,12 @@ fun FloatingCommuterDock(
                                     imageVector = item.icon,
                                     contentDescription = item.label,
                                     tint = contentColor,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .graphicsLayer {
+                                            scaleX = iconScale
+                                            scaleY = iconScale
+                                        }
                                 )
                                 if (item.badgeCount > 0 && !isSelected) {
                                     Box(
@@ -813,5 +997,175 @@ fun SectionHeader(
             )
         }
         action?.invoke()
+    }
+}
+
+/**
+ * Debounces a rapidly changing text query by [delayMs] (default 250ms) to avoid redundant filtering.
+ */
+@Composable
+fun rememberDebouncedState(
+    value: String,
+    delayMs: Long = 250L
+): String {
+    var debounced by remember { mutableStateOf(value) }
+    LaunchedEffect(value, delayMs) {
+        if (value.isEmpty()) {
+            debounced = value
+        } else {
+            delay(delayMs)
+            debounced = value
+        }
+    }
+    return debounced
+}
+
+/**
+ * Animated shimmer placeholder block for layout-matched skeleton loaders.
+ */
+@Composable
+fun ShimmerBox(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 8.dp
+) {
+    val palette = FleetXTheme.colors
+    val transition = rememberInfiniteTransition(label = "shimmer")
+    val translateAnim by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1000f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1100, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "shimmer_x"
+    )
+    val baseColor = palette.outline.copy(alpha = 0.45f)
+    val highlightColor = palette.surface.copy(alpha = 0.9f)
+    val brush = Brush.linearGradient(
+        colors = listOf(baseColor, highlightColor, baseColor),
+        start = Offset(translateAnim - 280f, 0f),
+        end = Offset(translateAnim, 220f)
+    )
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(brush)
+    )
+}
+
+/**
+ * Layout-matched skeleton loader for the Student Track tab (Live Route Strip + Driver/My Stop bento).
+ */
+@Composable
+fun TrackTabSkeleton(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        SwissCard(cornerRadius = 18.dp) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    ShimmerBox(modifier = Modifier.width(120.dp).height(14.dp))
+                    ShimmerBox(modifier = Modifier.width(72.dp).height(14.dp))
+                }
+                ShimmerBox(modifier = Modifier.fillMaxWidth().height(10.dp), cornerRadius = 999.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    ShimmerBox(modifier = Modifier.width(64.dp).height(11.dp))
+                    ShimmerBox(modifier = Modifier.width(64.dp).height(11.dp))
+                    ShimmerBox(modifier = Modifier.width(64.dp).height(11.dp))
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            repeat(2) {
+                SwissCard(modifier = Modifier.weight(1f), cornerRadius = 18.dp) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ShimmerBox(modifier = Modifier.width(56.dp).height(11.dp))
+                        ShimmerBox(modifier = Modifier.width(96.dp).height(18.dp))
+                        ShimmerBox(modifier = Modifier.fillMaxWidth().height(34.dp), cornerRadius = 999.dp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Layout-matched skeleton loader for Notices, Schedule, and Admin lists.
+ */
+@Composable
+fun ListSkeleton(
+    count: Int = 4,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        repeat(count) {
+            SwissCard(cornerRadius = 16.dp) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        ShimmerBox(modifier = Modifier.width(140.dp).height(14.dp))
+                        ShimmerBox(modifier = Modifier.width(52.dp).height(14.dp), cornerRadius = 999.dp)
+                    }
+                    ShimmerBox(modifier = Modifier.fillMaxWidth(0.92f).height(12.dp))
+                    ShimmerBox(modifier = Modifier.fillMaxWidth(0.65f).height(12.dp))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Reusable pagination footer button for long lists.
+ */
+@Composable
+fun PaginatedLoadMoreButton(
+    remainingCount: Int,
+    onLoadMore: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (remainingCount <= 0) return
+    val palette = FleetXTheme.colors
+    androidx.compose.material3.OutlinedButton(
+        onClick = onLoadMore,
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, palette.outline)
+    ) {
+        Text(
+            text = androidx.compose.ui.res.stringResource(com.college.bustracker.R.string.load_more_remaining, remainingCount),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.primary
+        )
     }
 }

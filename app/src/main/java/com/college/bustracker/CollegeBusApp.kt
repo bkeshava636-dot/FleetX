@@ -69,8 +69,11 @@ class CollegeBusApp : Application() {
         // 1. Initialize OpenStreetMap Tile Configuration (User-Agent, offline caching)
         OsmConfigHelper.initialize(this)
 
-        // Run self-healing upgrade migration for seamless multi-version updates
-        performAppUpgradeMaintenance(this)
+        // Run self-healing upgrade migration and cache pruning off the main thread
+        appScope.launch {
+            performAppUpgradeMaintenance(this@CollegeBusApp)
+            com.college.bustracker.service.LiveBusNotificationReceiver.schedulePeriodicWakeCheck(this@CollegeBusApp)
+        }
 
         // Initialize Locale preference
         com.college.bustracker.util.LocaleHelper.init(this)
@@ -238,7 +241,15 @@ class CollegeBusApp : Application() {
             if (currentVersion > lastVersion) {
                 android.util.Log.i("CollegeBusApp", "App update detected: old=$lastVersion -> new=$currentVersion. Performing cache maintenance.")
 
-                // 1. Clear obsolete route road polyline disk cache that could hold outdated geometries
+                // 1. Delete downloaded update APKs so repeated updates never bloat app storage
+                try {
+                    val updatesDir = java.io.File(context.cacheDir, "updates")
+                    if (updatesDir.exists()) {
+                        updatesDir.deleteRecursively()
+                    }
+                } catch (ignored: Exception) {}
+
+                // 2. Clear obsolete route road polyline disk cache that could hold outdated geometries
                 try {
                     val roadRoutesDir = java.io.File(context.cacheDir, "road_routes")
                     if (roadRoutesDir.exists()) {
@@ -246,17 +257,52 @@ class CollegeBusApp : Application() {
                     }
                 } catch (ignored: Exception) {}
 
-                // 2. Clear stale cache metadata to force fresh Firestore sync for fleet and routes
+                // 3. Clear stale cache metadata to force fresh Firestore sync for fleet and routes
                 try {
                     val cachePrefs = context.getSharedPreferences("firestore_cache_metadata", Context.MODE_PRIVATE)
                     cachePrefs.edit().clear().apply()
                 } catch (ignored: Exception) {}
 
                 prefs.edit().putLong("last_installed_version_code", currentVersion).apply()
+                pruneStorageCaches(context)
+            } else {
+                // 4. Throttle routine cache pruning to at most once per 24 hours
+                val lastPruned = prefs.getLong("last_cache_prune_ms", 0L)
+                if (System.currentTimeMillis() - lastPruned > 24L * 60 * 60 * 1000) {
+                    pruneStorageCaches(context)
+                    prefs.edit().putLong("last_cache_prune_ms", System.currentTimeMillis()).apply()
+                }
             }
         } catch (e: Exception) {
             android.util.Log.w("CollegeBusApp", "Upgrade maintenance check skipped: ${e.message}")
         }
+    }
+
+    private fun pruneStorageCaches(context: Context) {
+        try {
+            val sevenDaysAgo = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+            val exportsDir = java.io.File(context.filesDir, "gps_diagnostics/exports")
+            if (exportsDir.exists() && exportsDir.isDirectory) {
+                exportsDir.listFiles()?.forEach { file ->
+                    if (file.lastModified() < sevenDaysAgo) {
+                        file.deleteRecursively()
+                    }
+                }
+            }
+            val osmdroidTiles = java.io.File(context.cacheDir, "osmdroid/tiles")
+            if (osmdroidTiles.exists() && osmdroidTiles.isDirectory) {
+                val files = osmdroidTiles.walkTopDown().filter { it.isFile }.toList()
+                var totalBytes = files.sumOf { it.length() }
+                val maxBytes = 60L * 1024 * 1024
+                if (totalBytes > maxBytes) {
+                    files.sortedBy { it.lastModified() }.forEach { file ->
+                        if (totalBytes <= maxBytes) return@forEach
+                        val len = file.length()
+                        if (file.delete()) totalBytes -= len
+                    }
+                }
+            }
+        } catch (ignored: Exception) {}
     }
 
     private fun createNotificationChannels() {

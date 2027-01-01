@@ -79,6 +79,7 @@ fun AdminHistoryScreen(
     val auditLogs by viewModel.historyAuditLogs.collectAsState()
 
     var searchQuery by remember { mutableStateOf("") }
+    val debouncedQuery = com.college.bustracker.ui.common.rememberDebouncedState(searchQuery)
     var selectedTimeFilter by remember { mutableStateOf("ALL") } // ALL, TODAY, 7D, 30D
     var selectedStatusFilter by remember { mutableStateOf("ALL") }
 
@@ -91,13 +92,13 @@ fun AdminHistoryScreen(
     val now = System.currentTimeMillis()
     val msPerDay = 86_400_000L
 
-    val filteredBusSwaps = remember(busSwapHistory, searchQuery, selectedTimeFilter, selectedStatusFilter) {
+    val filteredBusSwaps = remember(busSwapHistory, debouncedQuery, selectedTimeFilter, selectedStatusFilter) {
         busSwapHistory.filter { item ->
-            val matchSearch = searchQuery.isBlank() ||
-                item.originalBusId.contains(searchQuery, ignoreCase = true) ||
-                item.replacementBusId.contains(searchQuery, ignoreCase = true) ||
-                item.reason.contains(searchQuery, ignoreCase = true) ||
-                item.changedByName.contains(searchQuery, ignoreCase = true)
+            val matchSearch = debouncedQuery.isBlank() ||
+                item.originalBusId.contains(debouncedQuery, ignoreCase = true) ||
+                item.replacementBusId.contains(debouncedQuery, ignoreCase = true) ||
+                item.reason.contains(debouncedQuery, ignoreCase = true) ||
+                item.changedByName.contains(debouncedQuery, ignoreCase = true)
 
             val matchTime = when (selectedTimeFilter) {
                 "TODAY" -> (now - item.createdAt) <= msPerDay
@@ -117,14 +118,14 @@ fun AdminHistoryScreen(
         }
     }
 
-    val filteredDriverReplacements = remember(driverReplacementHistory, searchQuery, selectedTimeFilter, selectedStatusFilter) {
+    val filteredDriverReplacements = remember(driverReplacementHistory, debouncedQuery, selectedTimeFilter, selectedStatusFilter) {
         driverReplacementHistory.filter { item ->
-            val matchSearch = searchQuery.isBlank() ||
-                item.previousDriverName.contains(searchQuery, ignoreCase = true) ||
-                item.replacementDriverName.contains(searchQuery, ignoreCase = true) ||
-                item.busId.contains(searchQuery, ignoreCase = true) ||
-                item.reason.contains(searchQuery, ignoreCase = true) ||
-                item.changedByName.contains(searchQuery, ignoreCase = true)
+            val matchSearch = debouncedQuery.isBlank() ||
+                item.previousDriverName.contains(debouncedQuery, ignoreCase = true) ||
+                item.replacementDriverName.contains(debouncedQuery, ignoreCase = true) ||
+                item.busId.contains(debouncedQuery, ignoreCase = true) ||
+                item.reason.contains(debouncedQuery, ignoreCase = true) ||
+                item.changedByName.contains(debouncedQuery, ignoreCase = true)
 
             val matchTime = when (selectedTimeFilter) {
                 "TODAY" -> (now - item.createdAt) <= msPerDay
