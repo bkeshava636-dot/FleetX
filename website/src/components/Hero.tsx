@@ -1,11 +1,53 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { animate, stagger } from 'animejs';
-import { ArrowRight, Bus, CheckCircle2, Compass, Radio, ShieldCheck, Smartphone } from 'lucide-react';
+import { ArrowRight, Bus, CheckCircle2, Clock, Compass, FileText, IdCard, Radio, ShieldCheck, Smartphone } from 'lucide-react';
 import { ReleaseInfo } from '../types/github';
 import logoUrl from '../assets/logo/fleetx-logo.png';
 import heroTrackScreenshot from '../assets/screenshots/hero-track-screen.jpg';
+import noticesScreenshot from '../assets/screenshots/screen-notices.jpg';
+import passScreenshot from '../assets/screenshots/screen-bus-pass.jpg';
+import scheduleScreenshot from '../assets/screenshots/screen-schedule-stops.jpg';
 import { useRoutePathDraw } from '@/lib/useMotionReveal';
 import { CoordinateTag, MapGridBackdrop } from './MobilityPrimitives';
+
+type AppTabId = 'track' | 'notices' | 'pass' | 'schedule';
+
+const APP_TABS: Array<{
+  id: AppTabId;
+  label: string;
+  image: string;
+  alt: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  {
+    id: 'track',
+    label: 'Track',
+    image: heroTrackScreenshot,
+    alt: 'FleetX Live Bus Tracking & Route Strip',
+    icon: Bus,
+  },
+  {
+    id: 'notices',
+    label: 'Notices',
+    image: noticesScreenshot,
+    alt: 'FleetX Campus Notices & Priority Alerts',
+    icon: FileText,
+  },
+  {
+    id: 'pass',
+    label: 'Pass',
+    image: passScreenshot,
+    alt: 'FleetX Offline Digital Bus Pass',
+    icon: IdCard,
+  },
+  {
+    id: 'schedule',
+    label: 'Schedule',
+    image: scheduleScreenshot,
+    alt: 'FleetX Route Timetable & Official PDF',
+    icon: Clock,
+  },
+];
 
 interface HeroProps {
   latestRelease: ReleaseInfo | null;
@@ -13,10 +55,13 @@ interface HeroProps {
 }
 
 export const Hero: React.FC<HeroProps> = ({ latestRelease, onDownloadClick }) => {
-  const [phoneView, setPhoneView] = useState<'app' | 'splash'>('splash');
+  const [phoneView, setPhoneView] = useState<'app' | 'splash'>('app');
+  const [activeTab, setActiveTab] = useState<AppTabId>('track');
   const heroLeftRef = useRef<HTMLDivElement>(null);
   const phoneRef = useRef<HTMLDivElement>(null);
   const routePathRef = useRef<SVGPathElement>(null);
+  const activeTabIndex = APP_TABS.findIndex((t) => t.id === activeTab);
+  const currentTab = APP_TABS[activeTabIndex] ?? APP_TABS[0];
 
   useRoutePathDraw(routePathRef);
 
@@ -187,25 +232,87 @@ export const Hero: React.FC<HeroProps> = ({ latestRelease, onDownloadClick }) =>
               <div className="relative rounded-[44px] p-3 bg-slate-950 shadow-2xl border-2 border-white/15">
                 <div className="absolute top-5 left-1/2 -translate-x-1/2 w-14 h-1 bg-slate-700 rounded-full z-20" />
                 <div
-                  onClick={() => setPhoneView((v) => (v === 'splash' ? 'app' : 'splash'))}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setPhoneView((v) => (v === 'splash' ? 'app' : 'splash'));
-                    }
-                  }}
-                  aria-label="Toggle phone screen preview"
-                  className="relative rounded-[34px] overflow-hidden bg-white cursor-pointer aspect-[9/19.5] select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-fleet-cyan"
+                  onClick={phoneView === 'splash' ? () => setPhoneView('app') : undefined}
+                  role={phoneView === 'splash' ? 'button' : undefined}
+                  tabIndex={phoneView === 'splash' ? 0 : undefined}
+                  onKeyDown={
+                    phoneView === 'splash'
+                      ? (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setPhoneView('app');
+                          }
+                        }
+                      : undefined
+                  }
+                  aria-label="FleetX interactive phone preview"
+                  className={`relative rounded-[34px] overflow-hidden bg-white aspect-[9/19.5] select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-fleet-cyan ${
+                    phoneView === 'splash' ? 'cursor-pointer' : ''
+                  }`}
                 >
                   {phoneView === 'app' ? (
-                    <img
-                      src={heroTrackScreenshot}
-                      alt="FleetX Live Student Bus Tracking Interface"
-                      className="w-full h-full object-cover"
-                      loading="lazy"
-                    />
+                    <div className="relative w-full h-full bg-[#F8FAFC]">
+                      {APP_TABS.map((tab) => (
+                        <img
+                          key={tab.id}
+                          src={tab.image}
+                          alt={tab.alt}
+                          className={`absolute inset-0 w-full h-full object-cover object-top transition-all duration-300 ease-out ${
+                            tab.id === activeTab
+                              ? 'opacity-100 scale-100 pointer-events-auto'
+                              : 'opacity-0 scale-[0.985] pointer-events-none'
+                          }`}
+                          loading="eager"
+                        />
+                      ))}
+
+                      {/* Interactive Liquid Glass Bottom Navigation Dock */}
+                      <div
+                        className="absolute inset-x-0 bottom-0 px-2.5 pb-2.5 pt-6 bg-gradient-to-t from-white/95 via-white/75 to-transparent z-20"
+                        role="tablist"
+                        aria-label="Interactive student app tabs"
+                      >
+                        <div className="relative grid grid-cols-4 gap-0.5 p-1 rounded-full bg-white/80 backdrop-blur-xl border border-white/90 shadow-[0_8px_24px_rgba(15,23,42,0.16)] ring-1 ring-slate-200/70">
+                          {/* Smooth sliding glass active pill */}
+                          <span
+                            aria-hidden="true"
+                            className="absolute top-1 bottom-1 left-1 w-[calc(25%-2px)] rounded-full bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] shadow-[0_4px_12px_rgba(37,99,235,0.4)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                            style={{
+                              transform: `translateX(calc(${activeTabIndex * 100}% + ${activeTabIndex * 2}px))`,
+                            }}
+                          />
+
+                          {APP_TABS.map((tab) => {
+                            const Icon = tab.icon;
+                            const isSelected = tab.id === activeTab;
+                            return (
+                              <button
+                                key={tab.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={isSelected}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setActiveTab(tab.id);
+                                }}
+                                className={`relative z-10 flex flex-col items-center justify-center py-1.5 rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-fleet-cyan ${
+                                  isSelected ? 'text-white' : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                              >
+                                <Icon
+                                  className={`w-3.5 h-3.5 mb-0.5 transition-transform duration-200 ${
+                                    isSelected ? 'scale-110' : 'scale-100'
+                                  }`}
+                                />
+                                <span className="text-[9px] font-bold leading-none tracking-tight">
+                                  {tab.label}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
                   ) : (
                     <div className="fleetx-phone-screen w-full h-full bg-gradient-to-b from-[#0B1220] via-[#111C2E] to-[#0B1220] text-white flex flex-col justify-between p-6 text-center">
                       <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 pt-2">
@@ -268,7 +375,7 @@ export const Hero: React.FC<HeroProps> = ({ latestRelease, onDownloadClick }) =>
                 <span>
                   {phoneView === 'splash'
                     ? 'FleetX App Identity · Tap to open Live Student View'
-                    : 'Actual Android live tracking capture · Tap to switch'}
+                    : `Interactive ${currentTab.label} tab · Tap tabs inside phone to explore`}
                 </span>
               </div>
             </div>

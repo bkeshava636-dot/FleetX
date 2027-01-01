@@ -2,8 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { animate } from 'animejs';
 import { Smartphone } from 'lucide-react';
 import { useScrollStagger } from '@/lib/useMotionReveal';
-import mapScreenImg from '../assets/screenshots/screen-map-view.jpg';
-import studentHomeImg from '../assets/screenshots/screen-student-home.jpg';
+import mapScreenImg from '../assets/screenshots/hero-track-screen.jpg';
+import noticesImg from '../assets/screenshots/screen-notices.jpg';
 import scheduleStopsImg from '../assets/screenshots/screen-schedule-stops.jpg';
 import busPassImg from '../assets/screenshots/screen-bus-pass.jpg';
 import { CoordinateTag, MapGridBackdrop } from './MobilityPrimitives';
@@ -20,39 +20,39 @@ interface ScreenItem {
 const SCREENS: ScreenItem[] = [
   {
     id: 'screen-map',
-    title: 'Live Interactive Map',
-    subtitle: 'Real-Time GPS & Route Path',
+    title: 'Live Track & Route Strip',
+    subtitle: 'Liquid Glass Dock & Driver Card',
     description:
-      'Watch your assigned bus move along calibrated route paths with live orientation and campus terminal markers.',
-    badge: 'Live Map',
+      'Follow your bus live with route progress strip, assigned driver contact, boarding stop alerts, and the frosted Liquid Glass navigation bar.',
+    badge: 'Track Tab',
     image: mapScreenImg,
   },
   {
-    id: 'screen-student',
-    title: 'Student Tracking View',
-    subtitle: 'Assigned Bus & Driver Info',
+    id: 'screen-notices',
+    title: 'Campus Notices & Alerts',
+    subtitle: 'Admin & Driver Broadcasts',
     description:
-      'Clear tracking status, assigned driver details, and quick bus overview in one tap.',
-    badge: 'Track Tab',
-    image: studentHomeImg,
-  },
-  {
-    id: 'screen-schedule',
-    title: 'Operating Hours & Stops',
-    subtitle: 'Morning & Evening Shifts',
-    description:
-      'Inspect campus operating windows and the ordered sequence of route stops.',
-    badge: 'Schedule',
-    image: scheduleStopsImg,
+      'Filter Emergency, Important, and General announcements in English or Kannada with live unread badges and paginated history.',
+    badge: 'Notices Tab',
+    image: noticesImg,
   },
   {
     id: 'screen-pass',
-    title: 'Digital Bus Pass',
-    subtitle: 'Boarding Card Storage',
+    title: 'Offline Digital Bus Pass',
+    subtitle: 'WebP Local Scan & Fast Viewer',
     description:
-      'Store both sides of your college bus pass inside the app for quick boarding checks.',
-    badge: 'Bus Pass',
+      'Scan and store your college bus pass securely on-device with WebP compression and instant offline access during boarding checks.',
+    badge: 'Pass Tab',
     image: busPassImg,
+  },
+  {
+    id: 'screen-schedule',
+    title: 'Route Timetable & PDF',
+    subtitle: 'Morning & Evening Shifts',
+    description:
+      'Switch buses and boarding stops for 5-minute AM/PM arrival reminders, browse stop order, and open the official timetable PDF.',
+    badge: 'Schedule Tab',
+    image: scheduleStopsImg,
   },
 ];
 
