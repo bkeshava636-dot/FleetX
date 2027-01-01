@@ -227,10 +227,10 @@ export const Hero: React.FC<HeroProps> = ({ latestRelease, onDownloadClick }) =>
               </button>
             </div>
 
-            <div ref={phoneRef} className="relative mx-auto lg:mx-0 w-full max-w-[305px] sm:max-w-[335px]">
+            <div ref={phoneRef} className="relative mx-auto lg:mx-0 w-full max-w-[280px] sm:max-w-[300px]">
               {/* Large Smartphone Mockup */}
-              <div className="relative rounded-[44px] p-3 bg-slate-950 shadow-2xl border-2 border-white/15">
-                <div className="absolute top-5 left-1/2 -translate-x-1/2 w-14 h-1 bg-slate-700 rounded-full z-20" />
+              <div className="relative rounded-[42px] p-2.5 bg-slate-950 shadow-2xl border-2 border-white/15">
+                <div className="absolute top-4 left-1/2 -translate-x-1/2 w-14 h-1 bg-slate-700 rounded-full z-30" />
                 <div
                   onClick={phoneView === 'splash' ? () => setPhoneView('app') : undefined}
                   role={phoneView === 'splash' ? 'button' : undefined}
@@ -246,37 +246,40 @@ export const Hero: React.FC<HeroProps> = ({ latestRelease, onDownloadClick }) =>
                       : undefined
                   }
                   aria-label="FleetX interactive phone preview"
-                  className={`relative rounded-[34px] overflow-hidden bg-white aspect-[9/19.5] select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-fleet-cyan ${
+                  className={`relative rounded-[32px] overflow-hidden bg-[#F8FAFC] aspect-[9/18.3] select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-fleet-cyan ${
                     phoneView === 'splash' ? 'cursor-pointer' : ''
                   }`}
                 >
                   {phoneView === 'app' ? (
                     <div className="relative w-full h-full bg-[#F8FAFC]">
-                      {APP_TABS.map((tab) => (
-                        <img
-                          key={tab.id}
-                          src={tab.image}
-                          alt={tab.alt}
-                          className={`absolute inset-0 w-full h-full object-cover object-top transition-all duration-300 ease-out ${
-                            tab.id === activeTab
-                              ? 'opacity-100 scale-100 pointer-events-auto'
-                              : 'opacity-0 scale-[0.985] pointer-events-none'
-                          }`}
-                          loading="eager"
-                        />
-                      ))}
+                      {/* Screenshot clipped cleanly above the static bottom bar so only our interactive dock is visible */}
+                      <div className="absolute inset-x-0 top-0 bottom-[10.8%] overflow-hidden bg-[#F8FAFC]">
+                        {APP_TABS.map((tab) => (
+                          <img
+                            key={tab.id}
+                            src={tab.image}
+                            alt={tab.alt}
+                            className={`absolute inset-0 w-full h-full object-cover object-top transition-all duration-300 ease-out ${
+                              tab.id === activeTab
+                                ? 'opacity-100 scale-100 pointer-events-auto'
+                                : 'opacity-0 scale-[0.985] pointer-events-none'
+                            }`}
+                            loading="eager"
+                          />
+                        ))}
+                      </div>
 
-                      {/* Interactive Liquid Glass Bottom Navigation Dock */}
+                      {/* Solid backing matching app surface + Interactive Liquid Glass Bottom Navigation Dock */}
                       <div
-                        className="absolute inset-x-0 bottom-0 px-2.5 pb-2.5 pt-6 bg-gradient-to-t from-white/95 via-white/75 to-transparent z-20"
+                        className="absolute inset-x-0 bottom-0 h-[11.2%] px-2.5 flex items-center bg-[#F8FAFC] border-t border-slate-200/70 z-20"
                         role="tablist"
                         aria-label="Interactive student app tabs"
                       >
-                        <div className="relative grid grid-cols-4 gap-0.5 p-1 rounded-full bg-white/80 backdrop-blur-xl border border-white/90 shadow-[0_8px_24px_rgba(15,23,42,0.16)] ring-1 ring-slate-200/70">
+                        <div className="relative w-full grid grid-cols-4 gap-0.5 p-1 rounded-full bg-white/95 border border-slate-200/90 shadow-[0_6px_18px_rgba(15,23,42,0.12)]">
                           {/* Smooth sliding glass active pill */}
                           <span
                             aria-hidden="true"
-                            className="absolute top-1 bottom-1 left-1 w-[calc(25%-2px)] rounded-full bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] shadow-[0_4px_12px_rgba(37,99,235,0.4)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                            className="absolute top-1 bottom-1 left-1 w-[calc(25%-2px)] rounded-full bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] shadow-[0_4px_12px_rgba(37,99,235,0.38)] transition-transform duration-300 ease-out"
                             style={{
                               transform: `translateX(calc(${activeTabIndex * 100}% + ${activeTabIndex * 2}px))`,
                             }}

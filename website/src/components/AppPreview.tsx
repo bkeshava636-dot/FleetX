@@ -102,14 +102,14 @@ export const AppPreview: React.FC = () => {
         <div ref={gridRef} className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           {/* Featured Larger Phone Frame */}
           <div data-reveal className="lg:col-span-5 flex flex-col items-center">
-            <div className="w-full max-w-[295px] sm:max-w-[325px] rounded-[42px] p-3 bg-slate-950 border-2 border-white/15 shadow-2xl">
-              <div className="rounded-[32px] overflow-hidden bg-white aspect-[9/19.5]">
+            <div className="w-full max-w-[275px] sm:max-w-[295px] rounded-[40px] p-2.5 bg-slate-950 border-2 border-white/15 shadow-2xl">
+              <div className="rounded-[30px] overflow-hidden bg-[#F8FAFC] aspect-[9/18.3]">
                 <img
                   ref={screenRef}
                   key={activeScreen.id}
                   src={activeScreen.image}
                   alt={activeScreen.title}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain object-top"
                   loading="lazy"
                 />
               </div>
