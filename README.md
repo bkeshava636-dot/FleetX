@@ -1,13 +1,13 @@
 # FleetX — Real-Time College Bus Tracking & Fleet Management
 
-[![Download Latest APK](https://img.shields.io/badge/Download_FleetX_APK-v1.0.2_Latest-22c55e?style=for-the-badge&logo=android&logoColor=white)](https://github.com/bkeshava636-dot/FleetX/releases/latest)
+[![Download Latest APK](https://img.shields.io/badge/Download_FleetX_APK-v1.0.61_Latest-22c55e?style=for-the-badge&logo=android&logoColor=white)](https://github.com/bkeshava636-dot/FleetX/releases/latest)
 
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.20-purple.svg?style=flat&logo=kotlin)](https://kotlinlang.org)
 [![Android](https://img.shields.io/badge/Android-API%2026%2B-green.svg?style=flat&logo=android)](https://developer.android.com)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-blue.svg?style=flat&logo=jetpackcompose)](https://developer.android.com/jetpack/compose)
 [![Firebase](https://img.shields.io/badge/Backend-Firebase-orange.svg?style=flat&logo=firebase)](https://firebase.google.com)
 [![OpenStreetMap](https://img.shields.io/badge/Maps-OpenStreetMap%20%2F%20OsmDroid-brightgreen.svg?style=flat&logo=openstreetmap)](https://github.com/osmdroid/osmdroid)
-[![Release](https://img.shields.io/badge/Release-v1.0.2-brightgreen.svg)](https://github.com/bkeshava636-dot/FleetX/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v1.0.61-brightgreen.svg)](https://github.com/bkeshava636-dot/FleetX/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **FleetX** is a modern, battery-efficient, and enterprise-grade college bus tracking and fleet management ecosystem built natively for Android. Designed specifically for higher education transit networks, FleetX connects students, drivers, and campus transportation administrators through real-time telemetry, automated schedule synchronization, digital bus pass scanning with on-device computer vision, and continuous background GPS diagnostics.
@@ -50,6 +50,13 @@
 University transit systems often struggle with irregular arrival times, lack of driver accountability, unexpected bus substitutions, and student frustration at stops in harsh weather. Proprietary hardware GPS trackers are costly to buy, install, and service across large fleets.
 
 **FleetX** replaces costly dedicated hardware by pairing standard driver smartphones with an ultra-reliable background location engine, Firebase Realtime Database for sub-second telemetry, and OpenStreetMap (OsmDroid) for zero-cost mapping.
+
+### What's New in v1.0.61
+* **Liquid Glass UI & Smooth Tab Switching:** Frosted translucent `LiquidGlassSurface` navigation dock and map overlays with elastic liquid-droplet tab-switching animations and an instant **ON / OFF** toggle in **Help & Support**.
+* **Live Route Strip & 5-Minute Arrival Reminders:** Fixes passed-stop ETA labels (showing current stop + next stop accurately), keeps only the single Live Route Strip notification, separates `AM`/`PM` 5-minute reminder keys, and fixes `ForegroundServiceDidNotStartInTimeException` in `StudentLiveStripService`.
+* **Automatic Error Reporting & Admin Error Center:** Hides raw stack traces from students and drivers, automatically queues and uploads crashes/errors to Firestore (`app_error_reports`) with deduplication, and gives Admins one-click copy, resolve, and delete views on both Android and the FleetX Website Admin Dashboard (`/admin/error-reports`).
+* **APK Update Cleanup & Startup Performance:** Purges stale downloaded APKs in `cacheDir/updates/`, moves upgrade maintenance off the main thread, prunes old diagnostic exports, and caps `osmdroid` tile cache size.
+* **Reliability & UX Upgrades:** `NetworkCircuitBreaker` + strict timeouts for OSRM and GitHub update calls, atomic in-flight idempotency guards for feedback/stop requests, WebP lazy-loaded Bus Pass scans, shimmer skeleton loaders, 250ms debounced search, paginated notices/history lists, instant Kannada ↔ English switching, and Compose UI instrumentation tests verified on Android 17 (API 37).
 
 ### Why FleetX?
 * **Zero Hardware Installation:** Operates directly on drivers' existing Android phones.
