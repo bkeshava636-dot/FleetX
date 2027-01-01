@@ -1,8 +1,8 @@
 {
-  "versionCode": 10059,
-  "versionName": "1.0.59",
-  "downloadUrl": "https://github.com/bkeshava636-dot/FleetX/releases/download/v1.0.59/FleetX-v1.0.59.apk",
-  "sha256": "99ba2380efe887fe7d725dd55a89c35d4c1ef4cb4695ca7e004514b444eb8d95",
-  "releaseNotes": "\u2022 Crisp notification strip & stop ETA, exact Bus Pass art & golden-hour #FleetX pull-up scene (v1.0.59)",
-  "publishedAt": "2026-12-18T15:25:32Z"
+  "versionCode": 10060,
+  "versionName": "1.0.60",
+  "downloadUrl": "https://github.com/bkeshava636-dot/FleetX/releases/download/v1.0.60/FleetX-v1.0.60.apk",
+  "sha256": "fba672095886d941bed848675c599c1bf0d8f8c8126ba26c67c03a0ffb21b970",
+  "releaseNotes": "\u2022 Liquid Glass UI, live strip & 5-min reminder fixes, EN/KN instant switch, APK cleanup, error reporting (v1.0.60)",
+  "publishedAt": "2027-01-01T08:20:05Z"
 }
