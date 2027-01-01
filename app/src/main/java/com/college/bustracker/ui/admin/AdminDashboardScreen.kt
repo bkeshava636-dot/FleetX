@@ -89,6 +89,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.chrisbanes.haze.haze
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -264,6 +265,7 @@ fun AdminDashboardScreen(
         }
     }
 
+    val adminHazeState = remember { dev.chrisbanes.haze.HazeState() }
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
@@ -329,7 +331,8 @@ fun AdminDashboardScreen(
                         if (sectionIndex == 2) routesSubTab = null
                     },
                     pendingStopRequestsCount = pendingStopRequestsCount,
-                    activeReplacementsCount = activeReplacementsCount
+                    activeReplacementsCount = activeReplacementsCount,
+                    hazeState = adminHazeState
                 )
             },
             containerColor = palette.surface
@@ -337,6 +340,7 @@ fun AdminDashboardScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .haze(state = adminHazeState)
                 .padding(innerPadding)
         ) {
             when (selectedSection) {

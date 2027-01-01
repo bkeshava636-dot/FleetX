@@ -17,6 +17,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeChild
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -462,9 +466,9 @@ data class DockTabItem(
 )
 
 /**
- * Reusable Liquid Glass container (frosted translucent backdrop, top-rim specular border,
- * and subtle inner sheen) that gracefully falls back to a crisp Swiss Transit surface
- * when the user turns Liquid Glass OFF in Help & Support.
+ * Reusable Liquid Glass container featuring real GPU backdrop blur (Haze on Android 12+),
+ * diagonal Fresnel specular rim border, and inner curvature sheen.
+ * Falls back cleanly to a crisp opaque Swiss Transit surface when Liquid Glass is OFF.
  */
 @Composable
 fun LiquidGlassSurface(
@@ -472,39 +476,91 @@ fun LiquidGlassSurface(
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(999.dp),
     shadowElevation: Dp = 10.dp,
     highOpacity: Boolean = false,
+    hazeState: HazeState? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     val palette = FleetXTheme.colors
     val liquidGlass = FleetXTheme.liquidGlassEnabled
+    val useLiveBlur = liquidGlass && hazeState != null
 
     val bgColor = when {
+        useLiveBlur -> Color.Transparent
         liquidGlass && highOpacity ->
-            if (palette.isDark) palette.surfaceCard.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.92f)
+            if (palette.isDark) Color(0xFF0F172A).copy(alpha = 0.72f) else Color.White.copy(alpha = 0.80f)
         liquidGlass ->
-            if (palette.isDark) palette.surfaceCard.copy(alpha = 0.84f) else Color.White.copy(alpha = 0.86f)
+            if (palette.isDark) Color(0xFF0F172A).copy(alpha = 0.56f) else Color.White.copy(alpha = 0.68f)
         else ->
             if (palette.isDark) palette.surfaceCard.copy(alpha = 0.96f) else Color.White.copy(alpha = 0.96f)
     }
 
     val borderBrush = if (liquidGlass) {
-        Brush.verticalGradient(
+        Brush.linearGradient(
             colors = if (palette.isDark) {
                 listOf(
-                    Color.White.copy(alpha = 0.26f),
+                    Color.White.copy(alpha = 0.48f),
                     Color.White.copy(alpha = 0.08f),
-                    palette.outline.copy(alpha = 0.70f)
+                    Color.White.copy(alpha = 0.24f)
                 )
             } else {
                 listOf(
-                    Color.White.copy(alpha = 0.85f),
-                    Color.White.copy(alpha = 0.35f),
-                    palette.outline.copy(alpha = 0.55f)
+                    Color.White.copy(alpha = 0.95f),
+                    Color(0xFF94A3B8).copy(alpha = 0.34f),
+                    Color.White.copy(alpha = 0.78f)
                 )
             }
         )
     } else {
         Brush.verticalGradient(listOf(palette.outline, palette.outline))
+    }
+
+    val blurModifier = if (useLiveBlur && hazeState != null) {
+        Modifier.hazeChild(
+            state = hazeState,
+            style = HazeStyle(
+                backgroundColor = if (palette.isDark) Color(0xFF050811) else Color(0xFFF1F5F9),
+                tint = HazeTint(
+                    if (palette.isDark) Color(0xFF0F172A).copy(alpha = if (highOpacity) 0.46f else 0.38f)
+                    else Color.White.copy(alpha = if (highOpacity) 0.52f else 0.44f)
+                ),
+                blurRadius = 24.dp,
+                noiseFactor = 0.08f
+            )
+        )
+    } else {
+        Modifier
+    }
+
+    val innerContent: @Composable () -> Unit = {
+        Box(
+            modifier = blurModifier,
+            propagateMinConstraints = true
+        ) {
+            if (liquidGlass) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = if (palette.isDark) {
+                                    listOf(
+                                        Color.White.copy(alpha = 0.14f),
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = 0.05f)
+                                    )
+                                } else {
+                                    listOf(
+                                        Color.White.copy(alpha = 0.42f),
+                                        Color.Transparent,
+                                        Color(0xFFE0F2FE).copy(alpha = 0.16f)
+                                    )
+                                }
+                            )
+                        )
+                )
+            }
+            content()
+        }
     }
 
     if (onClick != null) {
@@ -513,27 +569,10 @@ fun LiquidGlassSurface(
             modifier = modifier,
             shape = shape,
             color = bgColor,
-            border = BorderStroke(1.dp, borderBrush),
-            shadowElevation = if (liquidGlass) shadowElevation + 4.dp else shadowElevation
-        ) {
-            Box(propagateMinConstraints = true) {
-                if (liquidGlass) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.White.copy(alpha = if (palette.isDark) 0.09f else 0.32f),
-                                        Color.Transparent
-                                    )
-                                )
-                            )
-                    )
-                }
-                content()
-            }
-        }
+            border = BorderStroke(if (liquidGlass) 1.dp else 1.dp, borderBrush),
+            shadowElevation = if (liquidGlass) shadowElevation + 4.dp else shadowElevation,
+            content = innerContent
+        )
         return
     }
 
@@ -542,26 +581,9 @@ fun LiquidGlassSurface(
         shape = shape,
         color = bgColor,
         border = BorderStroke(1.dp, borderBrush),
-        shadowElevation = if (liquidGlass) shadowElevation + 4.dp else shadowElevation
-    ) {
-        Box(propagateMinConstraints = true) {
-            if (liquidGlass) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = if (palette.isDark) 0.09f else 0.32f),
-                                    Color.Transparent
-                                )
-                            )
-                        )
-                )
-            }
-            content()
-        }
-    }
+        shadowElevation = if (liquidGlass) shadowElevation + 4.dp else shadowElevation,
+        content = innerContent
+    )
 }
 
 @Composable
@@ -570,7 +592,8 @@ fun FloatingCommuterDock(
     selectedIndex: Int,
     onSelectTab: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    selectedPositionFraction: Float = selectedIndex.toFloat()
+    selectedPositionFraction: Float = selectedIndex.toFloat(),
+    hazeState: HazeState? = null
 ) {
     val palette = FleetXTheme.colors
     val liquidGlass = FleetXTheme.liquidGlassEnabled
@@ -598,7 +621,8 @@ fun FloatingCommuterDock(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(999.dp),
             shadowElevation = 10.dp,
-            highOpacity = true
+            highOpacity = true,
+            hazeState = hazeState
         ) {
             BoxWithConstraints(
                 modifier = Modifier
@@ -631,19 +655,20 @@ fun FloatingCommuterDock(
                             modifier = pillModifier
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(
-                                    Brush.verticalGradient(
+                                    Brush.linearGradient(
                                         colors = listOf(
-                                            palette.primary.copy(alpha = 0.86f),
-                                            palette.primary.copy(alpha = 0.98f)
+                                            palette.primary.copy(alpha = if (palette.isDark) 0.72f else 0.80f),
+                                            palette.primary.copy(alpha = if (palette.isDark) 0.56f else 0.90f)
                                         )
                                     )
                                 )
                                 .border(
                                     width = 1.dp,
-                                    brush = Brush.verticalGradient(
+                                    brush = Brush.linearGradient(
                                         colors = listOf(
-                                            Color.White.copy(alpha = 0.50f),
-                                            Color.Transparent
+                                            Color.White.copy(alpha = 0.65f),
+                                            Color.White.copy(alpha = 0.10f),
+                                            Color.White.copy(alpha = 0.32f)
                                         )
                                     ),
                                     shape = RoundedCornerShape(999.dp)

@@ -88,7 +88,8 @@ fun AdminBottomNavigation(
     selectedSection: Int,
     onSectionSelected: (Int) -> Unit,
     pendingStopRequestsCount: Int = 0,
-    activeReplacementsCount: Int = 0
+    activeReplacementsCount: Int = 0,
+    hazeState: dev.chrisbanes.haze.HazeState? = null
 ) {
     val totalAttention = (if (activeReplacementsCount > 0) 1 else 0) + (if (pendingStopRequestsCount > 0) 1 else 0)
     val tabs = listOf(
@@ -124,7 +125,8 @@ fun AdminBottomNavigation(
         FloatingCommuterDock(
             tabs = tabs,
             selectedIndex = if (selectedSection in 0..3) selectedSection else -1,
-            onSelectTab = onSectionSelected
+            onSelectTab = onSectionSelected,
+            hazeState = hazeState
         )
     }
 }

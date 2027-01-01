@@ -16,8 +16,8 @@ android {
         applicationId = "com.college.bustracker"
         minSdk = 26
         targetSdk = 34
-        versionCode = 10061
-        versionName = "1.0.61"
+        versionCode = 10062
+        versionName = "1.0.62"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -184,6 +184,7 @@ dependencies {
     implementation(libs.play.services.maps)
     implementation(libs.maps.compose)
     implementation(libs.osmdroid.android)
+    implementation(libs.haze)
 
     // CameraX
     implementation(libs.androidx.camera.core)

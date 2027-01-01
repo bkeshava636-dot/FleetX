@@ -122,6 +122,8 @@ import com.google.maps.android.compose.rememberCameraPositionState
 import com.google.maps.android.compose.rememberMarkerState
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.haze
 import com.college.bustracker.R
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -357,6 +359,8 @@ fun StudentHomeScreen(
         isFullMapExpanded = false
     }
 
+    val hazeState = remember { HazeState() }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -368,6 +372,7 @@ fun StudentHomeScreen(
             userScrollEnabled = pagerState.currentPage != 0 && !isFullMapExpanded,
             modifier = Modifier
                 .fillMaxSize()
+                .haze(state = hazeState)
                 .statusBarsPadding()
         ) { currentTab ->
             when (currentTab) {
@@ -1178,6 +1183,7 @@ fun StudentHomeScreen(
                 ),
                 selectedIndex = selectedTab,
                 selectedPositionFraction = pagerState.currentPage + pagerState.currentPageOffsetFraction,
+                hazeState = hazeState,
                 onSelectTab = { target ->
                     coroutineScope.launch { pagerState.animateScrollToPage(target) }
                 }
