@@ -47,6 +47,8 @@ object RoadRoutingEngine {
     private const val CONNECT_TIMEOUT_MS = 4000
     private const val READ_TIMEOUT_MS = 6000
 
+    private val osrmCircuitBreaker = NetworkCircuitBreaker(failureThreshold = 3, cooldownMs = 60_000L)
+
     // In-memory cache for static route paths: Key -> Signature of stops
     private val routePathCache = mutableMapOf<String, RoadRouteResult>()
 
@@ -87,6 +89,10 @@ object RoadRoutingEngine {
         val directPoints = physicalStops.map { LatLng(it.latitude, it.longitude) }
         val directDistance = computeDirectPolylineDistance(directPoints)
 
+        if (!osrmCircuitBreaker.allowRequest()) {
+            return@withContext RoadRouteResult(directPoints, directDistance, false)
+        }
+
         try {
             // OSRM format: lon1,lat1;lon2,lat2;...;lonN,latN
             // continue_straight=true prevents U-turn / side-street block loops at intermediate stops
@@ -122,6 +128,7 @@ object RoadRoutingEngine {
                         }
 
                         if (roadPoints.isNotEmpty()) {
+                            osrmCircuitBreaker.recordSuccess()
                             Log.d(TAG, "Road path snapped successfully for ${stops.size} stops (${roadPoints.size} road points, ${roadDistance.toInt()}m)")
                             val result = RoadRouteResult(roadPoints, roadDistance, true)
                             routePathCache[cacheKey] = result
@@ -130,8 +137,11 @@ object RoadRoutingEngine {
                         }
                     }
                 }
+            } else {
+                osrmCircuitBreaker.recordFailure()
             }
         } catch (e: Exception) {
+            osrmCircuitBreaker.recordFailure()
             Log.w(TAG, "OSRM road snapping failed, falling back to direct stop lines: ${e.message}")
         }
 
@@ -170,6 +180,10 @@ object RoadRoutingEngine {
         val directDist = EtaEngine.calculateDistanceMeters(busLat, busLon, targetLat, targetLon)
         val defaultDuration = directDist / 8.33 // assuming ~30 km/h urban speed
 
+        if (!osrmCircuitBreaker.allowRequest()) {
+            return@withContext null
+        }
+
         try {
             val coordString = "$busLon,$busLat;$targetLon,$targetLat"
             val requestUrl = "$OSRM_BASE_URL$coordString?overview=full&geometries=geojson"
@@ -204,6 +218,7 @@ object RoadRoutingEngine {
                         }
 
                         if (roadPoints.isNotEmpty()) {
+                            osrmCircuitBreaker.recordSuccess()
                             val result = DetourRouteResult(roadPoints, roadDist, durationSec)
                             lastDetourQueryTimeMs = now
                             lastDetourBusLat = busLat
@@ -215,8 +230,11 @@ object RoadRoutingEngine {
                         }
                     }
                 }
+            } else {
+                osrmCircuitBreaker.recordFailure()
             }
         } catch (e: Exception) {
+            osrmCircuitBreaker.recordFailure()
             Log.w(TAG, "Detour road calculation failed: ${e.message}")
         }
 

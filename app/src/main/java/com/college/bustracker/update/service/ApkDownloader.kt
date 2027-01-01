@@ -35,6 +35,9 @@ object ApkDownloader {
         val targetFile = File(updatesDir, "FleetX_v${versionName.replace(Regex("[^a-zA-Z0-9._-]"), "_")}.apk")
         val tempFile = File(updatesDir, "${targetFile.name}.download")
 
+        // Purge older downloaded APKs / partial downloads so repeated updates don't bloat storage
+        cleanupStaleApks(context, keepFileName = targetFile.name)
+
         if (tempFile.exists()) {
             tempFile.delete()
         }
@@ -131,5 +134,20 @@ object ApkDownloader {
                 connection?.disconnect()
             } catch (ignored: Exception) {}
         }
+    }
+
+    /**
+     * Deletes previously downloaded APK files in cacheDir/updates to prevent storage bloat across updates.
+     */
+    fun cleanupStaleApks(context: Context, keepFileName: String? = null) {
+        try {
+            val updatesDir = File(context.cacheDir, "updates")
+            if (!updatesDir.exists() || !updatesDir.isDirectory) return
+            updatesDir.listFiles()?.forEach { file ->
+                if (file.name != keepFileName) {
+                    file.deleteRecursively()
+                }
+            }
+        } catch (ignored: Exception) {}
     }
 }

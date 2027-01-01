@@ -454,27 +454,32 @@ private fun BusPassIdleContent(
             }
 
             if (savedPass != null) {
-                // SAVED PASS VIEWER - Swiss Ticket-Stub Digital Wallet
-                val frontBmp = remember(savedPass.frontImagePath) {
-                    storage.loadBitmap(savedPass.frontImagePath)
-                }
-                val backBmp = remember(savedPass.backImagePath) {
-                    storage.loadBitmap(savedPass.backImagePath)
-                }
-                val receiptBmp = remember(savedPass.receiptImagePath) {
-                    savedPass.receiptImagePath?.let { storage.loadBitmap(it) }
-                }
-
-                if (selectedSideTab == 2 && receiptBmp == null) {
+                // SAVED PASS VIEWER - Swiss Ticket-Stub Digital Wallet (lazy async WebP/JPEG decode on IO)
+                if (selectedSideTab == 2 && savedPass.receiptImagePath.isNullOrBlank()) {
                     selectedSideTab = 0
                 }
 
-                val currentBmp = when (selectedSideTab) {
-                    0 -> frontBmp
-                    1 -> backBmp
-                    2 -> receiptBmp
-                    else -> frontBmp
+                val activeImagePath = when (selectedSideTab) {
+                    0 -> savedPass.frontImagePath
+                    1 -> savedPass.backImagePath
+                    2 -> savedPass.receiptImagePath
+                    else -> savedPass.frontImagePath
                 }
+
+                val currentBmp by androidx.compose.runtime.produceState<Bitmap?>(
+                    initialValue = null,
+                    key1 = activeImagePath
+                ) {
+                    value = null
+                    value = if (!activeImagePath.isNullOrBlank()) {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            storage.loadBitmap(activeImagePath, maxDimension = 1600)
+                        }
+                    } else {
+                        null
+                    }
+                }
+                val receiptBmp = savedPass.receiptImagePath?.takeIf { it.isNotBlank() }
 
                 SwissCard(cornerRadius = 22.dp) {
                     Column {
@@ -629,9 +634,10 @@ private fun BusPassIdleContent(
                                         .clickable { inspectBitmap = currentBmp },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    if (currentBmp != null) {
+                                    val resolvedBmp = currentBmp
+                                    if (resolvedBmp != null) {
                                         Image(
-                                            bitmap = currentBmp.asImageBitmap(),
+                                            bitmap = resolvedBmp.asImageBitmap(),
                                             contentDescription = when (selectedSideTab) {
                                                 0 -> stringResource(R.string.front_pass)
                                                 1 -> stringResource(R.string.back_pass)

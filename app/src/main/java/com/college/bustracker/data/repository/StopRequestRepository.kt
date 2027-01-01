@@ -19,28 +19,55 @@ class StopRequestRepository(
     }
 
     private val _requestsFlow = MutableStateFlow<List<StopRequest>>(emptyList())
+    private val recentIdempotencyKeys = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val inFlightSignatures = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     /**
-     * Driver submits a proposed bus stop.
+     * Driver or Student submits a proposed bus stop with idempotency protection against double-taps.
      */
-    suspend fun submitStopRequest(request: StopRequest): Result<Unit> = runCatching {
-        require(request.requestId.isNotBlank()) { "Request ID must not be blank" }
-        require(request.proposedStopName.isNotBlank()) { "Proposed stop name must not be blank" }
-        val isStudent = request.submittedByRole == StopRequest.ROLE_STUDENT
-        if (isStudent) {
-            require(request.submittedByUid.isNotBlank()) { "Student UID must not be blank" }
-            require(request.routeId.isNotBlank()) { "Route ID must not be blank" }
-        } else {
-            require(request.driverUid.isNotBlank()) { "Driver UID must not be blank" }
-            require(request.busId.isNotBlank()) { "Bus ID must not be blank" }
-        }
-        require(request.latitude != 0.0 && request.longitude != 0.0) { "Valid GPS coordinates required" }
+    suspend fun submitStopRequest(request: StopRequest): Result<Unit> {
+        val validationError = runCatching {
+            require(request.requestId.isNotBlank()) { "Request ID must not be blank" }
+            require(request.proposedStopName.isNotBlank()) { "Proposed stop name must not be blank" }
+            val isStudent = request.submittedByRole == StopRequest.ROLE_STUDENT
+            if (isStudent) {
+                require(request.submittedByUid.isNotBlank()) { "Student UID must not be blank" }
+                require(request.routeId.isNotBlank()) { "Route ID must not be blank" }
+            } else {
+                require(request.driverUid.isNotBlank()) { "Driver UID must not be blank" }
+                require(request.busId.isNotBlank()) { "Bus ID must not be blank" }
+            }
+            require(request.latitude != 0.0 && request.longitude != 0.0) { "Valid GPS coordinates required" }
+        }.exceptionOrNull()
+        if (validationError != null) return Result.failure(validationError)
 
-        firestore.collection(COLLECTION_STOP_REQUESTS)
-            .document(request.requestId)
-            .set(request.toMap())
-            .await()
-        Log.i(TAG, "Stop request submitted: ${request.requestId} (role=${request.submittedByRole}) for route ${request.routeId}")
+        val actor = request.submittedByUid.ifBlank { request.driverUid }
+        val latRounded = "%.4f".format(java.util.Locale.US, request.latitude)
+        val lonRounded = "%.4f".format(java.util.Locale.US, request.longitude)
+        val signature = "$actor|${request.routeId}|${request.proposedStopName.trim().lowercase()}|$latRounded|$lonRounded"
+        val now = System.currentTimeMillis()
+        val lastSuccess = recentIdempotencyKeys[signature]
+        if (lastSuccess != null && (now - lastSuccess) < 30_000L) {
+            return Result.success(Unit)
+        }
+        if (!inFlightSignatures.add(signature)) {
+            return Result.failure(IllegalStateException("Submission already in progress"))
+        }
+        return try {
+            firestore.collection(COLLECTION_STOP_REQUESTS)
+                .document(request.requestId)
+                .set(request.toMap())
+                .await()
+            recentIdempotencyKeys[signature] = System.currentTimeMillis()
+            Log.i(TAG, "Stop request submitted: ${request.requestId} (role=${request.submittedByRole}) for route ${request.routeId}")
+            Result.success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        } finally {
+            inFlightSignatures.remove(signature)
+        }
     }
 
     /**

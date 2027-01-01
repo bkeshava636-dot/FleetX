@@ -14,6 +14,7 @@ import {
   GraduationCap,
   BarChart3,
   FileText,
+  Bug,
   Settings,
   LogOut,
   X,
@@ -51,6 +52,7 @@ const routePrefetchers: Record<string, () => Promise<unknown>> = {
   '/admin/students': () => import('../../pages/admin/StudentManagement'),
   '/admin/analytics': () => import('../../pages/admin/AnalyticsReports'),
   '/admin/audit': () => import('../../pages/admin/AuditLogs'),
+  '/admin/error-reports': () => import('../../pages/admin/ErrorReports'),
   '/admin/settings': () => import('../../pages/admin/AdminSettings'),
 };
 
@@ -85,6 +87,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ isOpen, onClose }) =
     { name: 'Student Management', href: '/admin/students', icon: GraduationCap, isImplemented: true },
     { name: 'Analytics & Reports', href: '/admin/analytics', icon: BarChart3, isImplemented: true },
     { name: 'Audit Logs', href: '/admin/audit', icon: FileText, isImplemented: true },
+    { name: 'Error Reports', href: '/admin/error-reports', icon: Bug, isImplemented: true },
     { name: 'Settings', href: '/admin/settings', icon: Settings, isImplemented: true },
   ];
 

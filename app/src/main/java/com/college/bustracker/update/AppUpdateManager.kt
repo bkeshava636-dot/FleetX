@@ -37,7 +37,14 @@ class AppUpdateManager private constructor() {
         private const val KEY_DISMISSED_TIMESTAMP_MS = "key_dismissed_timestamp_ms"
         private const val MIN_CHECK_INTERVAL_MS = 60 * 1000L // 1 minute
         private const val DISMISS_REMIND_COOLDOWN_MS = 2 * 60 * 60 * 1000L // Remind again after 2 hours
+        private const val CONNECT_TIMEOUT_MS = 8_000
+        private const val READ_TIMEOUT_MS = 10_000
     }
+
+    private val updateCircuitBreaker = com.college.bustracker.util.NetworkCircuitBreaker(
+        failureThreshold = 3,
+        cooldownMs = 60_000L
+    )
 
     private val _updateCheckResult = MutableStateFlow<UpdateCheckResult?>(null)
     val updateCheckResult: StateFlow<UpdateCheckResult?> = _updateCheckResult.asStateFlow()
@@ -119,12 +126,17 @@ class AppUpdateManager private constructor() {
             }
         }
 
+        if (!isManual && !updateCircuitBreaker.allowRequest()) {
+            return@withContext _updateCheckResult.value
+                ?: UpdateCheckResult.UpToDate(installedCode, installedName)
+        }
+
         var connection: HttpURLConnection? = null
         try {
             val url = URL(GithubReleaseParser.LATEST_RELEASE_URL)
             connection = (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 10_000
-                readTimeout = 15_000
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
                 requestMethod = "GET"
                 setRequestProperty("User-Agent", "FleetX-Android-UpdateChecker")
                 setRequestProperty("Accept", "application/vnd.github.v3+json")
@@ -157,6 +169,7 @@ class AppUpdateManager private constructor() {
                 releaseInfo = GithubReleaseParser.parseReleaseJson(body) ?: fetchFromRawCdn()
             }
 
+            updateCircuitBreaker.recordSuccess()
             prefs.edit().putLong(KEY_LAST_CHECK_MS, now).apply()
 
             if (releaseInfo == null) {
@@ -184,6 +197,7 @@ class AppUpdateManager private constructor() {
         } catch (e: Exception) {
             val fallback = fetchFromRawCdn()
             if (fallback != null) {
+                updateCircuitBreaker.recordSuccess()
                 prefs.edit().putLong(KEY_LAST_CHECK_MS, now).apply()
                 if (fallback.versionCode > installedCode) {
                     _availableUpdateInfo.value = fallback
@@ -201,6 +215,7 @@ class AppUpdateManager private constructor() {
                     return@withContext upToDate
                 }
             }
+            updateCircuitBreaker.recordFailure()
             val err = UpdateCheckResult.Error(
                 message = "Failed to connect to update service. Check your internet connection.",
                 cause = e
@@ -219,8 +234,8 @@ class AppUpdateManager private constructor() {
         return try {
             val url = URL(GithubReleaseParser.RAW_VERSION_URL)
             connection = (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 10_000
-                readTimeout = 15_000
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
                 requestMethod = "GET"
                 setRequestProperty("User-Agent", "FleetX-Android-UpdateChecker")
             }
@@ -306,8 +321,16 @@ class AppUpdateManager private constructor() {
                     _downloadState.value = DownloadState.ReadyToInstall(apkFile, releaseInfo)
                 }
             } catch (e: Exception) {
+                com.college.bustracker.error.AppErrorReporter.reportError(
+                    context = context,
+                    source = com.college.bustracker.error.AppErrorReport.SOURCE_UPDATE,
+                    userRole = com.college.bustracker.error.AppErrorReport.ROLE_UNKNOWN,
+                    screen = "AppUpdateDownload",
+                    summary = e.message ?: "APK download failed",
+                    throwable = e
+                )
                 _downloadState.value = DownloadState.Error(
-                    message = e.message ?: "Download failed. Please try again.",
+                    message = "Update download failed. Please check your connection and try again.",
                     canRetry = true
                 )
             }

@@ -297,6 +297,7 @@ fun AdminDashboardScreen(
                         4 -> stringResource(R.string.announcements_and_notices)
                         5 -> "Operations History"
                         6 -> "Analytics"
+                        7 -> "Error Reports"
                         else -> "FleetX"
                     },
                     subtitle = when (selectedSection) {
@@ -307,6 +308,7 @@ fun AdminDashboardScreen(
                         4 -> "NOTICES & ALERTS"
                         5 -> "OPERATIONS LOG"
                         6 -> "STUDENT APP USAGE"
+                        7 -> "AUTO DIAGNOSTICS"
                         else -> "ADMIN CONSOLE"
                     },
                     todayEvaluation = todayEvaluation,
@@ -565,6 +567,7 @@ fun AdminDashboardScreen(
                 )
                 5 -> AdminHistoryScreen(viewModel = viewModel)
                 6 -> AdminAnalyticsScreen()
+                7 -> AdminErrorReportsScreen()
             }
         }
     }

@@ -37,6 +37,8 @@ data class LiveBusStripData(
     val etaMinutes: Int?,
     val isArrived: Boolean = false,
     val nextStopName: String,
+    val currentStopName: String = "",
+    val isUserStopPassed: Boolean = false,
     val stopsAway: Int,
     val startStopName: String,
     val userStopName: String?,
@@ -73,8 +75,13 @@ object LiveBusNotificationManager {
         return "${busId.trim().uppercase(Locale.US)}_$dateIso"
     }
 
-    fun buildFiveMinKey(busId: String, stopId: String, dateIso: String): String {
-        return "${busId.trim().uppercase(Locale.US)}_${stopId.trim()}_$dateIso"
+    fun buildFiveMinKey(busId: String, stopId: String, dateIso: String, period: String = ""): String {
+        val cleanPeriod = period.trim().uppercase(Locale.US)
+        return if (cleanPeriod.isBlank()) {
+            "${busId.trim().uppercase(Locale.US)}_${stopId.trim()}_$dateIso"
+        } else {
+            "${busId.trim().uppercase(Locale.US)}_${stopId.trim()}_${dateIso}_$cleanPeriod"
+        }
     }
 
     fun shouldTriggerFiveMinReminder(
@@ -203,20 +210,23 @@ object LiveBusNotificationManager {
     ) {
         if (!hasNotificationPermission(context) || busId.isBlank() || stopId.isBlank()) return
         val todayIso = KolkataTimeFormatter.getTodayIso()
-        val key = buildFiveMinKey(busId, stopId, todayIso)
+        val period = if (java.time.ZonedDateTime.now(ZoneId.of("Asia/Kolkata")).hour < 12) "AM" else "PM"
+        val key = buildFiveMinKey(busId, stopId, todayIso, period)
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val lastKey = prefs.getString(KEY_LAST_FIVE_MIN_REMINDER, null)
         if (!shouldTriggerFiveMinReminder(etaMinutes, isPassed, key, lastKey)) return
 
         prefs.edit().putString(KEY_LAST_FIVE_MIN_REMINDER, key).apply()
 
+        val localizedCtx = LocaleHelper.getLocalizedContext(context, LocaleHelper.getSavedLanguage(context))
         val busLabel = formatBusPill(busNumber.ifBlank { busId })
-        val mins = etaMinutes ?: 5
-        val title = context.getString(R.string.notif_five_min_title, busLabel, mins)
+        val mins = (etaMinutes ?: 5).coerceAtLeast(1)
+        val title = localizedCtx.getString(R.string.notif_five_min_title, busLabel, mins)
         val distPart = distanceFormatted.ifBlank { "~${mins} min" }
-        val body = context.getString(R.string.notif_five_min_body, stopName, distPart)
+        val body = localizedCtx.getString(R.string.notif_five_min_body, stopName, distPart)
 
-        val pendingIntent = createOpenMapPendingIntent(context, busId, requestCode = FIVE_MIN_ALERT_ID_BASE + busId.hashCode())
+        val notifId = FIVE_MIN_ALERT_ID_BASE + Math.floorMod(busId.hashCode(), 1000)
+        val pendingIntent = createOpenMapPendingIntent(context, busId, requestCode = notifId)
         val notification = NotificationCompat.Builder(context, CollegeBusApp.ALERTS_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_fleetx_bus_white)
             .setContentTitle(title)
@@ -230,7 +240,7 @@ object LiveBusNotificationManager {
             .build()
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        manager.notify(FIVE_MIN_ALERT_ID_BASE + (busId.hashCode() and 0x0FFF), notification)
+        manager.notify(FIVE_MIN_ALERT_ID_BASE + Math.floorMod(busId.hashCode(), 1000), notification)
         Log.i(TAG, "Posted 5-min arrival reminder for $busLabel at $stopName (eta=$mins min)")
     }
 
@@ -240,6 +250,10 @@ object LiveBusNotificationManager {
         onlyAlertOnce: Boolean = true
     ): Notification {
         val localizedCtx = LocaleHelper.getLocalizedContext(context, LocaleHelper.getSavedLanguage(context))
+        val userStop = data.userStopName?.trim()?.takeIf { it.isNotBlank() }
+        val activeUserStop = userStop?.takeIf { !data.isUserStopPassed }
+        val currentStop = data.currentStopName.trim()
+
         val etaHeadline = when {
             !data.statusHeadlineOverride.isNullOrBlank() -> data.statusHeadlineOverride
             data.isArrived -> localizedCtx.getString(R.string.notif_arriving_now)
@@ -249,11 +263,12 @@ object LiveBusNotificationManager {
         }
 
         val clockEta = formatArrivalClockTime(data.etaMinutes)
-        val userStop = data.userStopName?.trim()?.takeIf { it.isNotBlank() }
 
         val nextStopLine = when {
-            userStop != null && clockEta.isNotBlank() -> "$userStop · $clockEta"
-            userStop != null -> userStop
+            activeUserStop != null && clockEta.isNotBlank() -> "$activeUserStop · $clockEta"
+            activeUserStop != null -> activeUserStop
+            currentStop.isNotBlank() && data.nextStopName.isNotBlank() ->
+                localizedCtx.getString(R.string.notif_at_next_stop_format, currentStop, data.nextStopName)
             data.nextStopName.isNotBlank() && clockEta.isNotBlank() ->
                 "${localizedCtx.getString(R.string.notif_next_stop_format, data.nextStopName)} · $clockEta"
             data.nextStopName.isNotBlank() ->
@@ -262,10 +277,14 @@ object LiveBusNotificationManager {
         }
 
         val subStatus = when {
-            data.stopsAway > 0 && userStop != null ->
-                "${data.stopsAway} stops away · To $userStop"
-            userStop != null && data.nextStopName.isNotBlank() ->
-                "To $userStop · ${localizedCtx.getString(R.string.notif_next_stop_format, data.nextStopName)}"
+            activeUserStop != null && currentStop.isNotBlank() && !currentStop.equals(activeUserStop, ignoreCase = true) ->
+                localizedCtx.getString(R.string.notif_at_my_stop_format, currentStop, activeUserStop)
+            activeUserStop != null && data.stopsAway > 0 ->
+                "${data.stopsAway} stops away · $activeUserStop"
+            activeUserStop != null && data.nextStopName.isNotBlank() ->
+                "$activeUserStop · ${localizedCtx.getString(R.string.notif_next_stop_format, data.nextStopName)}"
+            currentStop.isNotBlank() && data.nextStopName.isNotBlank() ->
+                localizedCtx.getString(R.string.notif_at_next_stop_format, currentStop, data.nextStopName)
             data.stopsAway > 0 && data.nextStopName.isNotBlank() ->
                 localizedCtx.getString(R.string.notif_stops_away_format, data.stopsAway, data.nextStopName)
             data.nextStopName.isNotBlank() ->
@@ -345,6 +364,8 @@ object LiveBusNotificationManager {
 
         val notification = buildLiveStripNotification(context, data, onlyAlertOnce)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        // Ensure any separate legacy "Bus Started" alert is dismissed so only the single Live Strip remains
+        manager.cancel(BUS_STARTED_ALERT_ID_BASE + Math.floorMod(data.busId.hashCode(), 1000))
         manager.notify(LIVE_STRIP_NOTIFICATION_ID, notification)
     }
 

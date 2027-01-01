@@ -24,6 +24,7 @@ const Announcements = lazy(() => import('./pages/admin/Announcements'));
 const StudentManagement = lazy(() => import('./pages/admin/StudentManagement'));
 const AnalyticsReports = lazy(() => import('./pages/admin/AnalyticsReports'));
 const AuditLogs = lazy(() => import('./pages/admin/AuditLogs'));
+const ErrorReports = lazy(() => import('./pages/admin/ErrorReports'));
 const AdminSettings = lazy(() => import('./pages/admin/AdminSettings'));
 const ProtectedRoute = lazy(() => import('./components/admin/ProtectedRoute').then((m) => ({ default: m.ProtectedRoute })));
 
@@ -79,6 +80,7 @@ export const App: React.FC = () => {
             <Route path="students" element={<StudentManagement />} />
             <Route path="analytics" element={<AnalyticsReports />} />
             <Route path="audit" element={<AuditLogs />} />
+            <Route path="error-reports" element={<ErrorReports />} />
             <Route path="settings" element={<AdminSettings />} />
           </Route>
         </Route>

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
@@ -356,7 +357,8 @@ fun AdminNavigationDrawerSheet(
         Triple(3, "Calendar", Icons.Default.DateRange),
         Triple(4, "Announcements", Icons.Default.Campaign),
         Triple(6, "Student App Analytics", Icons.Default.Analytics),
-        Triple(5, "Operations History", Icons.Default.History)
+        Triple(5, "Operations History", Icons.Default.History),
+        Triple(7, "Error Reports", Icons.Default.BugReport)
     )
 
     Column(

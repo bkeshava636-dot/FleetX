@@ -94,16 +94,15 @@ class MainActivity : ComponentActivity() {
         setContent {
             val currentLang by com.college.bustracker.util.LocaleHelper.currentLanguage.collectAsState()
             val darkOverride by FleetXThemeController.darkOverride.collectAsState()
+            val isLiquidGlass by FleetXThemeController.liquidGlassEnabled.collectAsState()
             val isDarkTheme = darkOverride ?: isSystemInDarkTheme()
             val localizedContext = androidx.compose.runtime.remember(currentLang) {
+                com.college.bustracker.util.LocaleHelper.applyLocale(this@MainActivity, currentLang)
+                com.college.bustracker.util.LocaleHelper.applyLocale(applicationContext, currentLang)
                 com.college.bustracker.util.LocaleHelper.getLocalizedContext(this@MainActivity, currentLang)
             }
             val localizedConfiguration = androidx.compose.runtime.remember(currentLang) {
-                android.content.res.Configuration(resources.configuration).apply {
-                    val locale = java.util.Locale(currentLang)
-                    setLocale(locale)
-                    setLayoutDirection(locale)
-                }
+                android.content.res.Configuration(localizedContext.resources.configuration)
             }
 
             androidx.compose.runtime.CompositionLocalProvider(
@@ -111,7 +110,7 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.ui.platform.LocalConfiguration provides localizedConfiguration,
                 androidx.activity.compose.LocalActivityResultRegistryOwner provides this@MainActivity
             ) {
-                CollegeBusTrackerTheme(darkTheme = isDarkTheme) {
+                CollegeBusTrackerTheme(darkTheme = isDarkTheme, liquidGlassEnabled = isLiquidGlass) {
                     val palette = FleetXTheme.colors
                     SideEffect {
                         window.statusBarColor = palette.surface.toArgb()
@@ -136,7 +135,26 @@ class MainActivity : ComponentActivity() {
                             androidx.compose.runtime.mutableStateOf(text)
                         }
 
-                        previousCrashLog?.let { crashText ->
+                        androidx.compose.runtime.LaunchedEffect(Unit) {
+                            com.college.bustracker.error.AppErrorReporter.flushPendingReports(this@MainActivity)
+                        }
+
+                        androidx.compose.runtime.LaunchedEffect(previousCrashLog) {
+                            previousCrashLog?.let { crashText ->
+                                val firstLine = crashText.lineSequence().firstOrNull { it.isNotBlank() } ?: "App crash"
+                                com.college.bustracker.error.AppErrorReporter.reportError(
+                                    context = this@MainActivity,
+                                    source = com.college.bustracker.error.AppErrorReport.SOURCE_CRASH,
+                                    userRole = com.college.bustracker.error.AppErrorReport.ROLE_UNKNOWN,
+                                    screen = "AppStartup",
+                                    summary = firstLine,
+                                    rawStackTrace = crashText,
+                                    isAutoReported = true
+                                )
+                            }
+                        }
+
+                        previousCrashLog?.let {
                             androidx.compose.material3.AlertDialog(
                                 onDismissRequest = { previousCrashLog = null },
                                 icon = {
@@ -146,43 +164,16 @@ class MainActivity : ComponentActivity() {
                                         tint = com.college.bustracker.ui.theme.StatusDangerRed
                                     )
                                 },
-                                title = { androidx.compose.material3.Text("Diagnostic Crash Report") },
+                                title = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(com.college.bustracker.R.string.crash_queued_title)) },
                                 text = {
-                                    androidx.compose.foundation.layout.Column {
-                                        androidx.compose.material3.Text("FleetX recovered from an unexpected error:", fontSize = 13.sp)
-                                        androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
-                                        androidx.compose.foundation.layout.Box(
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .height(180.dp)
-                                                .background(androidx.compose.ui.graphics.Color(0xFF1E293B), androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-                                                .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                                                .padding(8.dp)
-                                        ) {
-                                            androidx.compose.material3.Text(
-                                                crashText,
-                                                color = androidx.compose.ui.graphics.Color.White,
-                                                fontSize = 10.sp,
-                                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
-                                            )
-                                        }
-                                    }
+                                    androidx.compose.material3.Text(
+                                        androidx.compose.ui.res.stringResource(com.college.bustracker.R.string.crash_queued_body),
+                                        fontSize = 13.sp
+                                    )
                                 },
                                 confirmButton = {
-                                    androidx.compose.material3.Button(
-                                        onClick = {
-                                            val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Crash Log", crashText))
-                                            android.widget.Toast.makeText(this@MainActivity, "Crash details copied to clipboard", android.widget.Toast.LENGTH_SHORT).show()
-                                            previousCrashLog = null
-                                        }
-                                    ) {
-                                        androidx.compose.material3.Text("Copy Error & Close")
-                                    }
-                                },
-                                dismissButton = {
-                                    androidx.compose.material3.TextButton(onClick = { previousCrashLog = null }) {
-                                        androidx.compose.material3.Text("Dismiss")
+                                    androidx.compose.material3.Button(onClick = { previousCrashLog = null }) {
+                                        androidx.compose.material3.Text("OK")
                                     }
                                 }
                             )

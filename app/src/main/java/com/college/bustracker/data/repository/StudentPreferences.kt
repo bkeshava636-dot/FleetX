@@ -15,6 +15,7 @@ object StudentPreferences {
     private const val KEY_SELECTED_STOP_ORDER = "pref_selected_stop_order"
     private const val KEY_SUBSCRIBED_TOPIC = "pref_subscribed_topic"
     private const val KEY_SUBSCRIBED_BUS_START_TOPIC = "pref_subscribed_bus_start_topic"
+    private const val KEY_LIQUID_GLASS_ENABLED = "pref_liquid_glass_enabled"
 
     private fun getPrefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -81,6 +82,14 @@ object StudentPreferences {
             }
             apply()
         }
+    }
+
+    fun isLiquidGlassEnabled(context: Context): Boolean {
+        return getPrefs(context).getBoolean(KEY_LIQUID_GLASS_ENABLED, true)
+    }
+
+    fun setLiquidGlassEnabled(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_LIQUID_GLASS_ENABLED, enabled).apply()
     }
 
     fun clear(context: Context) {
